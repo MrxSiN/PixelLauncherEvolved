@@ -352,11 +352,18 @@ object LauncherContracts {
             method("matches", "java.lang.String", "java.lang.String", "com.android.launcher3.search.StringMatcherUtility\$StringMatcher"),
             APP_LABELS,
         ),
+        optional(ALL_APPS_VIEW, method("setSearchResults", "java.util.ArrayList", BOOLEAN), APP_LABELS),
+        optional(ALL_APPS_VIEW, Member.Field("mSearchUiManager"), APP_LABELS),
+        optional(ALL_APPS_VIEW, Member.Field("mAllAppsStore"), APP_LABELS),
+        optional("com.android.launcher3.allapps.SearchUiManager", method("getEditText"), APP_LABELS),
+        optional("com.android.launcher3.allapps.AllAppsStore", Member.Field("mApps"), APP_LABELS),
+        optional("com.android.launcher3.allapps.BaseAllAppsAdapter\$AdapterItem", Member.Field("itemInfo"), APP_LABELS),
 
         // Dock: the hidden dock's row given to the Home screen, without a grid migration.
         contract("com.android.launcher3.InvariantDeviceProfile", Member.Field("numRows"), DOCK),
         contract("com.android.launcher3.InvariantDeviceProfile", Member.Field("numColumns"), DOCK),
         contract("com.android.launcher3.InvariantDeviceProfile", method("initGrid", "java.lang.String"), DOCK),
+        optional("com.android.launcher3.deviceprofile.DeviceProfileBuilder", Member.Field("inv"), DOCK),
         contract("com.android.launcher3.model.DeviceGridState", Member.Field("mGridSizeString"), DOCK),
         contract("com.android.launcher3.InvariantDeviceProfile", Member.Method("newDPBuilder"), DOCK),
         contract(HOTSEAT, method("resetLayout", BOOLEAN), DOCK),

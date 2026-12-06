@@ -55,6 +55,15 @@ class SearchResultKindTest {
     }
 
     @Test
+    fun playStoreTakesTheHeadingThatCarriesNoHeadingType() {
+        // Pixel 11 Pro: the Play Store heading is typed as an application, so only its layout marks it.
+        val hidden = HiddenSearchResults(setOf(SearchResultKind.PLAY_STORE), emptySet())
+
+        assertTrue(hidden.hides(SearchResult(1, "text_header_row", PLAY_STORE)))
+        assertFalse(hidden.hides(SearchResult(1, "icon", PLAY_STORE)))
+    }
+
+    @Test
     fun searchInAppsTakesItsHeadingAndItsRows() {
         val hidden = HiddenSearchResults(setOf(SearchResultKind.SEARCH_IN_APPS), emptySet())
 

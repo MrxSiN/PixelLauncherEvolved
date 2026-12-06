@@ -174,8 +174,19 @@ class TaskCardButtonDecorator(
     private fun place(taskView: ViewGroup, button: View) {
         geometry.thumbnailBounds(taskView, thumbnailBounds)
 
-        val width = button.layoutParams.width
-        val height = button.layoutParams.height
+        // Sized to this card: Overview's grid lays cards out far narrower than
+        // its carousel. Written into the params in place, with no requestLayout:
+        // the button is measured and laid out by hand right here.
+        val params = button.layoutParams
+        val size = factory.sizePixels(taskView.context, thumbnailBounds.width())
+        if (params.width != size || params.height != size) {
+            params.width = size
+            params.height = size
+            val inset = factory.insetPixels(taskView.context, size)
+            button.setPadding(inset, inset, inset, inset)
+        }
+        val width = size
+        val height = size
         button.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),

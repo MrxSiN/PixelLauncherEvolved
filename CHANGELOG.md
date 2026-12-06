@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Hide Play Store results left the Play Store heading behind** on Pixel 11 Pro
+  (`CP4A.261205.008.B2`), where the search service sends that heading as an application-typed
+  `text_header_row` instead of a section heading. The heading is now matched by either marker.
+- **Search did not find a renamed app by its new name** on launchers that search through the Google
+  app's connector (Pixel 11 Pro, `CP4A.261205.008.B2`). Renamed apps are now added where every search
+  path hands its results to the app drawer.
+- **Hiding the dock clipped the Home screen's labels** on Pixel 11 Pro: the Home screen's profile
+  could be built before the dock's row was given to the grid, so seven rows were squeezed into six
+  rows' height. The row is now given whichever way the profile is built.
+- **Double tap the status bar to sleep turned the screen off without locking it** until the lock
+  delay ran out. It now sleeps as the sleep key does, which locks at once when the power button
+  locks instantly (the device's own setting).
+
+- **Split screen and bubble buttons were oversized on Overview only's grid cards.** A button now
+  takes at most a quarter of its card's width, from 40dp up to the 56dp it keeps in the carousel.
+
+### Changed
+
+- **Compatibility & diagnostics no longer says Disabled** for a feature that is switched off. Each
+  feature shows whether it can work on this launcher: Compatible, Unavailable or Failed.
+
 ## 0.1.8
 
 ### Fixed

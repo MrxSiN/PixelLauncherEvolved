@@ -282,7 +282,6 @@
     <string name="diagnostics_incompatible">✗ Unavailable</string>
     <string name="diagnostics_feature_failed">✗ Failed to start</string>
     <string name="diagnostics_feature_failed_summary">This feature couldn\'t start. Its hooks were removed, but other features continue to work. %1$s</string>
-    <string name="diagnostics_feature_off">Disabled</string>
     <string name="compatibility_bubble_launcher">Bubble support</string>
     <string name="diagnostics_group_hooks">Hooks</string>
     <string name="diagnostics_hooks_resolved">Resolved</string>
