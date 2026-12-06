@@ -55,7 +55,7 @@ There is no separate app: every option sits in the launcher's own settings, draw
 
 | | |
 |---|---|
-| **Android** | 17 (tested on `CP4A.261105.040.A1`, November 2026, and `CP3A.261005.005`) |
+| **Android** | 17 (tested on Pixel 11 Pro `CP4A.261205.008.B2`, December 2026; Pixel 8 Pro `CP4A.261105.040.A1` and `CP3A.261005.005`) |
 | **Launcher** | Pixel Launcher `com.google.android.apps.nexuslauncher` (tested on 907) |
 | **Framework** | [Vector](https://github.com/JingMatrix/Vector) 2.2+ or any libxposed API 101+ framework |
 | **Root** | Only for Double tap to sleep, Mode home screens and Layout recovery |

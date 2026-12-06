@@ -56,18 +56,17 @@ internal object DiagnosticsRows : SettingsRow {
         root(section, scope)
 
         section.heading(R.string.diagnostics_group_features)
-        // Four different answers, told apart: this launcher build lacks it, it failed while
-        // starting in this process, it is simply switched off, or it is running.
+        // Three answers, told apart: this launcher build lacks it, it failed while starting in
+        // this process, or it can work here. A switch that is off is not a compatibility answer:
+        // it shows as compatible, so nobody reads a feature they have not turned on as unavailable.
         val failures = FeatureRegistry.failures
         for (feature in CompatibilityFeature.entries) {
             val available = analysis.isAvailable(feature)
             val owners = FeatureRegistry.features.filter { it.compatibility == feature }
             val failure = owners.firstNotNullOfOrNull { failures[it.id] }
-            val off = owners.isNotEmpty() && owners.none { it.isEnabled(scope.settings) }
             val (value, tone, summary) = when {
                 !available -> Triple(R.string.diagnostics_incompatible, Tone.ERROR, scope.string(R.string.compatibility_unavailable, analysis.launcherVersion))
                 failure != null -> Triple(R.string.diagnostics_feature_failed, Tone.ERROR, scope.string(R.string.diagnostics_feature_failed_summary, failure))
-                off -> Triple(R.string.diagnostics_feature_off, Tone.NEUTRAL, scope.string(R.string.compatibility_supported, analysis.launcherVersion))
                 else -> Triple(R.string.diagnostics_compatible, Tone.POSITIVE, scope.string(R.string.compatibility_supported, analysis.launcherVersion))
             }
             section.value(

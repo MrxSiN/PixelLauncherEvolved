@@ -38,6 +38,7 @@ S	com.android.launcher3.Workspace
 S	com.android.launcher3.WorkspaceLayoutManager
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView$AdapterHolder
+S	com.android.launcher3.allapps.AllAppsStore
 S	com.android.launcher3.allapps.AlphabeticalAppsList
 S	com.android.launcher3.allapps.AppInfoComparator
 S	com.android.launcher3.allapps.BaseAllAppsAdapter
@@ -223,6 +224,7 @@ N	FEATURE_CALENDAR
 N	FEATURE_FLASHLIGHT
 N	FEATURE_UNDEFINED
 N	FEATURE_UPCOMING_ALARM
+N	GO_TO_SLEEP_REASON_SLEEP_BUTTON
 N	GlanceMenu
 N	HEAD
 N	HOME_SCREEN
@@ -521,7 +523,6 @@ N	getDeviceProfile
 N	getDeviceType
 N	getDragLayer
 N	getEditText
-N	getExtras
 N	getFirstTask
 N	getGridCustomizationsProxy
 N	getIcon
@@ -555,7 +556,6 @@ N	getTaskContainers
 N	getTaskbarOffsetY
 N	getText
 N	getThumbnailBounds
-N	getUserHandle
 N	getValues
 N	getViewLifecycleOwner
 N	getViewRootImpl
@@ -1027,13 +1027,11 @@ N	setChecked
 N	setCurrentDropLayout
 N	setCurrentGrid
 N	setDragMode
-N	setExtras
 N	setFullscreenProgress
 N	setIcon
 N	setInsets
 N	setKey
 N	setMaxWidth
-N	setPackageName
 N	setPreferenceScreen
 N	setRevealAmountOnScrim
 N	setRevealGradientBounds
@@ -1044,7 +1042,6 @@ N	setStateWithAnimation
 N	setSummary
 N	setThumbTintList
 N	setTitle
-N	setUserHandle
 N	setValuesInternal
 N	settings
 N	setup

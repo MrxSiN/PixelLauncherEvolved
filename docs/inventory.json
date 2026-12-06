@@ -535,7 +535,10 @@
     "com.android.launcher3.Workspace",
     "com.android.launcher3.WorkspaceLayoutManager",
     "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.AllAppsStore",
     "com.android.launcher3.allapps.AppInfoComparator",
+    "com.android.launcher3.allapps.BaseAllAppsAdapter\\$AdapterItem",
+    "com.android.launcher3.allapps.SearchUiManager",
     "com.android.launcher3.celllayout.CellLayoutLayoutParams",
     "com.android.launcher3.compat.AlphabeticIndexCompat",
     "com.android.launcher3.dagger.LauncherBaseAppComponent",
@@ -1280,8 +1283,11 @@
   },
   "feature/labels/AppLabelSearch.kt": {
    "host_classes": [
-    "android.app.search.SearchSession",
-    "android.app.search.SearchTarget",
+    "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.AllAppsStore",
+    "com.android.launcher3.allapps.BaseAllAppsAdapter\\$AdapterItem",
+    "com.android.launcher3.allapps.SearchUiManager",
+    "com.android.launcher3.model.data.ItemInfo",
     "com.android.launcher3.search.StringMatcherUtility"
    ],
    "host_members": [],

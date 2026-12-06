@@ -322,6 +322,13 @@ action button metrics — a 56dp container around a 24dp glyph, 12dp from the
 thumbnail edge — because it is a primary action on the card, not a corner
 affordance like the dismiss button it sits opposite.
 
+A card narrower than four of those gets a button a quarter of its thumbnail's
+width, down to the small floating action button's 40dp, chosen on each layout.
+Pixel 11 Pro, December 6, 2026: Overview only's grid lays cards out 429px
+(143dp) wide, where two 56dp buttons took 80% of the width and overlapped the
+card's content; they are now 120px (40dp), one in each corner. The carousel's
+884px cards keep 168px (56dp).
+
 Each lookup has a hard-coded fallback, so a renamed resource degrades the styling
 rather than breaking the button.
 
@@ -2865,6 +2872,15 @@ com.android.launcher3.deviceprofile.parser.DisplayOptionSpec
   moves those reaching the extra row. Device: Journal dropped in row 7 (`cellY=6`) moved to (0, 1) on
   Show dock, live, same pid; Move to Home screen off at 3 icons kept Camera pinned at slot 3 with
   `home_dock_kept=4` through a restart, and 4 showed it again; on, 4 → 3 moved Camera with no prompt.
+- **Profiles built before the row was added (Pixel 11 Pro, December 6, 2026).** On a fresh launcher
+  process the Home screen's own profiles were built on the main thread from a grid neither
+  `initGrid` nor `newDPBuilder` had passed through this process yet; the row was added to that
+  same grid later, by the loader thread's `initGrid`. The live profile then read `numRows=7` with
+  the stock `barSizePx=567`, `workspacePadding.bottom=572` and `cellLayoutHeightSpecification=2004`,
+  so the CellLayout (206-2212) gave each row 248px for 295px cells and clipped every label. The row
+  is now also added from the `DeviceProfileBuilder.build` hook, through the builder's `inv`, before
+  the profile is built: CellLayout 206-2434, `cellLayoutHeightSpecification=2217`, labels whole,
+  items in the same cells.
 - **First experiment, without the guard.** An experimental build raised
   `numDatabaseHotseatIcons` to 5 after `InvariantDeviceProfile.initGrid` and the shown count to 5.
   The launcher logged "Migration is not needed" (a hotseat-only change does not trigger
@@ -2970,7 +2986,8 @@ AppsListData.<init>(AppInfo[], int)           every publication of the drawer's 
                                               the AppInfo objects are the model's own, not copies
 AllAppsList.add                               sectionName = mIndex.computeSectionName(title)
 AlphabeticIndexCompat(LocaleList).computeSectionName(CharSequence)
-SearchSession.query(Query, Executor, Consumer<List<SearchTarget>>)   app search, answered by ASI
+SearchSession.query(Query, Executor, Consumer<List<SearchTarget>>)   app search, answered by ASI (before CP4A.261205)
+ActivityAllAppsContainerView.setSearchResults(ArrayList, boolean)    every search path's results; renamed apps added here
 o4.d(ItemInfo) (fallback search)              SearchTarget.Builder(1, "icon", "APPLICATION:<user>:<pkg>:<cls>")
                                               .setPackageName.setUserHandle.setExtras({"class": cls})
 StringMatcherUtility.matches(String, String, StringMatcher)
@@ -2989,6 +3006,18 @@ StringMatcherUtility.matches(String, String, StringMatcher)
   sizes cells without a label line. Home settings on a phone has no row for it.
 - The search service never sees the custom name. A result built like the launcher's own fallback
   app result, put at the head of the list, renders as an ordinary app icon result and launches.
+- **Search moved off `SearchSession.query` (Pixel 11 Pro, `CP4A.261205.008.B2`, December 6, 2026).**
+  The launcher now asks the Google app through a connector (`ConnectorProvider` logs "Sending new
+  GetSearchResultsRequest."; obfuscated `y8.u.b(Query, allapps.e0, y8.w)`), so `SearchSession.query`
+  is never called and renamed apps stopped surfacing. The module now adds them at
+  `ActivityAllAppsContainerView.setSearchResults(ArrayList, boolean)`, which every search path ends
+  in: the typed text from `mSearchUiManager.getEditText()`, the app from `mAllAppsStore.mApps`
+  (matched to its label entry by component and user), put first as
+  `new BaseAllAppsAdapter$AdapterItem(2)` with `itemInfo` set (the launcher's own on-device app
+  entry). An app the service already returned (an application-typed `SearchTarget` of that package,
+  or an entry with that `AppInfo`) is not added twice; apps hidden from the drawer are skipped.
+  Device: "tick" (Clock renamed Tick) showed Tick first and launched DeskClock; "clock" showed one
+  Tick, the service's own result.
 
 ### Long-press menu (Compose popup, 907)
 

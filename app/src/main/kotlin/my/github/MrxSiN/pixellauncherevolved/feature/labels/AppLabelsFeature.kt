@@ -31,7 +31,7 @@ import my.github.MrxSiN.pixellauncherevolved.settings.SettingsSource
  *   BubbleTextView.applyLabel(title, contentDescription, inactiveArchive, disabled)
  * AppInfoComparator.compare(AppInfo, AppInfo)                 app drawer order
  * AppsListData.<init>(AppInfo[], int)                         app drawer sections
- * SearchSession.query(Query, Executor, Consumer)              app search, see AppLabelSearch
+ * ActivityAllAppsContainerView.setSearchResults(ArrayList, boolean)  app search, see AppLabelSearch
  * ```
  *
  * Nothing of the launcher's is rewritten. The name goes to the one call that

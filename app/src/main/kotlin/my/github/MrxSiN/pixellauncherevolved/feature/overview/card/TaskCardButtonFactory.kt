@@ -15,7 +15,9 @@ import my.github.MrxSiN.pixellauncherevolved.feature.overview.LauncherResources
  *
  * A button is sized like a Material 3 medium floating action button so it reads
  * as a primary action on the card rather than as a corner affordance: a 56dp
- * circle around a 24dp glyph. Its colours, icon and label come from the
+ * circle around a 24dp glyph. A card too narrow for that (Overview's grid, a
+ * small tile) gets a button of a quarter of its width, down to the small
+ * floating action button's 40dp ([sizePixels]). Its colours, icon and label come from the
  * launcher, so it tracks the system theme and the device's language.
  *
  * What differs between one of these buttons and the next is only which glyph
@@ -56,6 +58,16 @@ class TaskCardButtonFactory(
         }
     }
 
+    /**
+     * The circle's side for a thumbnail [thumbnailWidth] pixels wide: a quarter
+     * of it, between the small (40dp) and medium (56dp) floating action button.
+     */
+    fun sizePixels(context: Context, thumbnailWidth: Int): Int =
+        (thumbnailWidth / WIDTH_SHARE).coerceIn(context.pixels(SMALL_CIRCLE_DP), context.pixels(CIRCLE_DP))
+
+    /** Inset that keeps the glyph at its 24dp inside a circle [size] pixels across. */
+    fun insetPixels(context: Context, size: Int): Int = ((size - context.pixels(GLYPH_DP)) / 2).coerceAtLeast(0)
+
     /** Gap kept between the button and the thumbnail edge. */
     fun marginPixels(context: Context): Int = context.pixels(MARGIN_DP)
 
@@ -67,7 +79,13 @@ class TaskCardButtonFactory(
         /** Material 3 medium floating action button container. */
         private const val CIRCLE_DP = 56
 
-        /** Material 3 medium floating action button icon. */
+        /** Material 3 small floating action button container, the least a narrow card gets. */
+        private const val SMALL_CIRCLE_DP = 40
+
+        /** A button takes at most this share (1/n) of its thumbnail's width. */
+        private const val WIDTH_SHARE = 4
+
+        /** Material 3 floating action button icon, small and medium alike. */
         private const val GLYPH_DP = 24
 
         /** Gap kept between the button and the thumbnail edge. */

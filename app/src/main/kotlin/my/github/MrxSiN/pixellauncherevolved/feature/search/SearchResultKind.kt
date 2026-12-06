@@ -41,7 +41,8 @@ enum class SearchResultKind(val setting: BoolSetting) {
     PLAY_STORE(Settings.APP_DRAWER_SEARCH_HIDE_PLAY_STORE) {
         override fun matches(result: SearchResult): Boolean =
             result.resultType has ResultTypes.PLAY ||
-                (result.isSectionHeading && result.packageName == PLAY_STORE_PACKAGE)
+                // Pixel 11 Pro's heading (CP4A.261205.008.B2) is an application-typed header row.
+                ((result.isSectionHeading || result.isHeadingRow) && result.packageName == PLAY_STORE_PACKAGE)
     },
 
     /**
@@ -124,7 +125,7 @@ private const val HEADING_LAYOUT = "text_header_row"
 
 private val SearchResult.isHeadingRow: Boolean get() = layoutType == HEADING_LAYOUT
 
-private val SearchResult.isApp: Boolean get() = resultType has ResultTypes.APPLICATION
+internal val SearchResult.isApp: Boolean get() = resultType has ResultTypes.APPLICATION
 
 private val SearchResult.isSectionHeading: Boolean
     get() = resultType has ResultTypes.SECTION_HEADING

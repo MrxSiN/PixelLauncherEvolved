@@ -265,6 +265,7 @@ class DockFeature : LauncherFeature, SharedPreferences.OnSharedPreferenceChangeL
             }.onFailure { context.logger.warn("Unable to set the grid for the dock", it) }
         }
 
+        adjustGrid = ::adjust
         context.xposed.hook(Reflect.declaredMethod(grid, "initGrid", String::class.java)).intercept { chain ->
             stockRowsOf.remove(chain.thisObject)
             chain.proceed().also { adjust(chain.thisObject) }
@@ -274,6 +275,9 @@ class DockFeature : LauncherFeature, SharedPreferences.OnSharedPreferenceChangeL
             chain.proceed()
         }
     }
+
+    /** [installGrid]'s row and capacity change for one grid; null until installed. */
+    private var adjustGrid: ((Any) -> Unit)? = null
 
     /** The launcher's own grid record for a profile ([installGridState]); null until resolved. */
     private var gridRecord: ((Any) -> String?)? = null
@@ -344,7 +348,14 @@ class DockFeature : LauncherFeature, SharedPreferences.OnSharedPreferenceChangeL
         val build = requireNotNull(DeviceProfiles.build(context.classLoader)) { "No device profile builder" }
         val verticalBar = requireNotNull(DeviceProfiles.verticalBar(context.classLoader)) { "No ${DeviceProfiles.VERTICAL_BAR}" }
         val gap = DockIconSize.gapPx()
+        val gridOf = Host.cls(context.classLoader, INVARIANT_DEVICE_PROFILE)?.let { Reflect.field(build.declaringClass, it, "inv") }
         context.xposed.hook(build).intercept { chain ->
+            // A profile can be built from a grid no initGrid or newDPBuilder of
+            // this process has seen (Pixel 11 Pro: the Home screen's own, on
+            // the main thread, before the loader's initGrid): the row is added
+            // here too, or that profile squeezes the extra row into the grid's own height.
+            runCatching { gridOf?.get(chain.thisObject)?.let { adjustGrid?.invoke(it) } }
+                .onFailure { context.logger.warn("Unable to set the grid for the dock", it) }
             chain.proceed()?.also { profile ->
                 runCatching {
                     val dock = Dock.hotseatOf?.get(profile) ?: return@runCatching
