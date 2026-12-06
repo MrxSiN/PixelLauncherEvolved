@@ -1,32 +1,20 @@
-# Pixel Launcher Evolved v0.1.8
+# Pixel Launcher Evolved v0.1.9
 
-Tested on a Pixel 8 Pro running the November 2026 Android 17 update (`CP4A.261105.040.A1`), Pixel
-Launcher `907`, with Vector 2.2. Your settings carry over.
-
-### New
-
-- **At a Glance, your way.** Add your own cards and extras (calendar, notifications, any app widget,
-  screen time, greeting, clock, date, battery, next alarm, torch), choose when each shows (a part of
-  the day or a custom time and days, while charging, playing music, on headphones, Wi-Fi or mobile
-  data), hide them after a while, and put At a Glance on every home screen or per Mode. A live,
-  swipeable preview shows the result, and **Demo** lets you try any moment without waiting for it.
-  Touch and hold At a Glance → **Customize** to open it.
-- **Check for updates.** Once per launcher start the module asks GitHub for the newest release and
-  offers it on your home screen. Turn it off under **Advanced → Updates**. The module's own app makes
-  the request, because Pixel Launcher has no Internet access.
-
-### Improved
-
-- At a Glance, Reorder home screens, Assign home screens to Modes and App labels open as real
-  Settings screens, with the same animations as the rest of Home settings.
-- Module pages no longer scroll under the status bar.
-- Fewer allocations on every At a Glance update (measured: 536 to 512 with three sources).
-
-### Changed
-
-- With **Show on every home screen** off, At a Glance shows only on your first home screen. During a
-  Mode that hides it, choose **All home screens** or a page in that Mode's settings to keep it.
+Tested on a Pixel 11 Pro running the December 2026 Android 17 update (`CP4A.261205.008.B2`), Pixel
+Launcher `907`, with Vector. Your settings carry over.
 
 ### Fixed
 
-- Calendar cards skipped events created on the phone.
+- **Search finds renamed apps again.** Pixel Launcher now gets its search results from the Google
+  app, so an app you renamed was found only by its own name. It is found by its new name again.
+- **Hiding the dock no longer cuts off Home screen labels.** The Home screen sometimes took the
+  dock's row without the room for it, squeezing every row.
+- **Double tap the status bar to sleep now locks the phone**, like the power button, instead of
+  only turning the screen off until the lock delay ran out.
+- **Hide Play Store results** also hides the Play Store heading.
+- **Overview only:** the split screen and bubble buttons fit the smaller grid cards.
+
+### Changed
+
+- **Compatibility & diagnostics** no longer says Disabled for a feature you have switched off. Each
+  feature shows whether it can work on your phone: Compatible, Unavailable or Failed.

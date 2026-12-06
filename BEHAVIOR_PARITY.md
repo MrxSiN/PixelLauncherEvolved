@@ -363,3 +363,32 @@ earlier-generation fallbacks (HOOK_NOTES, "Two launcher generations").
   Work's page open as SettingsActivity screens with the stock collapsing title; Back plays Settings'
   own close (frames match Dock's); Customize from the home screen opens At a Glance the same way and
   Back returns home. The pinned band takes the collapsed bar's colour (#474747 on the test phone).
+
+## Pixel 11 Pro release validation (v0.1.9, 2026-12-06)
+
+Oracle: v0.1.8. Candidate: v0.1.9. Device: Pixel 11 Pro (grizzly), `CP4A.261205.008.B2`, launcher
+907 (same APK contents as the Pixel 8 Pro on that build), Vector, release build.
+
+- **Contracts:** 324 / 324 resolved (317 before, plus 7 optional ones for the new search and dock
+  members), 0 by fallback, 0 failed; 32 features installed. Regression output:
+  `docs/regression/CP4A.261205.008.B2.txt`.
+- **Feature pass (v0.1.8 first):** blur, At a Glance, search bar, web search, widget stack swipe, Mode
+  pages, hidden apps, rename and drawer order, icon pack, icon size, spacing, All apps columns, dock
+  icon count, custom grid round trip, Overview actions, split, bubble, Overview only, full tablet
+  layout and home double tap: PASS. Taskbar only: partial (icons not captured).
+- **Fixed in 0.1.9 and re-run:**
+  - Search for a renamed app: "tick" (Clock renamed Tick) showed Tick first and opened Clock;
+    "clock" showed one Tick. v0.1.8 found nothing: this launcher no longer calls `SearchSession.query`.
+  - Hidden dock: CellLayout 206-2212 → 206-2434, `cellLayoutHeightSpecification` 2004 → 2217, labels
+    whole, items in the same cells. v0.1.8 squeezed 7 rows into 6 rows' height.
+  - Status bar double tap: "Going to sleep due to sleep_button"; keystore `DeviceLocked` 1.2 s later;
+    the next unlock needed biometrics. v0.1.8 slept for `application` and stayed unlocked until the
+    lock delay ran out. SystemUI must restart before it runs a new module build.
+  - Play Store search heading hidden with Play Store results.
+  - Overview only grid cards (429px): split and bubble buttons 168 → 120px; carousel (884px) stays
+    168px.
+- **Intentional change:** Compatibility & diagnostics shows ✓ Compatible for a feature that is
+  switched off, where it said Disabled; Unavailable and Failed are unchanged.
+- **Tests:** `./gradlew test` passes (new `SearchResultKindTest` case); `scripts/check-project.sh` passes.
+- **Not run:** the Pixel 8 Pro with these changes; a launcher of the earlier generation (issue 1's
+  CD1A layout); RTL; work profile apps in search.

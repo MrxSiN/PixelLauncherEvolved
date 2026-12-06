@@ -3,6 +3,7 @@
 Upgrading to 0.1.7 from any earlier release keeps everything: identity is unchanged, and the state
 this release adds lives under new keys whose absence reads as the old behaviour.
 
+- **0.1.9:** no new or changed state. Fixes only; every key reads as in 0.1.8.
 - **0.1.8, At a Glance (new state):** `home_glance_all_screens` (bool, default false, backed up as
   `glanceAllScreens`) and the per-Mode `focus_glance_<mode>` (`all`, or the id of the selected screen; absent = Use
   main setting; an older `main` reads as the Mode's first page; device-bound like the other per-Mode keys, not in backups). A missing key reads as before:
