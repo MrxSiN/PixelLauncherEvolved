@@ -43,6 +43,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.Cale
  */
 class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_calendar_title, R.string.glance_card_calendar_description) {
 
+    override val moduleAccess: String = android.Manifest.permission.READ_CALENDAR
+
     private class Events(
         val day: Long,
         val ids: LongArray,

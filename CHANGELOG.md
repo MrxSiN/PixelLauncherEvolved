@@ -1,5 +1,63 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
+  plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
+  line you choose: power into the battery and Android's full-by estimate, current and voltage,
+  battery temperature, or what this plug-in added. **Charging speed** puts watts, milliamps or the
+  full-by time beside the date. **Phone temperature** says the phone is warm or hot (Android's
+  thermal status, or the battery at 40, 43, 45 °C or a number you type). **Free storage** shows
+  when free space is at or below 10, 5 or 20% (or always). **Connection problems** shows "No internet"
+  or "Sign in to network" when the connected network has no working internet.
+  Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
+  read, and "Not charging" while plugged in does not say why, because Android does not.
+- **At a Glance: music, day and life sources** (all off until you switch them on).
+  **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
+  sound itself: bars, mirrored bars, wave, dots or circle wave in your Material You colours, or
+  off; long song titles scroll once when the card shows and when you return home. Wave draws
+  the spectrum as a frequency response from 20 Hz to 20 kHz, circle wave the same spectrum round a
+  ring, and both rest still in silence. The **Add** sheet is a bottom sheet with search, filter chips and the sources
+  grouped (Music, Time & date, Plans & people, Weather & travel, Your phone, Apps & notifications)
+  and sorted by name; add several in one go. At a Glance animates its changes with Material
+  3 Expressive springs: cards spring in, changed pages fade through, and a new song's cover, title,
+  artist and play button move in one after another. The
+  visualizer reads what the phone plays (not the microphone) through this module's app, which asks
+  for Record audio when the visualizer is on, and runs only while the card is on screen. A **Music**
+  extra, from the phone's media sessions through Pixel Launcher's own notification access.
+  **Resume music** ("Continue listening") for a while after music stops, with a play button. Both
+  cards size their cover and text to fill the space At a Glance gives them. **Pixel's Now Playing** shows
+  the song it heard, with Now Playing's own icon, and
+  **Live activity** shows directions, a call, a stopwatch or a download in progress (both need
+  notification dots on). **Weather** (high and low, or when rain is likely) and **Sunrise and
+  sunset** for a place you name, from Open-Meteo through this module's app, which sends only the
+  place name and its coordinates; the sun's times are worked out on the phone. **Birthdays** from
+  your contacts and **Headphone battery** read through this module's app, which asks for Contacts or
+  Nearby devices when you switch them on. **Countdown** to a date, **Directions** to a place in your
+  maps app, **World clock**, **New app** (tap to open it), **App time** (when an app passes the
+  time you set today) and **Note**.
+- **Pixel's At a Glance as a card you can move.** Cards now include a tile for the launcher's own
+  pages (date, weather and Pixel's cards); drag your cards before or after it. Until it is moved,
+  cards stay where they were: after Pixel's first page. Tap the tile to hide Pixel's pages while one
+  of your cards shows; your extras then sit beside your first card's text.
+- **When to show** can now also follow low battery, Battery Saver, no internet, VPN, airplane mode
+  and Do Not Disturb, and Demo offers the same choices.
+
+### Changed
+
+- The At a Glance page's access note now covers every source that reads through this module's app
+  (calendar, contacts, Bluetooth) and asks only for what is missing.
+- **The At a Glance page shows only what is on.** **Add** beside Cards and Extras (it replaces
+  Reorder) lists the rest. Touch and hold a tile to drag it into place; a tap opens its sheet, and
+  switching it off there takes it off the page.
+
+
+Left out on purpose: the active Mode's name (needs root inside Modes), the mobile network type
+(needs `READ_PHONE_STATE`), Wi-Fi details (need location), uptime and memory, fast/slow charging
+labels and the reason adaptive charging holds. Screen time already has its card and extra.
+
 ## 0.1.9
 
 ### Fixed

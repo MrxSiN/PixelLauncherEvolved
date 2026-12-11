@@ -1,6 +1,5 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.settings
 
-import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -23,6 +22,8 @@ import androidx.annotation.StringRes
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.catalog.FeatureCatalog
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
+import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlancePrefs
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSources
@@ -41,9 +42,11 @@ internal class GlanceUi(val context: Context, val resources: Resources, val modu
  * At a Glance's settings, built the way Android's Material 3 Expressive settings are:
  *
  * - a live, swipeable preview at the top, with **Live** and **Try** ([GlancePreviewView]);
- * - **Cards** and **Extras** as toggle tiles, two to a row, each with its icon and a short state
- *   ("Off", "On", "Charging"). A tap turns one on or off; its sliders button opens its own sheet
- *   ([GlanceSourceDialog]) with when it shows and its options. **Reorder** sits beside each heading;
+ * - **Cards** and **Extras**: the ones switched on, as tiles two to a row, each with its icon and a
+ *   short state ("On", "Charging"). A tap opens its own sheet ([GlanceSourceDialog]): its switch,
+ *   when it shows and its options; switched off there, the tile leaves. Touch and hold a tile to drag
+ *   it into place ([DragGrid]). Cards hold one more tile, **Pixel's At a Glance**, the launcher's own
+ *   pages, to drag among them. **Add** beside each heading opens the rest in a sheet ([GlanceAddSheet]);
  * - **Every home screen**, the placement switch, as a card of its own;
  * - a calendar note only while a calendar source is on and this module's app cannot read it.
  *
@@ -190,11 +193,11 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                 })
             }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (kind != null) addView(reorderButton(kind))
+        if (kind != null) addView(addButton(kind))
     }
 
-    /** A tonal pill: icon and "Reorder". */
-    private fun reorderButton(kind: GlanceSource.Kind): View {
+    /** A tonal pill: icon and "Add". */
+    private fun addButton(kind: GlanceSource.Kind): View {
         val surface = Surface(context, ExpressiveRole.SECONDARY_CONTAINER.of(context), dp(20f).toFloat())
         val ink = ExpressiveRole.ON_SECONDARY_CONTAINER.of(context)
         return LinearLayout(context).apply {
@@ -206,29 +209,78 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             isClickable = true
             isFocusable = true
             addView(ImageView(context).apply {
-                setImageDrawable(ui.drawable(R.drawable.ic_glance_reorder)?.mutate())
+                setImageDrawable(ui.drawable(R.drawable.ic_glance_add)?.mutate())
                 imageTintList = ColorStateList.valueOf(ink)
             }, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(8f) })
             addView(TextView(context).apply {
-                text = ui.string(R.string.glance_reorder)
+                text = ui.string(R.string.glance_add)
                 ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
                 setTextColor(ink)
             })
-            setOnClickListener { order(kind) }
+            setOnClickListener { add(kind) }
             GlanceMotion.pressable(this, 0.94f)
         }
     }
 
     private fun section(column: LinearLayout, kind: GlanceSource.Kind, @StringRes title: Int) {
         column.addView(heading(title, kind))
-        val tiles = GlancePrefs.ordered(GlanceSources.all, GlancePrefs(preferences).order()) { it.id }.filter { it.kind == kind }.map { tile(it) }
-        column.addView(tileGrid(context, tiles))
+        column.addView(grid(kind))
         count(kind)
     }
 
+    private fun isOn(source: GlanceSource): Boolean = preferences.getBoolean(GlanceSources.key(source), false)
+
+    /** Every id in the order settings shows them: cards with [GlancePrefs.STOCK] among them, then extras. */
+    private fun shownOrder(): List<String> {
+        val order = GlancePrefs(preferences).order()
+        val ids = GlancePrefs.ordered(GlanceSources.all, order) { it.id }
+        return GlancePrefs.withStock(ids.filter { it.kind == GlanceSource.Kind.CARD }.map { it.id }, order) +
+            ids.filter { it.kind == GlanceSource.Kind.EXTRA }.map { it.id }
+    }
+
+    /** The ids [kind]'s grid shows, in order: those switched on, and for cards the launcher's own. */
+    private fun shownIds(kind: GlanceSource.Kind): List<String> {
+        val byId = GlanceSources.all.associateBy { it.id }
+        return shownOrder().filter { id ->
+            if (id == GlancePrefs.STOCK) kind == GlanceSource.Kind.CARD else byId[id]?.let { it.kind == kind && isOn(it) } == true
+        }
+    }
+
+    /** [kind]'s tiles, dragged into order; a finished drag stores `glance_order` at once. */
+    private fun grid(kind: GlanceSource.Kind): View {
+        val ids = shownIds(kind).toMutableList()
+        val byId = GlanceSources.all.associateBy { it.id }
+        val tiles = ids.map { id -> if (id == GlancePrefs.STOCK) stockTile() else tile(byId.getValue(id)) }
+        return DragGrid(context, tiles, ui.string(R.string.glance_order_up), ui.string(R.string.glance_order_down)) { from, to ->
+            ids.add(to, ids.removeAt(from))
+            GlancePrefs(preferences).setOrder(GlancePrefs.reorder(shownOrder(), ids))
+        }
+    }
+
     private fun count(kind: GlanceSource.Kind) {
-        val on = GlanceSources.all.count { it.kind == kind && preferences.getBoolean(GlanceSources.key(it), false) }
-        counters[kind]?.text = if (on == 0) ui.string(R.string.glance_count_none) else ui.resources.getQuantityString(R.plurals.glance_count_on, on, on)
+        val on = GlanceSources.all.count { it.kind == kind && isOn(it) }
+        val shown = on + if (kind == GlanceSource.Kind.CARD) 1 else 0
+        val text = if (on == 0) ui.string(R.string.glance_count_none) else ui.resources.getQuantityString(R.plurals.glance_count_on, on, on)
+        counters[kind]?.text = if (shown >= 2) ui.string(R.string.glance_count_and_hint, text) else text
+    }
+
+    /** The launcher's own At a Glance pages, as a tile that is always on and moves; a tap chooses whether your cards hide them. */
+    private fun stockTile(): GlanceTile = GlanceTile(context, ui.drawable(R.drawable.ic_glance_card_date), ui.string(R.string.glance_stock_title), null).apply {
+        val key = GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE)
+        fun status() = ui.string(
+            if (preferences.getString(key, null) == GlancePrefs.HIDE_WITH_CARDS) R.string.glance_stock_status_hidden else R.string.glance_stock_status,
+        )
+        set(true, status(), animate = false)
+        setOnClickListener {
+            FocusPagesDialog.choose(
+                context, ui.resources, ui.string(R.string.glance_stock_title),
+                listOf(null to ui.string(R.string.glance_stock_hide_never), GlancePrefs.HIDE_WITH_CARDS to ui.string(R.string.glance_stock_hide_cards)),
+                preferences.getString(key, null),
+            ) { value, _ ->
+                preferences.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+                set(true, status(), animate = true)
+            }
+        }
     }
 
     /** A source's tile: tap turns it on or off, the sliders open its sheet. */
@@ -247,32 +299,23 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
         fun refresh(animate: Boolean) {
             val on = allowed && preferences.getBoolean(key, false)
+            // Switched off in its sheet: it leaves the grid, and Add lists it again.
+            if (!preferences.getBoolean(key, false)) {
+                rebuild(source.kind)
+                updateCalendarNote(animate)
+                return
+            }
             tile.set(on, status(on), animate)
             count(source.kind)
             updateCalendarNote(animate)
         }
 
-        tile = GlanceTile(context, icon, ui.string(source.titleRes)) {
-            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) }
-        }
+        val open = { GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) } }
+        tile = GlanceTile(context, icon, ui.string(source.titleRes), open)
         tile.tuneIcon(ui.drawable(R.drawable.ic_glance_tune), ui.string(R.string.glance_tile_settings, ui.string(source.titleRes)))
-        tile.setOnClickListener {
-            if (!allowed) {
-                GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) }
-                return@setOnClickListener
-            }
-            val on = !preferences.getBoolean(key, false)
-            preferences.edit().putBoolean(key, on).apply()
-            tile.performHapticFeedback(if (on) android.view.HapticFeedbackConstants.TOGGLE_ON else android.view.HapticFeedbackConstants.TOGGLE_OFF)
-            refresh(animate = true)
-        }
-        tile.setOnLongClickListener {
-            tile.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) }
-            true
-        }
+        tile.setOnClickListener { open() }
         if (!allowed) tile.alpha = UNAVAILABLE
-        refresh(animate = false)
+        tile.set(allowed && preferences.getBoolean(key, false), status(allowed && preferences.getBoolean(key, false)), animate = false)
         return tile
     }
 
@@ -309,7 +352,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     // ---- Calendar ----------------------------------------------------------------------------
 
-    /** A tertiary note, shown only while a calendar source is on and the module app may not read the calendar. */
+    /** A tertiary note, shown only while a source on needs a permission the module's app does not hold yet ([GlanceSource.moduleAccess]). */
     private fun buildCalendarNote(): View {
         val surface = Surface(context, ExpressiveRole.TERTIARY_CONTAINER.of(context), dp(28f).toFloat())
         val ink = ExpressiveRole.ON_TERTIARY_CONTAINER.of(context)
@@ -338,7 +381,9 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             setOnClickListener {
                 context.startActivity(
-                    Intent().setComponent(ComponentName(ui.modulePackage, CalendarAccessActivity::class.java.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    Intent().setComponent(ComponentName(ui.modulePackage, CalendarAccessActivity::class.java.name))
+                        .putExtra(CalendarAccessActivity.EXTRA_PERMISSIONS, missingAccess().toTypedArray())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
             GlanceMotion.pressable(this, 0.97f)
@@ -347,86 +392,59 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     private fun updateCalendarNote(animate: Boolean) {
         if (!::calendarNote.isInitialized) return
-        val wanted = CALENDAR_SOURCES.any { id: String -> preferences.getBoolean(GlanceSources.KEY_PREFIX + id, false) }
-        val granted = context.packageManager.checkPermission(Manifest.permission.READ_CALENDAR, ui.modulePackage) == PackageManager.PERMISSION_GRANTED
-        val shown = wanted && !granted
+        val shown = missingAccess().isNotEmpty()
         if ((calendarNote.visibility == View.VISIBLE) == shown) return
         if (animate) TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
         calendarNote.visibility = if (shown) View.VISIBLE else View.GONE
     }
 
-    // ---- Order -------------------------------------------------------------------------------
-
-    /**
-     * The sources of [kind] as a list to drag into order: hold a row by its handle and move it; the others slide out of its way. Done stores `glance_order` and
-     * slides the tiles into their new places. TalkBack gets Move up and Move down on each row.
-     */
-    private fun order(kind: GlanceSource.Kind) {
-        val prefs = GlancePrefs(preferences)
-        val all = GlancePrefs.ordered(GlanceSources.all, prefs.order()) { it.id }
-        val mine = all.filter { it.kind == kind }.toMutableList()
-        val list = DragList(context, mine.map { reorderRow(it) }, ui.string(R.string.glance_order_up), ui.string(R.string.glance_order_down)) { from, to -> mine.add(to, mine.removeAt(from)) }
-
-        ExpressiveDialog(context)
-            .icon(ui.drawable(R.drawable.ic_glance_reorder))
-            .title(ui.string(R.string.glance_reorder))
-            .message(ui.string(R.string.glance_reorder_hint))
-            .content(list)
-            .confirm(ui.string(R.string.glance_order_done)) {
-                // The other kind keeps its own order; only this kind's places change.
-                prefs.setOrder((mine + all.filter { it.kind != kind }).map { it.id })
-                rebuild(kind)
-            }
-            .dismiss(context.getString(android.R.string.cancel))
-            .show()
-    }
-
-    /** One row to drag: a handle, the source's icon and name, and whether it is on. */
-    private fun reorderRow(source: GlanceSource): View {
-        val on = preferences.getBoolean(GlanceSources.key(source), false)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(64f)
-            setPadding(dp(8f), 0, dp(20f), 0)
-            background = Surface(context, ExpressiveRole.SURFACE_BRIGHT.of(context), dp(20f).toFloat()).drawable
-            addView(ImageView(context).apply {
-                setImageDrawable(ui.drawable(R.drawable.ic_glance_drag)?.mutate())
-                imageTintList = ColorStateList.valueOf(ExpressiveRole.ON_SURFACE_VARIANT.of(context))
-                setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
-                tag = DragList.HANDLE
-            }, LinearLayout.LayoutParams(dp(48f), dp(48f)))
-            addView(ImageView(context).apply {
-                setImageDrawable(ui.drawable(iconOf(source.id))?.mutate())
-                imageTintList = ColorStateList.valueOf(if (on) ExpressiveRole.PRIMARY.of(context) else ExpressiveRole.ON_SURFACE_VARIANT.of(context))
-            }, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(16f) })
-            addView(TextView(context).apply {
-                text = ui.string(source.titleRes)
-                ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(TextView(context).apply {
-                text = ui.string(if (on) R.string.glance_sheet_on else R.string.glance_sheet_off)
-                ExpressiveType.LABEL_MEDIUM.applyTo(this, if (on) ExpressiveRole.PRIMARY else ExpressiveRole.ON_SURFACE_VARIANT)
-            })
-            contentDescription = ui.string(source.titleRes)
+    /** The module-app permissions that sources switched on need and the module's app does not hold. */
+    private fun missingAccess(): Set<String> = GlanceSources.all.mapNotNullTo(LinkedHashSet()) { source ->
+        source.moduleAccess { name -> preferences.getString(GlanceOptions.key(source.id, name), null) }?.takeIf {
+            isOn(source) && context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED
         }
     }
 
-    /** Lays [kind]'s tiles out again in the stored order, sliding them into their new places. */
+    // ---- Add -------------------------------------------------------------------------------
+
+    /** The sources of [kind] not switched on, in the Add sheet ([GlanceAddSheet]). */
+    private fun add(kind: GlanceSource.Kind) {
+        val off = GlanceSources.all.filter { it.kind == kind && !isOn(it) }
+        GlanceAddSheet(ui, kind, off, ::switchOn).show()
+    }
+
+    /**
+     * Switches [source] on, last among those shown, and answers true; one Pixel Launcher cannot run
+     * yet opens its sheet instead, which says why, and answers false.
+     */
+    private fun switchOn(source: GlanceSource): Boolean {
+        val allowed = source.permission?.let { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } ?: true
+        if (!allowed) {
+            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { rebuild(source.kind) }
+            return false
+        }
+        // Last among those shown, wherever an earlier order put it.
+        GlancePrefs(preferences).setOrder(GlancePrefs.reorder(shownOrder(), shownIds(source.kind) + source.id))
+        preferences.edit().putBoolean(GlanceSources.key(source), true).apply()
+        rebuild(source.kind)
+        updateCalendarNote(animate = true)
+        return true
+    }
+
+    /** Lays [kind]'s tiles out again from what is stored, sliding them into their new places. */
     private fun rebuild(kind: GlanceSource.Kind) {
         val heading = counters[kind]?.parent?.parent as? View ?: return
         val at = column.indexOfChild(heading) + 1
         TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
         column.removeViewAt(at)
-        val tiles = GlancePrefs.ordered(GlanceSources.all, GlancePrefs(preferences).order()) { it.id }.filter { it.kind == kind }.map { tile(it) }
-        column.addView(tileGrid(context, tiles), at)
+        column.addView(grid(kind), at)
+        count(kind)
     }
 
     private fun dp(value: Float): Int = context.dpOf(value)
 
     companion object {
         private const val UNAVAILABLE = 0.55f
-        private val CALENDAR_SOURCES = setOf("calendar", "calendar_next")
 
         /** Each source's tile icon, by its stable id; a source without one shows the date icon. */
         fun iconOf(id: String): Int = when (id) {
@@ -438,7 +456,22 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             "notifications" -> R.drawable.ic_glance_notification
             "widget" -> R.drawable.ic_glance_widget
             "alarm" -> R.drawable.ic_glance_alarm
-            "battery" -> R.drawable.ic_glance_extra_battery
+            "battery", "charging", "charging_speed" -> R.drawable.ic_glance_extra_battery
+            "heat" -> R.drawable.ic_glance_thermostat
+            "storage" -> R.drawable.ic_glance_storage
+            "connectivity" -> R.drawable.ic_glance_cloud_off
+            "now_playing", "music", "resume", "ambient_music" -> R.drawable.ic_glance_music
+            "live" -> R.drawable.ic_glance_live
+            "weather" -> R.drawable.ic_glance_weather
+            "sun" -> R.drawable.ic_glance_greeting
+            "birthdays" -> R.drawable.ic_glance_cake
+            "countdown" -> R.drawable.ic_glance_card_calendar
+            "commute" -> R.drawable.ic_glance_directions
+            "world_clock" -> R.drawable.ic_glance_world
+            "new_app" -> R.drawable.ic_glance_new_app
+            "app_time" -> R.drawable.ic_glance_hourglass
+            "note" -> R.drawable.ic_glance_note
+            "headphone_battery" -> R.drawable.ic_glance_headphones
             else -> if (id.startsWith("wellbeing")) R.drawable.ic_glance_more_wellbeing else R.drawable.ic_glance_card_date
         }
     }

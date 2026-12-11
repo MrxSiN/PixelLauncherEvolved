@@ -15,6 +15,7 @@ import java.util.WeakHashMap
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
 import my.github.MrxSiN.pixellauncherevolved.hook.LauncherFeature
@@ -53,6 +54,14 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
      */
     @Volatile
     private var active: List<GlanceSource> = emptyList()
+
+    /** Card ids placed before the launcher's own pages ([GlancePrefs.beforeStock]); null keeps them after its first page. */
+    @Volatile
+    private var beforeStock: Set<String>? = null
+
+    /** The launcher's own pages are left out while any card of ours shows ([GlancePrefs.STOCK_HIDE]). */
+    @Volatile
+    private var hideStock = false
 
     /** Each running source's "When to show" value ([GlanceWhen]); absent is always. */
     @Volatile
@@ -100,7 +109,10 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     /** Every layout of an At a Glance view; only a changed size reaches the sources. */
     private val measurer = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
         // Runs inside the launcher's layout pass: a failure here must stay here.
-        runCatching { measure(view) }.onFailure { host.logger.warn("At a Glance could not be measured", it) }
+        runCatching {
+            measure(view)
+            MusicVisualizer.attach(view)
+        }.onFailure { host.logger.warn("At a Glance could not be measured", it) }
     }
 
     override fun install(context: FeatureContext) {
@@ -122,18 +134,21 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             val given = chain.args[0] as? List<*>
             if (owner != null && given != null) {
                 val seen = synchronized(handed) { handed.put(owner, given) != null }
-                if (!seen) main.post { owner.addOnLayoutChangeListener(measurer) }
+                if (!seen) main.post {
+                    owner.addOnLayoutChangeListener(measurer)
+                    MusicVisualizer.watch(owner)
+                }
             }
             if (owner == null || given == null) return@intercept chain.proceed()
             if (active.isEmpty()) {
                 GlancePreview.publish(given, given)
-                return@intercept chain.proceed()
+                return@intercept chain.proceed().also { moved(owner, given) }
             }
             val merged = runCatching { merge(given) }
                 .onFailure { context.logger.warn("At a Glance content could not be added", it) }
                 .getOrNull() ?: given
             GlancePreview.publish(given, merged)
-            chain.proceed(chain.args.toTypedArray().also { it[0] = merged })
+            chain.proceed(chain.args.toTypedArray().also { it[0] = merged }).also { moved(owner, merged) }
         }
 
         // The notification card's source of notifications; hooked once, whether or not the card is on.
@@ -175,10 +190,14 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                     .onFailure { host.logger.warn("At a Glance source ${source.id} could not start", it) }
             } else if (!on && isRunning) {
                 running.remove(source.id)
+                targets.forget(source.targetId)
                 runCatching { source.stop() }.onFailure { host.logger.warn("At a Glance source ${source.id} could not stop", it) }
             }
         }
-        active = GlancePrefs.ordered(running.values.toList(), GlancePrefs(preferences).order()) { it.id }
+        val order = GlancePrefs(preferences).order()
+        active = GlancePrefs.ordered(running.values.toList(), order) { it.id }
+        beforeStock = GlancePrefs.beforeStock(order)
+        hideStock = preferences.getString(GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE), null) == GlancePrefs.HIDE_WITH_CARDS
         whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to it } }.toMap()
         conditions.update(whenOf.values)
         hideOf = running.values.mapNotNull { source ->
@@ -207,6 +226,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val extras = ArrayList<Pair<String, GlanceItem>>()
         val whens = whenOf
         val hides = hideOf
+        val before = beforeStock
+        var lead = 0
         val now = System.currentTimeMillis()
         var soonest = GlanceHideAfter.NEVER
         for (source in active) {
@@ -224,12 +245,17 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                     if (expires <= now) return@runCatching
                     if (expires < soonest) soonest = expires
                 }
-                val id = ID_PREFIX + source.id
-                if (source.kind == GlanceSource.Kind.CARD) cards += targets.card(id, item) else extras += id to item
+                val id = source.targetId
+                if (source.kind == GlanceSource.Kind.CARD) {
+                    cards += targets.card(id, item)
+                    if (before?.contains(source.id) == true) lead++
+                } else {
+                    extras += id to item
+                }
             }.onFailure { host.logger.warn("At a Glance source ${source.id} failed", it) }
         }
         if (soonest != GlanceHideAfter.NEVER) main.post { armExpiry(soonest) }
-        return targets.merge(given, cards, extras)
+        return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
     }
 
     /**
@@ -268,15 +294,30 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val cards = ArrayList<SmartspaceTarget>()
         val extras = ArrayList<Pair<String, GlanceItem>>()
         val whens = whenOf
+        val before = beforeStock
+        var lead = 0
         for (source in active) {
             if (!moment.holds(whens[source.id])) continue
             runCatching {
                 val item = source.content() ?: return@runCatching
-                val id = ID_PREFIX + source.id
-                if (source.kind == GlanceSource.Kind.CARD) cards += targets.card(id, item) else extras += id to item
+                val id = source.targetId
+                if (source.kind == GlanceSource.Kind.CARD) {
+                    cards += targets.card(id, item)
+                    if (before?.contains(source.id) == true) lead++
+                } else {
+                    extras += id to item
+                }
             }
         }
-        return targets.merge(given, cards, extras)
+        return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
+    }
+
+    /** After [owner] took [list] (on any thread): its changes animate in on the main thread ([GlanceMotion]). */
+    private fun moved(owner: View, list: List<*>) {
+        main.post {
+            runCatching { GlanceMotion.handed(owner, list, pagerId) }
+                .onFailure { host.logger.warn("At a Glance could not animate", it) }
+        }
     }
 
     /** Hands every live At a Glance view its last list again, once per burst of changes. */
@@ -313,7 +354,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         main.post { refresh() }
     }
 
-    private companion object {
+    internal companion object {
         const val SMARTSPACE_VIEW = "com.google.android.systemui.smartspace.BcSmartspaceView"
         const val UPDATED = "onSmartspaceTargetsUpdated"
         const val PAGER = "smartspace_card_pager"

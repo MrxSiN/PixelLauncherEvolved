@@ -25,8 +25,12 @@ class GlanceOption(
      */
     @param:PluralsRes val customRes: Int = 0,
 ) {
-    /** [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored "component|id". */
-    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET }
+    /**
+     * [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored
+     * "component|id"; [DATE] is a day, stored `yyyy-MM-dd`. A [TEXT] option shows [defaultRes], when
+     * set, as the hint in its empty field.
+     */
+    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET, DATE }
 
     class Choice(val value: String, @param:StringRes val labelRes: Int)
 }

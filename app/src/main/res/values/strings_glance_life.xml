@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Music -->
+    <string name="glance_life_now_playing_title">Now playing</string>
+    <string name="glance_life_now_playing_description">The song playing now, with its cover and a visualizer of the sound; tap to open the player. The visualizer asks for Record audio: it reads what the phone plays, not the microphone</string>
+    <string name="glance_life_music_title">Music</string>
+    <string name="glance_life_music_description">The song playing now, beside the date</string>
+    <string name="glance_life_music_byline">%1$s · %2$s</string>
+    <string name="glance_life_resume_title">Resume music</string>
+    <string name="glance_life_resume_description">For a while after music stops; tap to play it again</string>
+    <string name="glance_life_resume_caption">Continue listening · %1$s</string>
+    <string name="glance_life_resume_play">Play</string>
+    <string name="glance_life_ambient_title">Pixel\'s Now Playing</string>
+    <string name="glance_life_ambient_description">The song Now Playing heard nearby. Needs notification dots on</string>
+    <string name="glance_life_ambient_heard">Heard nearby</string>
+    <string name="glance_life_live_title">Live activity</string>
+    <string name="glance_life_live_description">Directions, a call, a timer, a delivery or a download in progress. Needs notification dots on</string>
+    <string name="glance_life_live_progress">%1$d%%</string>
+
+    <!-- The day -->
+    <string name="glance_life_weather_title">Weather</string>
+    <string name="glance_life_weather_description">Today\'s high and low, or when rain is likely, for a place you name. From Open-Meteo, through this module\'s app</string>
+    <string name="glance_life_weather_range">High %1$d° · Low %2$d°</string>
+    <string name="glance_life_weather_rain">Rain likely at %1$s (%2$d%%)</string>
+    <string name="glance_life_weather_now">%1$d° %2$s · %3$s</string>
+    <string name="glance_life_sky_clear">Clear</string>
+    <string name="glance_life_sky_cloudy">Cloudy</string>
+    <string name="glance_life_sky_fog">Fog</string>
+    <string name="glance_life_sky_drizzle">Drizzle</string>
+    <string name="glance_life_sky_rain">Rain</string>
+    <string name="glance_life_sky_snow">Snow</string>
+    <string name="glance_life_sky_showers">Showers</string>
+    <string name="glance_life_sky_storm">Thunderstorm</string>
+    <string name="glance_life_sky_unknown">—</string>
+    <string name="glance_life_sun_title">Sunrise and sunset</string>
+    <string name="glance_life_sun_description">The next sunrise or sunset, beside the date</string>
+    <string name="glance_life_sunrise">Sunrise %1$s</string>
+    <string name="glance_life_sunset">Sunset %1$s</string>
+    <string name="glance_life_birthday_title">Birthdays</string>
+    <string name="glance_life_birthday_description">Birthdays from your contacts; tap to open the contact</string>
+    <string name="glance_life_birthday_today">%1$s\'s birthday today</string>
+    <string name="glance_life_birthday_tomorrow">%1$s\'s birthday tomorrow</string>
+    <string name="glance_life_birthday_in">%1$s\'s birthday in %2$d days</string>
+    <string name="glance_life_birthday_others">%1$s and %2$d more</string>
+    <string name="glance_life_birthday_tap">Tap to say happy birthday</string>
+    <string name="glance_life_countdown_title">Countdown</string>
+    <string name="glance_life_countdown_description">Days left until a date you pick</string>
+    <string name="glance_life_countdown_today">%1$s is today</string>
+    <string name="glance_life_countdown_tomorrow">%1$s is tomorrow</string>
+    <plurals name="glance_life_countdown_days">
+        <item quantity="one">%1$s in %2$d day</item>
+        <item quantity="other">%1$s in %2$d days</item>
+    </plurals>
+    <string name="glance_life_commute_title">Directions</string>
+    <string name="glance_life_commute_description">Directions to a place you name, in your maps app. Pair it with When to show for a commute</string>
+    <string name="glance_life_commute_to">Directions to %1$s</string>
+    <string name="glance_life_commute_tap">Tap for the travel time</string>
+    <string name="glance_life_world_title">World clock</string>
+    <string name="glance_life_world_description">Another city\'s time, beside the date</string>
+
+    <!-- Apps and phone -->
+    <string name="glance_life_new_app_title">New app</string>
+    <string name="glance_life_new_app_description">An app you just installed; tap to open it</string>
+    <string name="glance_life_new_app_name">New: %1$s</string>
+    <string name="glance_life_new_app_when">Installed %1$s</string>
+    <string name="glance_life_app_time_title">App time</string>
+    <string name="glance_life_app_time_description">When an app you pick passes the time you set today</string>
+    <string name="glance_life_app_time_used">%1$s: %2$s today</string>
+    <plurals name="glance_life_app_time_over">
+        <item quantity="one">Over your %d minute</item>
+        <item quantity="other">Over your %d minutes</item>
+    </plurals>
+    <string name="glance_life_note_title">Note</string>
+    <string name="glance_life_note_description">A short note you write, until you clear it</string>
+    <string name="glance_life_buds_title">Headphone battery</string>
+    <string name="glance_life_buds_description">Connected Bluetooth headphones\' battery, beside the date</string>
+    <string name="glance_life_buds_level">%1$s %2$d%%</string>
+
+    <!-- Options -->
+    <string name="glance_option_visualizer">Visualizer</string>
+    <string name="glance_option_visualizer_bars">Bars</string>
+    <string name="glance_option_visualizer_mirror">Mirrored bars</string>
+    <string name="glance_option_visualizer_wave">Wave</string>
+    <string name="glance_option_visualizer_dots">Dots</string>
+    <string name="glance_option_visualizer_circle">Circle wave</string>
+    <string name="glance_option_visualizer_off">Off</string>
+    <string name="glance_option_place">Place</string>
+    <string name="glance_option_place_hint">A city, such as Kuala Lumpur</string>
+    <string name="glance_option_weather_unit">Temperature</string>
+    <string name="glance_option_weather_celsius">Celsius</string>
+    <string name="glance_option_weather_fahrenheit">Fahrenheit</string>
+    <string name="glance_option_resume_for">Show for</string>
+    <string name="glance_option_resume_5">5 minutes</string>
+    <string name="glance_option_resume_15">15 minutes</string>
+    <string name="glance_option_resume_60">1 hour</string>
+    <string name="glance_option_birthday_ahead">Show</string>
+    <string name="glance_option_birthday_today">On the day</string>
+    <string name="glance_option_birthday_1">From the day before</string>
+    <string name="glance_option_birthday_7">From a week before</string>
+    <string name="glance_option_countdown_label">Name</string>
+    <string name="glance_option_countdown_label_hint">Countdown</string>
+    <string name="glance_option_countdown_day">Date</string>
+    <string name="glance_option_commute_place">Place</string>
+    <string name="glance_option_commute_place_hint">An address or place name</string>
+    <string name="glance_option_commute_label">Name</string>
+    <string name="glance_option_commute_label_hint">Work</string>
+    <string name="glance_option_commute_mode">Travel by</string>
+    <string name="glance_option_commute_driving">Car</string>
+    <string name="glance_option_commute_transit">Public transport</string>
+    <string name="glance_option_commute_walking">Walking</string>
+    <string name="glance_option_commute_bicycling">Bike</string>
+    <string name="glance_option_world_city">City</string>
+    <string name="glance_option_world_city_hint">London, or a time zone such as Europe/London</string>
+    <string name="glance_option_new_app_hours">Show for</string>
+    <string name="glance_option_new_app_6">6 hours</string>
+    <string name="glance_option_new_app_24">1 day</string>
+    <string name="glance_option_new_app_72">3 days</string>
+    <string name="glance_option_app_time_apps">Apps</string>
+    <string name="glance_option_app_time_apps_none">None picked</string>
+    <string name="glance_option_app_time_limit">Time a day</string>
+    <string name="glance_option_app_time_30">30 minutes</string>
+    <string name="glance_option_app_time_60">1 hour</string>
+    <string name="glance_option_app_time_120">2 hours</string>
+    <string name="glance_option_note_text">Note</string>
+    <string name="glance_option_note_text_hint">Buy milk</string>
+    <string name="glance_option_note_detail">Second line</string>
+    <plurals name="glance_unit_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+</resources>

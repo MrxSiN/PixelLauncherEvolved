@@ -3359,7 +3359,8 @@ com.google.android.systemui.smartspace.w           // the card adapter
 ```
 
 `GlanceContentFeature` hooks the two-argument method and hands the view the system targets plus its
-own (`GlanceTargets.merge`): cards as pages after the first, extras into the first free
+own (`GlanceTargets.merge`): cards as pages after the first (or, once `stock` is placed in
+`glance_order`, the cards ranked before it ahead of every system page and the rest after them all), extras into the first free
 `subtitleItem` / `subtitleSupplementalItem` of the first templated target (the date card, which is
 `FEATURE_WEATHER` with template 1). The framework's `SubItemInfo.Builder.build()` throws "SubItem
 data is empty" for an item with no text, icon or tap, so such items are left out. The accessibility
@@ -3408,6 +3409,107 @@ open), and `GlancePreviewView` draws it in the settings process, which is the la
 mode asks the feature for the list at a chosen `GlanceMoment` (`GlancePreview.at`): the system's last
 list merged with the sources whose When to show holds at that moment, without Hide after, built on
 the main thread only while the preview is open; the home screen's views and state are untouched.
+
+Phone sources (no hook, December 2026): `SystemMeter` gives Charging, Charging speed and Phone
+temperature one background thread with one `ACTION_BATTERY_CHANGED` receiver, and Free storage the
+same thread's screen-on receiver. `BATTERY_PROPERTY_CURRENT_NOW` and `computeChargeTimeRemaining` are
+Binder calls, read every 5 s only while plugged in and the screen is on. The current's sign differs
+between devices (Pixel 8 Pro, CP4A: negative while discharging, -121250 µA read), so only its size is
+shown and only while `EXTRA_STATUS` is CHARGING; power is that current times `EXTRA_VOLTAGE`, the
+battery side only. Phone temperature uses `PowerManager.addThermalStatusListener`; Connection
+problems a default network callback (`NET_CAPABILITY_VALIDATED`, `NET_CAPABILITY_CAPTIVE_PORTAL`).
+The new When to show conditions read the battery broadcast's `EXTRA_BATTERY_LOW`, the default network,
+and `ACTION_POWER_SAVE_MODE_CHANGED`, `ACTION_AIRPLANE_MODE_CHANGED` and
+`ACTION_INTERRUPTION_FILTER_CHANGED`. All of these need only the permissions Pixel Launcher holds.
+
+Life sources (no hook, December 2026, `sources/life/`): one shared "ple-glance-life" thread
+(`GlanceWorker`, counted users, messages tokened by source) runs every Binder or provider call.
+Music: `MediaWatch` calls `MediaSessionManager.getActiveSessions` and
+`addOnActiveSessionsChangedListener` with Pixel Launcher's own notification listener component,
+found by `NotificationListenerService.SERVICE_INTERFACE` in its package; that listener's access is
+what Android checks, so no permission is added. One `MediaController.Callback` per session, on the
+main thread; a track snapshot (cover scaled once to 128 px) is built only when a session's state or
+metadata changes. A session first seen paused counts as paused at its `lastPositionUpdateTime`.
+Now playing and Resume are remote views of `R.layout.glance_music_card`, sized from
+`GlanceHost.cardSize` (cover = room height less 12 dp; text in dp, scaled down to fit the cover's
+height at the font scale, capped at 1.3). The visualizer: remote views cannot hold a view that draws
+each frame, so the layout keeps an empty `glance_music_viz` frame and `MusicVisualizer.attach` adds a
+`VisualizerView` to it (no new hook). It searches the At a Glance views 0.1, 0.4, 1 and 2.5 s after
+each Now playing publish: neither the view's layout listener nor a global layout listener saw the
+card's page being bound (Pixel 8 Pro, CP4A). It walks children by hand: remote views mark their root
+as an id namespace, and `findViewById` does not search inside one. The view
+binds the module app's `VisualizerService` (`BIND_INCLUDE_CAPABILITIES`, so the bound app may read
+audio from the background) only while it is visible; the service runs `Visualizer(0)` (output mix,
+`RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`) and reads it every 33 ms with `getFft`. Not a
+capture listener: Pixel's Now Playing (com.google.android.as) keeps the shared output-mix visualizer
+enabled, and then `setDataCaptureListener` returns -5 (invalid operation) and `setCaptureSize`
+throws (state 2), while reading works. It folds the FFT into 32 log-spaced bands (+0.4 dB per band
+of treble tilt, 8 to 48 dB) into a `SharedMemory` the view
+maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Wave and Circle wave are drawn
+from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise): Wave
+is the spectrum as one line rising from a baseline at the bottom, read as a frequency response (the
+bands run 20 Hz to 20 kHz, log-spaced); Circle wave the same spectrum round a ring, bass at the top,
+mirrored on both sides, smoothed over neighbouring bands. Both are a flat line or a plain circle in
+silence. (Earlier versions with sine swells, a constantly running Material wavy line as on
+PixelLockScreenEvolved's lock icon, and forced flat ends were dropped at the owner's request.) Every style
+sweeps in from the bass over 650 ms when its view is added, on accent1 → accent2 → accent3
+gradients (cached per size and colour). Title and artist
+are marquees with a repeat limit of 1: `MusicVisualizer` selects them after each music card publish
+and again when the launcher's window regains focus (`OnWindowFocusChangeListener` on the At a Glance
+view), so a long one scrolls once and rests. `MediaWatch.pick` holds a stop or a new title up to
+1.5 s (looked at again 600 ms after the last callback): Spotify, skipping, reports itself paused for a
+moment and sends the new song with a grey placeholder cover first. Motion (`GlanceMotion`, no new
+hook): after each list the `onSmartspaceTargetsUpdated` hook passes on, the next pre-draw compares
+each view's page ids and each page's header/base texts, feature type and template type with the last
+list; a changed set of pages springs every page in from 0.86 (Expressive fast spatial spring,
+damping 0.6, stiffness 800, as a `TimeInterpolator` over the platform's animators), a changed page
+(not a music card) fades through, rising 10 dp from 0.96 (default spatial, 0.8 / 380). A music card
+whose caption, title or artist changed brings its cover in from 0.6 on the bouncy spring, then the
+three texts rise 14 dp 50 ms apart, then the play button pops. The launcher builds a music card's
+views again about 33 ms after a change, so a new copy within 250 ms plays it again. Off with the
+system's animations off. Frames
+allocate nothing; when the levels stop changing the view looks again every 300 ms. Text is white or dark
+by the wallpaper's `HINT_SUPPORTS_DARK_TEXT`, read on the worker with an `OnColorsChangedListener`.
+A cover is scaled again only after `onMetadataChanged` (Spotify sends a placeholder first).
+Resume plays through `transportControls.play()` from a not-exported self-broadcast. Pixel's Now
+Playing is matched by a notification channel containing "ambientmusic" and shows its small icon; Live activity takes
+`FLAG_PROMOTED_ONGOING` first, then ongoing navigation, call, stopwatch or progress; both use
+`NotificationFeed`, so both need notification dots on. Weather, places, birthdays and headphone
+battery go through `LifeProvider` in the module app (answers only the launcher; `LifeWire` is the
+bundle format): Open-Meteo geocoding and forecast with a 10 s timeout and a generic User-Agent,
+`ContactsContract` birthday events, and `BluetoothDevice.getBatteryLevel` (not public: reflection;
+a refusal answers no devices). Sunrise and sunset use the NOAA formulas in `LifeLogic.sun`, on the
+phone. `glance_option_stock_hide` = `cards` makes `GlanceTargets.merge` return only our cards
+(extras on the first with a text template) whenever one shows.
+Device (Pixel 8 Pro, CP4A, 2026-12-11) EXECUTED: weather (Kuala Lumpur: "Rain likely at 6:00 PM
+(98%)", "27° Cloudy"), note, countdown ("Holiday in 14 days"), world clock (London, +0 vs +8
+correct), sunset (7:04 PM), directions, new app with its own icon, birthdays (nearest in 11 days,
+Contacts granted for the test), Resume from Spotify's paused session. NOT RUN: Now playing and the
+Music extra while playing (Spotify ignored adb play), Pixel's Now Playing and Live activity (dots
+off, nothing suitable ongoing), headphone battery (nothing connected), App time.
+Later the same day, EXECUTED: the Resume card's cover, text and play button (the button started
+Spotify), Now playing with moving bars, the real cover replacing Spotify's placeholder, and Pixel's
+pages hidden while a card showed (one page, no dots). Clipboard was removed at the owner's request.
+Visualizer, EXECUTED with Spotify playing (Record audio granted for the test, then revoked): Bars,
+Mirrored bars, Wave and Dots each change between frames 0.12 s apart; Off leaves the title its full
+width; the cover fills the card's height and long titles end in an ellipsis. NOT RUN: dark text on
+a light wallpaper, and the settings note asking for Record audio.
+Later, EXECUTED: the reworked Wave (broad swells) and Circle wave move with the music; a long title
+("I Am More - 2026 Version") scrolled once when its card showed, rested at its start, and scrolled
+once more after Settings was opened and Home pressed.
+Motion, EXECUTED (screen recordings, frames read back): Wave and Circle wave in the lock screen's
+wavy style; skipping a song swaps straight to the new song (no Resume or placeholder in between),
+with the cover springing in, the texts rising in turn and the wave sweeping in; pausing fades Now
+playing through to Resume and pops the play button. NOT RUN: a change on Pixel's own pages (no
+weather or date change happened during the test), cards coming and going other than the music ones.
+Later, EXECUTED: Wave's flat ends and swells and Circle wave's bulge with music, a flat line and a
+plain circle once paused. The Add sheet (`GlanceAddSheet`, settings only, no hook): rises on a spring,
+search ("wea" left Weather), the Time & date chip, adding Clock and Countdown (tick, then the row
+folds and the rest slide up), and a drag down closing it. The sheet's window is edge to edge
+(`setDecorFitsSystemWindows(false)`, `fitInsetsTypes = 0` and `FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS`;
+without the last two a dialog window stops above the navigation bar, or draws a black bar behind it),
+and its list is padded by the navigation bar and keyboard insets; EXECUTED: the sheet runs behind the
+pill and its last row clears it.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends

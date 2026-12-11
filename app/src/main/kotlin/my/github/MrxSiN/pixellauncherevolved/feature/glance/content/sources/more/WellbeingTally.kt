@@ -31,6 +31,9 @@ internal class WellbeingTally(
 
     fun totalMillis(): Long = total.values.sum()
 
+    /** [pkg]'s time so far, after [finish]. */
+    fun millisOf(pkg: String): Long = total[pkg] ?: 0L
+
     /** Packages by time, longest first, at most [n]. */
     fun top(n: Int): List<String> = total.entries.sortedByDescending { it.value }.take(n).map { it.key }
 

@@ -823,3 +823,99 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Path:** `feature/layout/DeviceProfiles.kt`.
 - **Mechanism:** `Invoke.noArgs` (one shared empty array) instead of Kotlin's `method.invoke(x)`,
   which allocates an empty varargs array per call. Runs per device profile build with the dock hidden.
+
+## 48. "When to show" state as one bit mask — ACCEPTED (not measured)
+
+- **Hypothesis:** with six more state conditions, five `@Volatile` booleans per condition plus a
+  `when` over each would grow `GlanceWhen.holds`' signature and `GlanceConditions`' fields per
+  condition; one `Int` of bits keeps the per-source check one map lookup and an `and`.
+- **Path:** `feature/glance/content/GlanceWhen.kt` (`stateValues`, `bit`, `holds`),
+  `GlanceConditions.kt` (`state`, `set`), `GlanceMoment.kt`, `GlancePreviewView.kt`.
+- **Mechanism:** each state value's index in `GlanceWhen.stateValues` is its bit (append only, pinned
+  by `GlanceWhenTest.stateBitsKeepTheirOrder`); watchers write their bits with one masked store and
+  call back only when the mask changed. Nothing is stored: `glance_when_<id>` keeps its string values.
+- **Correctness:** `GlanceWhenTest` (old cases ported to the new signature, plus every new condition
+  holding on its own bit only). Device: NOT RUN.
+- **Measured:** no. Per source the check was a `when` over strings and is now a `HashMap` lookup and
+  an `and`; no allocation either way.
+
+## 49. Life sources build their item when their input changes, not per At a Glance update — ACCEPTED (not measured)
+
+- **Hypothesis:** sixteen more sources must not add work to `GlanceContentFeature.merge`; each keeps
+  one `@Volatile GlanceItem` and `content()` returns it.
+- **Path:** `feature/glance/content/sources/life/` (`ItemSource.publish`, `GlanceWorker`,
+  `MediaWatch`, `RemoteSource`).
+- **Mechanism:** Binder, provider and network calls run on one shared worker thread that exists
+  only while a life source is on; `publish` calls `changed()` only when the title or subtitle
+  changed. Media sessions are followed by callbacks, not polled; a cover is scaled once per track.
+  Remote sources ask again only while the screen is on (30 min weather, 6 h sun, 12 h birthdays,
+  5 min headphones).
+- **Correctness:** `LifeLogicTest`; device as in HOOK_NOTES "Life sources".
+- **Measured:** no. Merge does the same work per source as before: one field read.
+
+## 50. Music visualizer levels through shared memory, drawn without per-frame allocation — ACCEPTED (not measured)
+
+- **Hypothesis:** a live visualizer must not rebuild At a Glance targets per frame; remote views
+  cannot animate from data, so a launcher-side view reads levels the module app writes.
+- **Path:** `feature/glance/content/sources/life/MusicVisualizer.kt`, `glance/VisualizerService.kt`.
+- **Mechanism:** one `SharedMemory` (100 bytes) per bound service; the view reads 96 bytes per frame
+  with absolute `ByteBuffer` gets into preallocated arrays, reuses one `Path` and two `Paint`s, and
+  caches its two colours. Bound only while the view is visible; unbinding releases `Visualizer`.
+  At a Glance's layout listener does one `findViewById` only while a visualizer card is out.
+- **Correctness:** device EXECUTED (HOOK_NOTES "Life sources"): all four styles move with the music.
+  The service reads the shared visualizer every 33 ms (one `getFft` into a preallocated array; the
+  waveform read was dropped once Wave and Circle wave were drawn from the bands), since a capture listener is refused while Pixel's Now Playing runs it.
+- **Measured:** no.
+
+## 51. At a Glance motion and the wavy visualizer — ACCEPTED (feature, not measured)
+
+- **Hypothesis:** none; recorded for its cost. The owner asked for Material 3 Expressive animations on
+  every change in At a Glance.
+- **Changed path:** `GlanceContentFeature`'s existing `onSmartspaceTargetsUpdated` hook posts one
+  `GlanceMotion.handed` per list; `VisualizerView` draws the lock screen's wavy line.
+- **Mechanism:** per list (not per frame): two arrays the size of the list, one hash per target from
+  its texts, one one-shot pre-draw listener, a walk of the At a Glance views. Animations run on
+  `ViewPropertyAnimator` with spring curves; nothing runs per frame beyond the platform animators. The
+  visualizer's gradients are cached per size and colour; its frames still allocate nothing. Wave and
+  Circle wave redraw every frame while on screen (their ripple keeps running), as Bars already did
+  while the music moved.
+- **Correctness:** device EXECUTED (HOOK_NOTES "Life sources").
+- **Measured:** no.
+
+## 52. Work removed from the At a Glance code added since v0.1.9 — ACCEPTED (structural; frame stats inconclusive)
+
+- **Hypothesis:** the code added since v0.1.9 repeats work that can be skipped: the ring's trig every
+  frame, a full card rebuild per update for unchanged sources, a new thread each time the visualizer
+  links, a view walk on every At a Glance layout pass, a pre-draw listener and view walk for an
+  unchanged list, a second background thread for battery readings, and string copies to compare text.
+- **Changed path / mechanism:**
+  - `VisualizerView.circle`: 121 `sin` and 121 `cos` (double) per frame → two `FloatArray` tables built
+    once (968 bytes).
+  - `GlanceTargets.card`: the same `GlanceItem` object as last time returns the same `SmartspaceTarget`
+    (identity check, `ConcurrentHashMap` by target id); a stopped source's entry is dropped. Item
+    sources keep their item until it changes, so an update rebuilds only the cards that changed
+    (before: 2 action builders, a template, 2–3 sub-items, `Text`s, 3 id strings per card per update).
+  - `GlanceSource.targetId`: the `ple_glance_` id is built once per source, not per source per update.
+  - `MusicVisualizer`: links on `GlanceWorker` instead of `Thread(...).start()` per bind (project rule:
+    no new thread per action); `attach` ends early, without walking the views, when the frame it found
+    for that At a Glance view still holds the visualizer and is still under it (every layout pass).
+  - `GlanceMotion.handed`: the same list again (same ids and looks) returns before adding a pre-draw
+    listener and walking the views, unless a music card animated within `RESTART_MS` (the launcher's
+    rebuilt copy still needs replaying).
+  - `SystemMeter`: uses the shared `GlanceWorker` instead of its own `HandlerThread` (one thread and its
+    looper fewer while a system source and a life source are both on).
+  - `ItemSource.publish`: `TextUtils.equals` instead of `toString()` on both texts.
+- **Correctness:** unit tests pass; device EXECUTED on the Pixel 8 Pro: Circle wave draws and moves,
+  a song skip animates the card, the visualizer links on the worker thread (same thread id each time,
+  no `ple-visualizer-link` thread). Prefs and DB md5 unchanged afterwards.
+- **Measured (Pixel 8 Pro, release, Circle wave playing, 20 s `dumpsys gfxinfo` per run, interleaved):**
+  | run | frames | p50 | p90 | p95 | legacy janky |
+  |---|---|---|---|---|---|
+  | base 1 | 2424 | 5 ms | 5 ms | 6 ms | 0.25% |
+  | cand 1 | 2423 | 10 ms | 13 ms | 15 ms | 78.79% |
+  | base 2 | 2431 | 11 ms | 13 ms | 14 ms | 79.27% |
+  | cand 2 | 2423 | 5 ms | 6 ms | 6 ms | 0.66% |
+  Bimodal by device state (both builds show both modes), so this resolution cannot see the change: no
+  improvement or regression is claimed from it. Allocation and thread effects above are by
+  construction, not measured.
+- **Size:** classes.dex 898,472 → 899,116 bytes (+644).
