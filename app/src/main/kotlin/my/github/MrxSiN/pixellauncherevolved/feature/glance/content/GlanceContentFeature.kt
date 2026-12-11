@@ -134,7 +134,10 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             val given = chain.args[0] as? List<*>
             if (owner != null && given != null) {
                 val seen = synchronized(handed) { handed.put(owner, given) != null }
-                if (!seen) main.post { owner.addOnLayoutChangeListener(measurer) }
+                if (!seen) main.post {
+                    owner.addOnLayoutChangeListener(measurer)
+                    MusicVisualizer.watch(owner)
+                }
             }
             if (owner == null || given == null) return@intercept chain.proceed()
             if (active.isEmpty()) {

@@ -862,5 +862,7 @@ entries 1–6 together as one candidate, not one change at a time.
   with absolute `ByteBuffer` gets into preallocated arrays, reuses one `Path` and two `Paint`s, and
   caches its two colours. Bound only while the view is visible; unbinding releases `Visualizer`.
   At a Glance's layout listener does one `findViewById` only while a visualizer card is out.
-- **Correctness:** device NOT RUN at commit time (phone locked).
+- **Correctness:** device EXECUTED (HOOK_NOTES "Life sources"): all four styles move with the music.
+  The service reads the shared visualizer every 33 ms (one `getFft` and one `getWaveForm`, into
+  preallocated arrays), since a capture listener is refused while Pixel's Now Playing runs it.
 - **Measured:** no.

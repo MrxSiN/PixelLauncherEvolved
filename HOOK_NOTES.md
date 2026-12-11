@@ -3434,11 +3434,18 @@ Now playing and Resume are remote views of `R.layout.glance_music_card`, sized f
 `GlanceHost.cardSize` (cover = room height less 12 dp; text in dp, scaled down to fit the cover's
 height at the font scale, capped at 1.3). The visualizer: remote views cannot hold a view that draws
 each frame, so the layout keeps an empty `glance_music_viz` frame and `MusicVisualizer.attach` adds a
-`VisualizerView` to it from the existing At a Glance `OnLayoutChangeListener` (no new hook). The view
+`VisualizerView` to it (no new hook). It searches the At a Glance views 0.1, 0.4, 1 and 2.5 s after
+each Now playing publish: neither the view's layout listener nor a global layout listener saw the
+card's page being bound (Pixel 8 Pro, CP4A). It walks children by hand: remote views mark their root
+as an id namespace, and `findViewById` does not search inside one. The view
 binds the module app's `VisualizerService` (`BIND_INCLUDE_CAPABILITIES`, so the bound app may read
 audio from the background) only while it is visible; the service runs `Visualizer(0)` (output mix,
-`RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`), folds the FFT into 32 log-spaced bands and a 64-point
-waveform, and writes them to a `SharedMemory` the view maps read-only (`VisualizerWire`). Frames
+`RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`) and reads it every 33 ms with `getFft`/`getWaveForm`. Not a
+capture listener: Pixel's Now Playing (com.google.android.as) keeps the shared output-mix visualizer
+enabled, and then `setDataCaptureListener` returns -5 (invalid operation) and `setCaptureSize`
+throws (state 2), while reading works. It folds the FFT into 32 log-spaced bands (+0.4 dB per band
+of treble tilt, 8 to 48 dB) and averages the waveform into 64 points, into a `SharedMemory` the view
+maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Frames
 allocate nothing; when the levels stop changing the view looks again every 300 ms. Text is white or dark
 by the wallpaper's `HINT_SUPPORTS_DARK_TEXT`, read on the worker with an `OnColorsChangedListener`.
 A cover is scaled again only after `onMetadataChanged` (Spotify sends a placeholder first).
@@ -3461,6 +3468,10 @@ off, nothing suitable ongoing), headphone battery (nothing connected), App time.
 Later the same day, EXECUTED: the Resume card's cover, text and play button (the button started
 Spotify), Now playing with moving bars, the real cover replacing Spotify's placeholder, and Pixel's
 pages hidden while a card showed (one page, no dots). Clipboard was removed at the owner's request.
+Visualizer, EXECUTED with Spotify playing (Record audio granted for the test, then revoked): Bars,
+Mirrored bars, Wave and Dots each change between frames 0.12 s apart; Off leaves the title its full
+width; the cover fills the card's height and long titles end in an ellipsis. NOT RUN: dark text on
+a light wallpaper, and the settings note asking for Record audio.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends

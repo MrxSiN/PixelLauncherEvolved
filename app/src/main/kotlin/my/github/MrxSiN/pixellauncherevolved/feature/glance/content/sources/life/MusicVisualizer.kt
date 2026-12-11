@@ -46,18 +46,52 @@ object MusicVisualizer {
     private var modulePackage = ""
     private var logger: Logger? = null
 
-    /** Main thread: whether a card with a visualizer is out, so the layout pass looks for its frame. */
-    fun want(on: Boolean, modulePackage: String, logger: Logger) {
+    /**
+     * Main thread: whether a card with a visualizer is out. When it is, the At a Glance views are
+     * searched a few times over the next seconds, as the launcher binds the card's page after the
+     * targets arrive and on its own schedule.
+     */
+    fun want(on: Boolean, modulePackage: String, logger: Logger, main: android.os.Handler) {
         wanted = on
         this.modulePackage = modulePackage
         this.logger = logger
+        main.removeCallbacks(search)
+        if (on) for (delay in SEARCH_DELAYS) main.postDelayed(search, delay)
     }
 
-    /** Main thread, from At a Glance's layout pass: puts a view in each card frame that has none. */
+    private val search = Runnable { for (owner in watched.keys) attach(owner) }
+    private val SEARCH_DELAYS = longArrayOf(100L, 400L, 1_000L, 2_500L)
+
+    private val watched = java.util.WeakHashMap<View, Boolean>()
+
+    /** Main thread, once per At a Glance view: remembered (weakly) for the searches [want] schedules. */
+    fun watch(owner: View) {
+        watched[owner] = true
+    }
+
+    /** Main thread: puts a view in each card frame that has none. */
     fun attach(root: View) {
         if (!wanted) return
-        val frame = root.findViewById<ViewGroup>(R.id.glance_music_viz) ?: return
-        if (frame.childCount == 0) frame.addView(VisualizerView(frame.context), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val frame = find(root, R.id.glance_music_viz) as? ViewGroup ?: return
+        if (frame.childCount != 0) return
+        frame.addView(VisualizerView(frame.context), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (!announced) {
+            announced = true
+            logger?.info("Music visualizer view added to the Now playing card")
+        }
+    }
+
+    private var announced = false
+
+    /**
+     * The view with [id] under [view]. Not `findViewById`: remote views mark their root as its own id
+     * namespace, which `findViewById` does not search inside.
+     */
+    private fun find(view: View, id: Int): View? {
+        if (view.id == id) return view
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) find(view.getChildAt(i), id)?.let { return it }
+        return null
     }
 
     // ---- The link to this module's app ------------------------------------------------------
@@ -92,6 +126,7 @@ object MusicVisualizer {
                 if (users == 0) return shared.close()
                 memory = shared
                 levels = shared.mapReadOnly()
+                logger?.info("Music visualizer linked to this module's app")
             }
         } catch (e: Exception) {
             logger?.warn("The music visualizer could not link to this module's app", e)
@@ -241,38 +276,56 @@ class VisualizerView(context: Context) : View(context) {
         }
     }
 
-    /** The waveform as one smooth, thick line, rounded at its ends. */
+    /**
+     * The waveform as one smooth, thick line, rounded at its ends. Loud passages are softly limited
+     * (x / (1 + |x|)), so the line bends toward the edges and never runs flat against them.
+     */
     private fun wave(canvas: Canvas) {
         val w = width.toFloat()
         val mid = height / 2f
-        val amp = (height / 2f - 3f * density) * AMP_BOOST
         stroke.strokeWidth = 3.5f * density
+        val amp = mid - stroke.strokeWidth
         stroke.color = color(0, 2)
         path.rewind()
         val step = w / (wave.size - 1)
-        path.moveTo(0f, mid + wave[0].coerceIn(-1f, 1f) * amp)
+        path.moveTo(0f, mid + soft(wave[0]) * amp)
         for (i in 1 until wave.size) {
             val x0 = (i - 1) * step
-            val y0 = mid + wave[i - 1].coerceIn(-1f, 1f) * amp
+            val y0 = mid + soft(wave[i - 1]) * amp
             val x1 = i * step
-            val y1 = mid + wave[i].coerceIn(-1f, 1f) * amp
+            val y1 = mid + soft(wave[i]) * amp
             path.quadTo(x0, y0, (x0 + x1) / 2f, (y0 + y1) / 2f)
         }
         canvas.drawPath(path, stroke)
     }
 
-    /** A row of circles that swell with their band. */
+    private fun soft(v: Float): Float {
+        val x = v * AMP_BOOST
+        return x / (1f + Math.abs(x))
+    }
+
+    /**
+     * A dot matrix: columns from bass to treble, each filling from the bottom as its band rises, every
+     * dot swelling from a small seed to its full size as the level passes it.
+     */
     private fun dots(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val max = minOf(h / 2f, DOT_DP * density)
-        val count = (w / (max * 2f + 3f * density)).toInt().coerceIn(3, bands)
-        val per = bands / count.toFloat()
-        val cell = w / count
-        for (i in 0 until count) {
-            val level = average((i * per).toInt(), ((i + 1) * per).toInt())
-            paint.color = color(i, count)
-            canvas.drawCircle(cell * i + cell / 2f, h / 2f, max * (0.28f + 0.72f * level), paint)
+        val target = DOT_DP * density
+        val cols = (w / target).toInt().coerceIn(3, bands)
+        val rows = (h / target).toInt().coerceAtLeast(1)
+        val cellW = w / cols
+        val cellH = h / rows
+        val max = minOf(cellW, cellH) / 2f - DOT_GAP_DP * density
+        val per = bands / cols.toFloat()
+        for (c in 0 until cols) {
+            val lit = average((c * per).toInt(), ((c + 1) * per).toInt()) * rows
+            paint.color = color(c, cols)
+            val x = cellW * c + cellW / 2f
+            for (r in 0 until rows) {
+                val fill = (lit - r).coerceIn(0f, 1f)
+                canvas.drawCircle(x, h - cellH * r - cellH / 2f, max * (0.3f + 0.7f * fill), paint)
+            }
         }
     }
 
@@ -287,11 +340,12 @@ class VisualizerView(context: Context) : View(context) {
         const val RISE = 0.55f
         const val FALL = 0.14f
         const val WAVE_EASE = 0.5f
-        const val AMP_BOOST = 1.6f
+        const val AMP_BOOST = 4f
         const val STALE_MS = 400L
         const val IDLE_MS = 300L
         const val BAR_DP = 6f
-        const val DOT_DP = 9f
+        const val DOT_DP = 12f
+        const val DOT_GAP_DP = 1.5f
 
         fun blend(a: Int, b: Int, t: Float): Int {
             fun ch(shift: Int) = (((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * t).toInt() and 0xFF

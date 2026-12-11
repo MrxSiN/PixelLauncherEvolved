@@ -51,7 +51,6 @@ class VisualizerService : Service() {
     private var buffer: ByteBuffer? = null
     private var sequence = 0
 
-    private var magnitudes = FloatArray(0)
     private var edges = IntArray(0)
 
     private val binder = object : Binder() {
@@ -101,13 +100,17 @@ class VisualizerService : Service() {
             // Created on the worker, so its captures arrive there.
             runCatching {
                 val v = Visualizer(0)
-                v.captureSize = Visualizer.getCaptureSizeRange()[1]
-                v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+                // The output mix's visualizer is shared: another app (Pixel's Now Playing) may have it
+                // running already, and then its capture size is fixed; work with whatever it is.
+                if (!v.enabled) runCatching { v.captureSize = Visualizer.getCaptureSizeRange()[1] }
+                runCatching { v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED }
                 prepare(v.captureSize, v.samplingRate)
-                v.setDataCaptureListener(listener, Visualizer.getMaxCaptureRate(), true, true)
                 v.enabled = true
+                fft = ByteArray(v.captureSize)
+                wave = ByteArray(v.captureSize)
                 visualizer = v
                 started = true
+                poller = Handler(worker.looper).also { it.post(poll) }
             }.onFailure { Log.w(AndroidLogger.TAG, "The music visualizer could not start", it) }
             synchronized(done) { done.notifyAll() }
         }
@@ -118,6 +121,8 @@ class VisualizerService : Service() {
     private fun release() {
         val v = visualizer ?: return
         visualizer = null
+        poller?.removeCallbacks(poll)
+        poller = null
         thread?.let { Handler(it.looper).post { runCatching { v.enabled = false; v.release() } } }
     }
 
@@ -125,7 +130,6 @@ class VisualizerService : Service() {
     private fun prepare(captureSize: Int, samplingMilliHz: Int) {
         val bins = captureSize / 2
         val hzPerBin = samplingMilliHz / 1000f / captureSize
-        magnitudes = FloatArray(VisualizerWire.BANDS)
         edges = IntArray(VisualizerWire.BANDS + 1) { i ->
             val hz = LOW_HZ * Math.pow(HIGH_HZ / LOW_HZ, i / VisualizerWire.BANDS.toDouble())
             (hz / hzPerBin).toInt().coerceIn(1, bins - 1)
@@ -133,37 +137,57 @@ class VisualizerService : Service() {
         for (i in 1 until edges.size) if (edges[i] <= edges[i - 1]) edges[i] = (edges[i - 1] + 1).coerceAtMost(bins - 1)
     }
 
-    private val listener = object : Visualizer.OnDataCaptureListener {
-        override fun onWaveFormDataCapture(v: Visualizer, waveform: ByteArray, samplingRate: Int) {
-            val out = buffer ?: return
-            val step = waveform.size / VisualizerWire.WAVE
-            for (i in 0 until VisualizerWire.WAVE) out.put(VisualizerWire.WAVE_AT + i, waveform[i * step])
-        }
+    private var poller: Handler? = null
+    private var fft = ByteArray(0)
+    private var wave = ByteArray(0)
 
-        override fun onFftDataCapture(v: Visualizer, fft: ByteArray, samplingRate: Int) {
-            val out = buffer ?: return
-            for (band in 0 until VisualizerWire.BANDS) {
-                var sum = 0f
-                val from = edges[band]
-                val to = maxOf(edges[band + 1], from + 1)
-                for (bin in from until to) {
-                    val re = fft[2 * bin].toFloat()
-                    val im = fft[2 * bin + 1].toFloat()
-                    sum += Math.sqrt((re * re + im * im).toDouble()).toFloat()
+    /**
+     * Reads the visualizer [POLL_MS] apart on the worker. Not a capture listener: Android refuses one
+     * (invalid operation) while another app, such as Pixel's Now Playing, already runs the shared
+     * output-mix visualizer, but reading it works either way.
+     */
+    private val poll: Runnable = object : Runnable {
+        override fun run() {
+            val v = visualizer ?: return
+            val out = buffer
+            if (out != null && v.getWaveForm(wave) == Visualizer.SUCCESS) {
+                // Each point the mean of its stretch of samples (unsigned 8-bit, 128 the middle), not one
+                // sample of it, so the line is the sound's shape rather than aliased noise.
+                val step = wave.size / VisualizerWire.WAVE
+                for (i in 0 until VisualizerWire.WAVE) {
+                    var sum = 0
+                    for (j in i * step until (i + 1) * step) sum += wave[j].toInt() and 0xFF
+                    out.put(VisualizerWire.WAVE_AT + i, (sum / step).toByte())
                 }
-                val db = 20f * Math.log10((sum / (to - from) + 1f).toDouble()).toFloat()
-                val level = ((db - FLOOR_DB) / (CEILING_DB - FLOOR_DB)).coerceIn(0f, 1f)
-                out.put(VisualizerWire.BANDS_AT + band, (level * 255f).toInt().toByte())
             }
-            out.putInt(VisualizerWire.SEQUENCE, ++sequence)
+            if (out != null && v.getFft(fft) == Visualizer.SUCCESS) {
+                for (band in 0 until VisualizerWire.BANDS) {
+                    var sum = 0f
+                    val from = edges[band]
+                    val to = maxOf(edges[band + 1], from + 1)
+                    for (bin in from until to) {
+                        val re = fft[2 * bin].toFloat()
+                        val im = fft[2 * bin + 1].toFloat()
+                        sum += Math.sqrt((re * re + im * im).toDouble()).toFloat()
+                    }
+                    // Music has less energy up high; tilt the bands so the treble moves as visibly as the bass.
+                    val db = 20f * Math.log10((sum / (to - from) + 1f).toDouble()).toFloat() + band * TILT_DB
+                    val level = ((db - FLOOR_DB) / (CEILING_DB - FLOOR_DB)).coerceIn(0f, 1f)
+                    out.put(VisualizerWire.BANDS_AT + band, (level * 255f).toInt().toByte())
+                }
+                out.putInt(VisualizerWire.SEQUENCE, ++sequence)
+            }
+            poller?.postDelayed(this, POLL_MS)
         }
     }
 
     private companion object {
         const val START_WAIT_MS = 1_000L
+        const val POLL_MS = 33L
+        const val TILT_DB = 0.4f
         const val LOW_HZ = 40.0
         const val HIGH_HZ = 14_000.0
         const val FLOOR_DB = 8f
-        const val CEILING_DB = 42f
+        const val CEILING_DB = 48f
     }
 }

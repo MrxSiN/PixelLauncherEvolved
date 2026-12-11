@@ -349,12 +349,12 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
         val style = option(VISUALIZER) ?: MusicVisualizer.BARS
         val shown = track.playing && style != MusicVisualizer.OFF
         MusicVisualizer.style = style
-        host.main.post { MusicVisualizer.want(shown, host.modulePackage, host.logger) }
+        host.main.post { MusicVisualizer.want(shown, host.modulePackage, host.logger, host.main) }
         return if (track.playing) card(track, track.app, playing = true, play = null, visualizer = style.takeIf { shown }) else null
     }
 
     override fun onStop() {
-        host.main.post { MusicVisualizer.want(false, host.modulePackage, host.logger) }
+        host.main.post { MusicVisualizer.want(false, host.modulePackage, host.logger, host.main) }
         super.onStop()
     }
 
