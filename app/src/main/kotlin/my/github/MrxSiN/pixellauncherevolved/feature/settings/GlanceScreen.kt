@@ -46,7 +46,7 @@ internal class GlanceUi(val context: Context, val resources: Resources, val modu
  *   short state ("On", "Charging"). A tap opens its own sheet ([GlanceSourceDialog]): its switch,
  *   when it shows and its options; switched off there, the tile leaves. Touch and hold a tile to drag
  *   it into place ([DragGrid]). Cards hold one more tile, **Pixel's At a Glance**, the launcher's own
- *   pages, to drag among them. **Add** beside each heading lists the rest;
+ *   pages, to drag among them. **Add** beside each heading opens the rest in a sheet ([GlanceAddSheet]);
  * - **Every home screen**, the placement switch, as a card of its own;
  * - a calendar note only while a calendar source is on and this module's app cannot read it.
  *
@@ -407,71 +407,28 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     // ---- Add -------------------------------------------------------------------------------
 
-    /**
-     * The sources of [kind] not switched on, one row each with what it shows. A tap switches one on,
-     * at the end of its grid; one Pixel Launcher cannot run opens its sheet, which says why.
-     */
+    /** The sources of [kind] not switched on, in the Add sheet ([GlanceAddSheet]). */
     private fun add(kind: GlanceSource.Kind) {
-        val off = GlancePrefs.ordered(GlanceSources.all, GlancePrefs(preferences).order()) { it.id }.filter { it.kind == kind && !isOn(it) }
-        var dialog: android.app.Dialog? = null
-        val list = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), 0, dp(16f), 0)
-            off.forEachIndexed { index, source ->
-                addView(addRow(source) {
-                    dialog?.dismiss()
-                    switchOn(source)
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (index > 0) topMargin = dp(4f) })
-            }
-        }
-        dialog = ExpressiveDialog(context)
-            .icon(ui.drawable(R.drawable.ic_glance_add))
-            .title(ui.string(if (kind == GlanceSource.Kind.CARD) R.string.glance_add_cards else R.string.glance_add_extras))
-            .apply { if (off.isEmpty()) message(ui.string(R.string.glance_add_none)) else content(list) }
-            .dismiss(context.getString(android.R.string.cancel))
-            .show()
+        val off = GlanceSources.all.filter { it.kind == kind && !isOn(it) }
+        GlanceAddSheet(ui, kind, off, ::switchOn).show()
     }
 
-    private fun switchOn(source: GlanceSource) {
+    /**
+     * Switches [source] on, last among those shown, and answers true; one Pixel Launcher cannot run
+     * yet opens its sheet instead, which says why, and answers false.
+     */
+    private fun switchOn(source: GlanceSource): Boolean {
         val allowed = source.permission?.let { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } ?: true
         if (!allowed) {
             GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { rebuild(source.kind) }
-            return
+            return false
         }
         // Last among those shown, wherever an earlier order put it.
         GlancePrefs(preferences).setOrder(GlancePrefs.reorder(shownOrder(), shownIds(source.kind) + source.id))
         preferences.edit().putBoolean(GlanceSources.key(source), true).apply()
-        column.performHapticFeedback(android.view.HapticFeedbackConstants.TOGGLE_ON)
         rebuild(source.kind)
         updateCalendarNote(animate = true)
-    }
-
-    /** One row to add: the source's icon, name and what it shows. */
-    private fun addRow(source: GlanceSource, onClick: () -> Unit): View = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(64f)
-        setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
-        background = Surface(context, ExpressiveRole.SURFACE_BRIGHT.of(context), dp(20f).toFloat()).drawable
-        isClickable = true
-        isFocusable = true
-        addView(ImageView(context).apply {
-            setImageDrawable(ui.drawable(iconOf(source.id))?.mutate())
-            imageTintList = ColorStateList.valueOf(ExpressiveRole.ON_SURFACE_VARIANT.of(context))
-        }, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(16f) })
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(context).apply {
-                text = ui.string(source.titleRes)
-                ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
-            })
-            addView(TextView(context).apply {
-                text = ui.string(source.descriptionRes)
-                ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
-            })
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        setOnClickListener { onClick() }
-        GlanceMotion.pressable(this, 0.97f)
+        return true
     }
 
     /** Lays [kind]'s tiles out again from what is stored, sliding them into their new places. */

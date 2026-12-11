@@ -297,7 +297,8 @@ class VisualizerView(context: Context) : View(context) {
             }
             moving = moving || fresh
         }
-        if (!reduced) phase = (phase + dt / 1000f * (RIPPLE_REST + RIPPLE_ENERGY * energy / bands)) % TWO_PI
+        // The swells drift only with the music: still in silence.
+        if (!reduced) phase = (phase + dt / 1000f * RIPPLE_ENERGY * energy / bands) % (TWO_PI * 64f)
         inks()
         val alpha = (255 * minOf(1f, presence * FADE_LEAD)).toInt()
         paint.alpha = alpha
@@ -308,9 +309,8 @@ class VisualizerView(context: Context) : View(context) {
             MusicVisualizer.CIRCLE -> circle(canvas, alpha)
             else -> bars(canvas, mirror = false, alpha)
         }
-        // The wavy styles keep their gentle ripple running; the others look again a few times a second when silent.
-        val wavy = MusicVisualizer.style == MusicVisualizer.WAVE || MusicVisualizer.style == MusicVisualizer.CIRCLE
-        if (linked) if (moving || (wavy && !reduced)) postInvalidateOnAnimation() else postInvalidateDelayed(IDLE_MS)
+        // Silent or not linked yet: look again a few times a second rather than every frame.
+        if (linked) if (moving) postInvalidateOnAnimation() else postInvalidateDelayed(IDLE_MS)
     }
 
     /**
@@ -346,9 +346,10 @@ class VisualizerView(context: Context) : View(context) {
     }
 
     /**
-     * Material's wavy line, as on the lock screen (PixelLockScreenEvolved): a ripple of a fixed
-     * [WAVELENGTH_DP] running along the line, a gentle wiggle in quiet passages, each part as tall as
-     * its bands are loud, the bass on the left, narrowing to a point at the treble end.
+     * A line with straight, flat ends whose middle swells with the music: [CYCLES] broad swells, bass
+     * on the left and treble on the right, each part as tall as its bands are loud. Flat in silence;
+     * it drifts sideways only as the music plays. Drawn from the bands, not the raw waveform (1024
+     * samples are 21 ms of sound, which only reads as noise).
      */
     private fun wave(canvas: Canvas, alpha: Int) {
         val w = width.toFloat()
@@ -357,16 +358,13 @@ class VisualizerView(context: Context) : View(context) {
         val start = stroke.strokeWidth / 2f
         val length = w - stroke.strokeWidth
         val tall = cy - stroke.strokeWidth
-        val quiet = QUIET_DP * density
-        val wavelength = WAVELENGTH_DP * density
         val steps = (length / (WAVE_STEP_DP * density)).toInt().coerceAtLeast(2)
         path.rewind()
         for (k in 0..steps) {
             val along = k.toFloat() / steps
-            val out = length * along
-            val amplitude = (quiet + (tall - quiet) * level(along)) * taper(along) * reveal(along)
-            val y = cy + amplitude * Math.sin((TWO_PI * out / wavelength - phase).toDouble()).toFloat()
-            if (k == 0) path.moveTo(start + out, y) else path.lineTo(start + out, y)
+            val amplitude = tall * level(along) * ends(along) * reveal(along)
+            val y = cy - amplitude * Math.sin((TWO_PI * CYCLES * along + phase).toDouble()).toFloat()
+            if (k == 0) path.moveTo(start, y) else path.lineTo(start + length * along, y)
         }
         shaders()
         stroke.shader = lineShader
@@ -375,26 +373,24 @@ class VisualizerView(context: Context) : View(context) {
     }
 
     /**
-     * Material's circular wavy indicator, as round the lock screen's sensor: a ripple running round a
-     * ring, taller where its band is louder, mirrored about the top (the bass meets itself there, the
-     * treble at the bottom).
+     * A ring that bulges with the music: bass at the top, treble at the bottom, the same on both sides
+     * so it has no seam, with a soft ripple riding on the bulge. A plain circle in silence.
      */
     private fun circle(canvas: Canvas, alpha: Int) {
         val cx = width / 2f
         val cy = height / 2f
         stroke.strokeWidth = RING_STROKE_DP * density
         val outer = minOf(cx, cy) - stroke.strokeWidth
-        val quiet = QUIET_DP * density
-        val swing = outer * RING_SWING
-        val middle = outer - swing - quiet
-        val waves = maxOf(MIN_WAVES, Math.round(TWO_PI * middle / (RING_WAVELENGTH_DP * density)))
-        val steps = maxOf(24, (TWO_PI * middle / (WAVE_STEP_DP * density)).toInt())
+        val base = outer * RING_REST
         path.rewind()
-        for (i in 0..steps) {
-            val angle = TWO_PI * i / steps
-            val along = (angle / PI_F).let { if (it <= 1f) it else 2f - it }
-            val amplitude = (quiet + swing * level(along)) * reveal(along)
-            val r = middle + amplitude * Math.sin((waves * angle - phase).toDouble()).toFloat()
+        for (i in 0..RING_POINTS) {
+            val turn = i / RING_POINTS.toFloat()
+            val angle = TWO_PI * turn
+            val along = 1f - Math.abs(1f - turn * 2f)
+            // Averaged with its neighbours so the edge stays smooth.
+            val smooth = (level(along - RING_BLUR) + level(along) + level(along + RING_BLUR)) / 3f
+            val ripple = 0.75f + 0.25f * Math.sin((angle * RING_RIPPLES + phase).toDouble()).toFloat()
+            val r = base + (outer - base) * smooth * ripple * reveal(along)
             val x = cx + r * Math.sin(angle.toDouble()).toFloat()
             val y = cy - r * Math.cos(angle.toDouble()).toFloat()
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -471,32 +467,34 @@ class VisualizerView(context: Context) : View(context) {
         const val DOT_DP = 12f
         const val DOT_GAP_DP = 1.5f
         const val TWO_PI = (Math.PI * 2).toFloat()
-        const val PI_F = Math.PI.toFloat()
 
-        /** Material's wavy line, as on the lock screen: its wavelength, its wiggle in silence, its step. */
-        const val WAVELENGTH_DP = 28f
-        const val RING_WAVELENGTH_DP = 14f
-        const val QUIET_DP = 2.5f
+        const val CYCLES = 2.5f
         const val WAVE_STEP_DP = 1.5f
         const val WAVE_STROKE_DP = 3.5f
         const val RING_STROKE_DP = 3f
-        const val MIN_WAVES = 6
+        const val RING_POINTS = 120
+        const val RING_REST = 0.55f
+        const val RING_RIPPLES = 5f
+        const val RING_BLUR = 0.06f
 
-        /** How far the ring swings out and in at full level, as a share of its radius: Material keeps its waves low. */
-        const val RING_SWING = 0.16f
-        const val TAPER = 0.35f
+        /** How far each end of the line stays flat, and over how much more it eases into the swells. */
+        const val FLAT = 0.08f
+        const val EASE_IN = 0.22f
 
-        /** The ripple's speed in radians a second: at rest, plus this much at full level. */
-        const val RIPPLE_REST = 4f
-        const val RIPPLE_ENERGY = 6f
+        /** The swells' drift at full level, in radians a second; none in silence. */
+        const val RIPPLE_ENERGY = 8f
 
         /** Coming in: [ARRIVE_MS] for the whole sweep, [SWEEP] of it the front running from bass to treble. */
         const val ARRIVE_MS = 650f
         const val SWEEP = 0.6f
         const val FADE_LEAD = 1.6f
 
-        /** All of the line at the bass end, narrowing to a point at the treble end. */
-        fun taper(along: Float): Float = Math.pow(Math.cos(Math.PI / 2 * along).coerceAtLeast(0.0), TAPER.toDouble()).toFloat()
+        /** 0 on the flat ends, easing (smoothstep) up to 1 over [EASE_IN] toward the middle. */
+        fun ends(along: Float): Float {
+            val t = (minOf(along, 1f - along) - FLAT) / EASE_IN
+            val c = t.coerceIn(0f, 1f)
+            return c * c * (3f - 2f * c)
+        }
 
         fun blend(a: Int, b: Int, t: Float): Int {
             fun ch(shift: Int) = (((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * t).toInt() and 0xFF

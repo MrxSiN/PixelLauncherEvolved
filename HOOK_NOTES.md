@@ -3446,11 +3446,12 @@ enabled, and then `setDataCaptureListener` returns -5 (invalid operation) and `s
 throws (state 2), while reading works. It folds the FFT into 32 log-spaced bands (+0.4 dB per band
 of treble tilt, 8 to 48 dB) into a `SharedMemory` the view
 maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Wave and Circle wave are drawn
-from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise), as
-Material's wavy line, the same as PixelLockScreenEvolved's lock-icon visualizer: Wave a ripple of a
-fixed 28 dp wavelength with a 2.5 dp wiggle in silence, each part as tall as its bands, narrowing to
-a point at the treble end; Circle wave the circular wavy indicator (14 dp wavelength, swinging 0.16
-of its radius), mirrored about the top. The ripple runs 4 rad/s plus 6 at full level. Every style
+from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise): Wave
+a line whose ends stay straight (8% each side, easing in over the next 22%) and whose middle is 2.5
+swells, each part as tall as its bands; Circle wave a ring bulging with the bands (bass at the top),
+a 5-fold ripple on the bulge. Both are still in silence (a flat line, a plain circle): the swells
+drift only with the music, 8 rad/s at full level. (A version with a constantly running Material
+wavy line, as on PixelLockScreenEvolved's lock icon, was dropped at the owner's request.) Every style
 sweeps in from the bass over 650 ms when its view is added, on accent1 → accent2 → accent3
 gradients (cached per size and colour). Title and artist
 are marquees with a repeat limit of 1: `MusicVisualizer` selects them after each music card publish
@@ -3501,6 +3502,10 @@ wavy style; skipping a song swaps straight to the new song (no Resume or placeho
 with the cover springing in, the texts rising in turn and the wave sweeping in; pausing fades Now
 playing through to Resume and pops the play button. NOT RUN: a change on Pixel's own pages (no
 weather or date change happened during the test), cards coming and going other than the music ones.
+Later, EXECUTED: Wave's flat ends and swells and Circle wave's bulge with music, a flat line and a
+plain circle once paused. The Add sheet (`GlanceAddSheet`, settings only, no hook): rises on a spring,
+search ("wea" left Weather), the Time & date chip, adding Clock and Countdown (tick, then the row
+folds and the rest slide up), and a drag down closing it.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends

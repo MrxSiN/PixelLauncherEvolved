@@ -17,8 +17,11 @@
 - **At a Glance: music, day and life sources** (all off until you switch them on).
   **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
   sound itself: bars, mirrored bars, wave, dots or circle wave in your Material You colours, or
-  off; long song titles scroll once when the card shows and when you return home. Wave and circle
-  wave use Material's wavy line, as on the lock screen. At a Glance animates its changes with Material
+  off; long song titles scroll once when the card shows and when you return home. Wave keeps
+  straight ends with the music swelling between them, circle wave bulges with it, and both rest
+  still in silence. The **Add** sheet is a bottom sheet with search, filter chips and the sources
+  grouped (Music, Time & date, Plans & people, Weather & travel, Your phone, Apps & notifications)
+  and sorted by name; add several in one go. At a Glance animates its changes with Material
   3 Expressive springs: cards spring in, changed pages fade through, and a new song's cover, title,
   artist and play button move in one after another. The
   visualizer reads what the phone plays (not the microphone) through this module's app, which asks
