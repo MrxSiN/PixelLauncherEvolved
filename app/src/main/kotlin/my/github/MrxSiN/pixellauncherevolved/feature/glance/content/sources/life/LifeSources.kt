@@ -62,8 +62,9 @@ abstract class ItemSource(id: String, kind: Kind, title: Int, description: Int) 
     @Synchronized
     protected fun publish(next: GlanceItem?, force: Boolean = false) {
         val now = item
-        if (!force && next?.title?.toString() == now?.title?.toString() && next?.subtitle?.toString() == now?.subtitle?.toString() &&
-            (next == null) == (now == null)
+        // TextUtils.equals compares the text without copying it into new strings.
+        if (!force && (next == null) == (now == null) &&
+            android.text.TextUtils.equals(next?.title, now?.title) && android.text.TextUtils.equals(next?.subtitle, now?.subtitle)
         ) {
             item = next
             return

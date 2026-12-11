@@ -6,16 +6,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.PowerManager
 import android.os.SystemClock
 
 import java.util.concurrent.CopyOnWriteArrayList
 
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.GlanceWorker
 
 /**
- * What the system sources share, so turning several on costs one of each: one background thread,
+ * What the system sources share, so turning several on costs one of each: the background thread
+ * ([GlanceWorker], shared with the life sources),
  * one screen on/off receiver, and, for the battery users, one `ACTION_BATTERY_CHANGED` receiver.
  *
  * While the phone is plugged in and the screen is on, every [SAMPLE_MILLIS] the thread reads
@@ -23,8 +24,8 @@ import my.github.MrxSiN.pixellauncherevolved.core.Logger
  * main thread). With the screen off or unplugged nothing runs between broadcasts.
  *
  * Every field is written on the thread and read anywhere; users hear of each change on the thread
- * ([User.onMeter]) and decide themselves whether what they show changed. Counted users: the thread
- * and receivers live from the first [acquire] to the last [release].
+ * ([User.onMeter]) and decide themselves whether what they show changed. Counted users: the thread's
+ * use and the receivers live from the first [acquire] to the last [release].
  */
 internal object SystemMeter {
 
@@ -57,7 +58,6 @@ internal object SystemMeter {
     private val users = CopyOnWriteArrayList<User>()
     private var context: Context? = null
     private var logger: Logger? = null
-    private var thread: HandlerThread? = null
     private var worker: Handler? = null
     private var watchingBattery = false
     private var watchingScreen = false
@@ -106,12 +106,11 @@ internal object SystemMeter {
     fun acquire(context: Context, logger: Logger, user: User) {
         if (user in users) return
         users += user
-        if (thread == null) {
+        if (worker == null) {
             this.context = context
             this.logger = logger
-            val looper = HandlerThread("ple-glance-system").also { it.start() }
-            thread = looper
-            worker = Handler(looper.looper)
+            // The At a Glance worker, shared with the life sources, rather than a thread of its own.
+            worker = GlanceWorker.acquire()
         }
         val handler = worker!!
         if (!watchingScreen) {
@@ -140,10 +139,9 @@ internal object SystemMeter {
         if (users.isNotEmpty()) return
         runCatching { context.unregisterReceiver(screenReceiver) }
         watchingScreen = false
-        worker?.removeCallbacksAndMessages(null)
-        thread?.quitSafely()
-        thread = null
+        worker?.removeCallbacks(sample)
         worker = null
+        GlanceWorker.release(this)
         forgetBattery()
         this.context = null
         this.logger = null

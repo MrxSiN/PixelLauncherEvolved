@@ -27,7 +27,26 @@ internal class GlanceTargets(private val component: ComponentName) {
         runCatching { SmartspaceTarget::class.java.getField(name).getInt(null) }.getOrDefault(0)
     }
 
+    /** The card last built for each id and the item it was built from (see [card]). */
+    private class Built(val item: GlanceItem, val target: SmartspaceTarget)
+
+    private val built = java.util.concurrent.ConcurrentHashMap<String, Built>()
+
+    /**
+     * [item] as a card. The same item object as last time (most sources keep theirs until it
+     * changes) gives back the same target, without building it again: a target never changes.
+     */
     fun card(id: String, item: GlanceItem): SmartspaceTarget {
+        built[id]?.let { if (it.item === item) return it.target }
+        return build(id, item).also { built[id] = Built(item, it) }
+    }
+
+    /** A source stopped: its last card is let go. */
+    fun forget(id: String) {
+        built.remove(id)
+    }
+
+    private fun build(id: String, item: GlanceItem): SmartspaceTarget {
         val header = SmartspaceAction.Builder("${id}_header", item.title.toString())
             .setSubtitle(item.subtitle)
             .setIcon(item.icon)

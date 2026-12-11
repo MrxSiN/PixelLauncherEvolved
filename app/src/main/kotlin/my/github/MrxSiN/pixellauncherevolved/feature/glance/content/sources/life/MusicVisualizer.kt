@@ -105,7 +105,12 @@ object MusicVisualizer {
     /** Main thread: puts a view in each card frame that has none. */
     fun attach(root: View) {
         if (!wanted) return
+        // Every layout pass comes here: a frame already holding its view, still under [root], ends it
+        // without walking the views.
+        val known = frames[root]
+        if (known != null && known.childCount != 0 && known.isAttachedToWindow && under(known, root)) return
         val frame = find(root, R.id.glance_music_viz) as? ViewGroup ?: return
+        frames[root] = frame
         if (frame.childCount != 0) return
         frame.addView(VisualizerView(frame.context), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         if (!announced) {
@@ -115,6 +120,18 @@ object MusicVisualizer {
     }
 
     private var announced = false
+
+    /** The frame last found under each At a Glance view (weakly). */
+    private val frames = java.util.WeakHashMap<View, ViewGroup>()
+
+    private fun under(view: View, root: View): Boolean {
+        var parent = view.parent
+        while (parent != null) {
+            if (parent === root) return true
+            parent = parent.parent
+        }
+        return false
+    }
 
     /**
      * The view with [id] under [view]. Not `findViewById`: remote views mark their root as its own id
@@ -134,13 +151,15 @@ object MusicVisualizer {
         private set
 
     private var users = 0
+    private var worker: android.os.Handler? = null
     private var context: Context? = null
     private var memory: SharedMemory? = null
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            // The module app starts Android's visualizer before it answers: off the main thread.
-            Thread({ link(service) }, "ple-visualizer-link").start()
+            // The module app starts Android's visualizer before it answers: off the main thread, on
+            // the At a Glance worker rather than a new thread each time the card shows.
+            worker?.post { link(service) }
         }
 
         override fun onServiceDisconnected(name: ComponentName) = unmap()
@@ -174,12 +193,14 @@ object MusicVisualizer {
         if (users++ > 0) return
         val app = context.applicationContext
         this.context = app
+        worker = GlanceWorker.acquire()
         val intent = Intent().setComponent(ComponentName(modulePackage, VisualizerService::class.java.name))
         val bound = runCatching { app.bindService(intent, connection, Context.BIND_AUTO_CREATE or Context.BIND_INCLUDE_CAPABILITIES) }
             .onFailure { logger?.warn("The music visualizer service could not be bound", it) }.getOrDefault(false)
         if (!bound) {
             users = 0
             this.context = null
+            stopWorker()
         }
     }
 
@@ -188,7 +209,14 @@ object MusicVisualizer {
         if (users == 0 || --users > 0) return
         runCatching { context?.unbindService(connection) }
         context = null
+        stopWorker()
         unmap()
+    }
+
+    private fun stopWorker() {
+        if (worker == null) return
+        worker = null
+        GlanceWorker.release(this)
     }
 
     private fun unmap() = synchronized(this) {
@@ -377,13 +405,12 @@ class VisualizerView(context: Context) : View(context) {
         path.rewind()
         for (i in 0..RING_POINTS) {
             val turn = i / RING_POINTS.toFloat()
-            val angle = TWO_PI * turn
             val along = 1f - Math.abs(1f - turn * 2f)
             // Averaged with its neighbours so the edge stays smooth.
             val smooth = (level(along - RING_BLUR) + level(along) + level(along + RING_BLUR)) / 3f
             val r = base + (outer - base) * smooth * reveal(along)
-            val x = cx + r * Math.sin(angle.toDouble()).toFloat()
-            val y = cy - r * Math.cos(angle.toDouble()).toFloat()
+            val x = cx + r * RING_SIN[i]
+            val y = cy - r * RING_COS[i]
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
@@ -464,6 +491,10 @@ class VisualizerView(context: Context) : View(context) {
         const val RING_STROKE_DP = 3f
         const val RING_POINTS = 120
         const val RING_REST = 0.55f
+
+        /** Each ring point's direction, worked out once rather than every frame. */
+        val RING_SIN = FloatArray(RING_POINTS + 1) { Math.sin(TWO_PI.toDouble() * it / RING_POINTS).toFloat() }
+        val RING_COS = FloatArray(RING_POINTS + 1) { Math.cos(TWO_PI.toDouble() * it / RING_POINTS).toFloat() }
         const val RING_BLUR = 0.06f
 
         /** Coming in: [ARRIVE_MS] for the whole sweep, [SWEEP] of it the front running from bass to treble. */

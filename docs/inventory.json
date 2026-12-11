@@ -1053,15 +1053,6 @@
    ],
    "preferences": false
   },
-  "feature/glance/content/sources/life/MusicVisualizer.kt": {
-   "host_classes": [],
-   "host_members": [],
-   "hooks": 0,
-   "threads": 1,
-   "root": false,
-   "binder": [],
-   "preferences": false
-  },
   "feature/glance/content/sources/life/RemoteSources.kt": {
    "host_classes": [],
    "host_members": [],

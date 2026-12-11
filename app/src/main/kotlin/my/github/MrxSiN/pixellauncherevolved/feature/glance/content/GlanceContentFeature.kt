@@ -190,6 +190,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                     .onFailure { host.logger.warn("At a Glance source ${source.id} could not start", it) }
             } else if (!on && isRunning) {
                 running.remove(source.id)
+                targets.forget(source.targetId)
                 runCatching { source.stop() }.onFailure { host.logger.warn("At a Glance source ${source.id} could not stop", it) }
             }
         }
@@ -244,7 +245,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                     if (expires <= now) return@runCatching
                     if (expires < soonest) soonest = expires
                 }
-                val id = ID_PREFIX + source.id
+                val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
                     cards += targets.card(id, item)
                     if (before?.contains(source.id) == true) lead++
@@ -299,7 +300,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             if (!moment.holds(whens[source.id])) continue
             runCatching {
                 val item = source.content() ?: return@runCatching
-                val id = ID_PREFIX + source.id
+                val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
                     cards += targets.card(id, item)
                     if (before?.contains(source.id) == true) lead++
@@ -353,7 +354,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         main.post { refresh() }
     }
 
-    private companion object {
+    internal companion object {
         const val SMARTSPACE_VIEW = "com.google.android.systemui.smartspace.BcSmartspaceView"
         const val UPDATED = "onSmartspaceTargetsUpdated"
         const val PAGER = "smartspace_card_pager"

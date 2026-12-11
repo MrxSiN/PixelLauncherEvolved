@@ -60,6 +60,11 @@ internal object GlanceMotion {
         if (!ValueAnimator.areAnimatorsEnabled()) return
         val pagesChanged = before != null && !before.ids.contentEquals(ids)
         val contentChanged = before != null && !pagesChanged && !before.looks.contentEquals(looks)
+        // The same list again: nothing to move, unless a music card may be built anew ([RESTART_MS]).
+        if (before != null && !pagesChanged && !contentChanged) {
+            val last = music[owner]
+            if (last == null || android.os.SystemClock.uptimeMillis() - last.at >= RESTART_MS) return
+        }
         // A music card is told apart by its own text, below; the first list a view gets is not a change.
         val observer = owner.viewTreeObserver
         observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {

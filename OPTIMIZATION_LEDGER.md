@@ -881,3 +881,41 @@ entries 1–6 together as one candidate, not one change at a time.
   while the music moved.
 - **Correctness:** device EXECUTED (HOOK_NOTES "Life sources").
 - **Measured:** no.
+
+## 52. Work removed from the At a Glance code added since v0.1.9 — ACCEPTED (structural; frame stats inconclusive)
+
+- **Hypothesis:** the code added since v0.1.9 repeats work that can be skipped: the ring's trig every
+  frame, a full card rebuild per update for unchanged sources, a new thread each time the visualizer
+  links, a view walk on every At a Glance layout pass, a pre-draw listener and view walk for an
+  unchanged list, a second background thread for battery readings, and string copies to compare text.
+- **Changed path / mechanism:**
+  - `VisualizerView.circle`: 121 `sin` and 121 `cos` (double) per frame → two `FloatArray` tables built
+    once (968 bytes).
+  - `GlanceTargets.card`: the same `GlanceItem` object as last time returns the same `SmartspaceTarget`
+    (identity check, `ConcurrentHashMap` by target id); a stopped source's entry is dropped. Item
+    sources keep their item until it changes, so an update rebuilds only the cards that changed
+    (before: 2 action builders, a template, 2–3 sub-items, `Text`s, 3 id strings per card per update).
+  - `GlanceSource.targetId`: the `ple_glance_` id is built once per source, not per source per update.
+  - `MusicVisualizer`: links on `GlanceWorker` instead of `Thread(...).start()` per bind (project rule:
+    no new thread per action); `attach` ends early, without walking the views, when the frame it found
+    for that At a Glance view still holds the visualizer and is still under it (every layout pass).
+  - `GlanceMotion.handed`: the same list again (same ids and looks) returns before adding a pre-draw
+    listener and walking the views, unless a music card animated within `RESTART_MS` (the launcher's
+    rebuilt copy still needs replaying).
+  - `SystemMeter`: uses the shared `GlanceWorker` instead of its own `HandlerThread` (one thread and its
+    looper fewer while a system source and a life source are both on).
+  - `ItemSource.publish`: `TextUtils.equals` instead of `toString()` on both texts.
+- **Correctness:** unit tests pass; device EXECUTED on the Pixel 8 Pro: Circle wave draws and moves,
+  a song skip animates the card, the visualizer links on the worker thread (same thread id each time,
+  no `ple-visualizer-link` thread). Prefs and DB md5 unchanged afterwards.
+- **Measured (Pixel 8 Pro, release, Circle wave playing, 20 s `dumpsys gfxinfo` per run, interleaved):**
+  | run | frames | p50 | p90 | p95 | legacy janky |
+  |---|---|---|---|---|---|
+  | base 1 | 2424 | 5 ms | 5 ms | 6 ms | 0.25% |
+  | cand 1 | 2423 | 10 ms | 13 ms | 15 ms | 78.79% |
+  | base 2 | 2431 | 11 ms | 13 ms | 14 ms | 79.27% |
+  | cand 2 | 2423 | 5 ms | 6 ms | 6 ms | 0.66% |
+  Bimodal by device state (both builds show both modes), so this resolution cannot see the change: no
+  improvement or regression is claimed from it. Allocation and thread effects above are by
+  construction, not measured.
+- **Size:** classes.dex 898,472 → 899,116 bytes (+644).

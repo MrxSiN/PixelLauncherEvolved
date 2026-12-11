@@ -48,6 +48,9 @@ abstract class GlanceSource(
     /** Set before [start]; valid until [stop]. */
     lateinit var host: GlanceHost
 
+    /** This source's target id in At a Glance, made once. */
+    internal val targetId: String = GlanceContentFeature.ID_PREFIX + id
+
     abstract fun start()
 
     abstract fun stop()
