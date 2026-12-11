@@ -262,6 +262,7 @@ N	Weekends
 N	Workspace
 N	_by_
 N	_placeholder
+N	above
 N	access
 N	accounts
 N	action_buttons
@@ -280,6 +281,7 @@ N	addPreference
 N	addViewToCellLayout
 N	advanced
 N	afternoon
+N	airplane
 N	alarm
 N	all
 N	allAppsProfile
@@ -370,6 +372,7 @@ N	cellY
 N	changeListeners
 N	changed
 N	charging
+N	charging_speed
 N	checking
 N	choice
 N	choices
@@ -411,6 +414,7 @@ N	component
 N	componentName
 N	computeSectionName
 N	config_wallpaperMaxScale
+N	connectivity
 N	container
 N	containerFromContext
 N	contentDescription
@@ -438,6 +442,7 @@ N	default
 N	deferDragViewCleanupPostAnimation
 N	detachContentView
 N	detachNavigationBarFromApp
+N	detail
 N	deviceProperties
 N	dexkit
 N	diagnostics
@@ -448,6 +453,7 @@ N	dirtyConfig
 N	dismissAllTasks
 N	displayOptionSpec
 N	display_id
+N	dnd
 N	dock
 N	dockIcons
 N	dockMovesToHome
@@ -507,6 +513,7 @@ N	framework
 N	from
 N	fromProviderInfo
 N	fullTablet
+N	full_by
 N	gadget_setup_text
 N	get
 N	getActivityComponent
@@ -588,6 +595,7 @@ N	handler
 N	hasBeenResumed
 N	hashCode
 N	headphones
+N	heat
 N	height
 N	heightPx
 N	heightSpecs
@@ -730,6 +738,7 @@ N	lock
 N	locked
 N	long
 N	longPressHelper
+N	low_battery
 N	mActivity
 N	mActivityContext
 N	mAdapter
@@ -808,6 +817,7 @@ N	mVisible
 N	mWidth
 N	mWorkspace
 N	mWorkspaceProfile
+N	ma
 N	main
 N	mapPointFromDropLayout
 N	mapTypeIndex
@@ -868,6 +878,7 @@ N	obtain
 N	of
 N	ofAvailableSpace
 N	off
+N	offline
 N	offset
 N	ok
 N	on
@@ -1018,10 +1029,12 @@ N	runAtomicResizeSession
 N	safe_mode
 N	safe_mode_crashes
 N	safe_mode_disabled
+N	saver
 N	screenId
 N	searchBarOpensAppSearch
 N	sectionName
 N	selftest
+N	session
 N	setBackgroundBlurRadius
 N	setChecked
 N	setCurrentDropLayout
@@ -1071,6 +1084,7 @@ N	startPadding
 N	statusBarDoubleTapToSleep
 N	status_bar_double_tap_to_sleep
 N	stepSize
+N	storage
 N	string
 N	stripEmptyScreens
 N	su
@@ -1092,6 +1106,7 @@ N	taskbarViewController
 N	taskbar_home_visibility
 N	taskbar_only
 N	taskbar_transition
+N	temperature
 N	text
 N	text_header_row
 N	theUnsafe
@@ -1132,6 +1147,7 @@ N	valueFrom
 N	valueTo
 N	version
 N	viewType
+N	vpn
 N	weather
 N	webSearchApp
 N	web_search_app
