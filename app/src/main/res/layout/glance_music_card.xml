@@ -43,13 +43,13 @@
 
             <TextView
                 android:id="@+id/glance_music_title"
-                style="@style/GlanceMusicText"
+                style="@style/GlanceMusicText.Scroll"
                 android:fontFamily="google-sans-medium"
                 android:textSize="20sp" />
 
             <TextView
                 android:id="@+id/glance_music_artist"
-                style="@style/GlanceMusicText"
+                style="@style/GlanceMusicText.Scroll"
                 android:alpha="0.85"
                 android:fontFamily="google-sans-text"
                 android:textSize="15sp" />

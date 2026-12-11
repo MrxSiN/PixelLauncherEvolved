@@ -37,6 +37,7 @@ object MusicVisualizer {
     const val MIRROR = "mirror"
     const val WAVE = "wave"
     const val DOTS = "dots"
+    const val CIRCLE = "circle"
 
     /** Set by the Now playing card; read by the views. */
     @Volatile var style: String = BARS
@@ -55,18 +56,47 @@ object MusicVisualizer {
         wanted = on
         this.modulePackage = modulePackage
         this.logger = logger
-        main.removeCallbacks(search)
-        if (on) for (delay in SEARCH_DELAYS) main.postDelayed(search, delay)
+        cardShown(main)
     }
 
-    private val search = Runnable { for (owner in watched.keys) attach(owner) }
+    /** Main thread: a music card was published; find its views over the next seconds (see [want]). */
+    fun cardShown(main: android.os.Handler) {
+        main.removeCallbacks(search)
+        for (delay in SEARCH_DELAYS) main.postDelayed(search, delay)
+    }
+
+    private val search = Runnable {
+        for (owner in watched.keys) {
+            attach(owner)
+            marquee(owner, restart = false)
+        }
+    }
     private val SEARCH_DELAYS = longArrayOf(100L, 400L, 1_000L, 2_500L)
 
     private val watched = java.util.WeakHashMap<View, Boolean>()
 
     /** Main thread, once per At a Glance view: remembered (weakly) for the searches [want] schedules. */
     fun watch(owner: View) {
-        watched[owner] = true
+        if (watched.put(owner, true) != null) return
+        // Back on the home screen (the launcher's window regains focus): long titles scroll once more.
+        owner.viewTreeObserver.addOnWindowFocusChangeListener { focused -> if (focused) marquee(owner, restart = true) }
+    }
+
+    /**
+     * Long titles and artists scroll once (the layout's marquee repeat limit), then rest at their
+     * start: when their card shows (a card not yet selected, from the searches) and again on
+     * [restart]. Selecting the launcher's own TextView starts its marquee; nothing is built.
+     */
+    private fun marquee(view: View, restart: Boolean) {
+        if (view is android.widget.TextView && (view.id == R.id.glance_music_title || view.id == R.id.glance_music_artist)) {
+            if (restart || !view.isSelected) {
+                view.isSelected = false
+                view.isSelected = true
+            }
+            return
+        }
+        if (view !is ViewGroup) return
+        for (i in 0 until view.childCount) marquee(view.getChildAt(i), restart)
     }
 
     /** Main thread: puts a view in each card frame that has none. */
@@ -175,7 +205,7 @@ class VisualizerView(context: Context) : View(context) {
 
     private val bands = VisualizerWire.BANDS
     private val shown = FloatArray(bands)
-    private val wave = FloatArray(VisualizerWire.WAVE)
+    private var phase = 0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -241,16 +271,13 @@ class VisualizerView(context: Context) : View(context) {
                 shown[i] += (target - shown[i]) * k
                 if (shown[i] > 0.01f) moving = true
             }
-            for (i in wave.indices) {
-                val target = if (fresh) ((levels.get(VisualizerWire.WAVE_AT + i).toInt() and 0xFF) - 128) / 128f else 0f
-                wave[i] += (target - wave[i]) * WAVE_EASE
-            }
             moving = moving || fresh
         }
         when (MusicVisualizer.style) {
             MusicVisualizer.MIRROR -> bars(canvas, mirror = true)
             MusicVisualizer.WAVE -> wave(canvas)
             MusicVisualizer.DOTS -> dots(canvas)
+            MusicVisualizer.CIRCLE -> circle(canvas)
             else -> bars(canvas, mirror = false)
         }
         // Silent or not linked yet: look again a few times a second rather than every frame.
@@ -277,31 +304,68 @@ class VisualizerView(context: Context) : View(context) {
     }
 
     /**
-     * The waveform as one smooth, thick line, rounded at its ends. Loud passages are softly limited
-     * (x / (1 + |x|)), so the line bends toward the edges and never runs flat against them.
+     * A wide, slow wave: [CYCLES] swells across the width, bass on the left and treble on the right,
+     * each part as tall as its bands are loud. It drifts sideways faster as the music gets louder.
+     * Not the raw waveform: 1024 samples are 21 ms of sound, which only reads as noise.
      */
     private fun wave(canvas: Canvas) {
         val w = width.toFloat()
         val mid = height / 2f
         stroke.strokeWidth = 3.5f * density
-        val amp = mid - stroke.strokeWidth
         stroke.color = color(0, 2)
+        val amp = mid - stroke.strokeWidth
+        advance()
         path.rewind()
-        val step = w / (wave.size - 1)
-        path.moveTo(0f, mid + soft(wave[0]) * amp)
-        for (i in 1 until wave.size) {
-            val x0 = (i - 1) * step
-            val y0 = mid + soft(wave[i - 1]) * amp
-            val x1 = i * step
-            val y1 = mid + soft(wave[i]) * amp
-            path.quadTo(x0, y0, (x0 + x1) / 2f, (y0 + y1) / 2f)
+        for (i in 0..WAVE_POINTS) {
+            val f = i / WAVE_POINTS.toFloat()
+            // sin(pi f) tapers both ends to the middle line, so the wave starts and ends calmly.
+            val envelope = level(f) * Math.sin(Math.PI * f).toFloat()
+            val y = mid - Math.sin((TWO_PI * CYCLES * f + phase).toDouble()).toFloat() * amp * envelope
+            if (i == 0) path.moveTo(0f, y) else path.lineTo(f * w, y)
         }
         canvas.drawPath(path, stroke)
     }
 
-    private fun soft(v: Float): Float {
-        val x = v * AMP_BOOST
-        return x / (1f + Math.abs(x))
+    /**
+     * A ring that bulges with the music: bass at the top, treble at the bottom, the same on both sides
+     * so it has no seam, with a ripple running round it, faster as it gets louder.
+     */
+    private fun circle(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        stroke.strokeWidth = 3f * density
+        stroke.color = color(0, 2)
+        val outer = minOf(cx, cy) - stroke.strokeWidth
+        val base = outer * RING_REST
+        advance()
+        path.rewind()
+        for (i in 0..RING_POINTS) {
+            val turn = i / RING_POINTS.toFloat()
+            val a = TWO_PI * turn
+            val f = 1f - Math.abs(turn * 2f - 1f)
+            val ripple = 0.7f + 0.3f * Math.sin((a * RING_RIPPLES + phase).toDouble()).toFloat()
+            // Averaged with its neighbours so the ring's edge stays smooth.
+            val smooth = (level(f - RING_BLUR) + level(f) + level(f + RING_BLUR)) / 3f
+            val r = base + (outer - base) * smooth * ripple
+            val angle = (a - Math.PI / 2).toDouble()
+            val x = cx + r * Math.cos(angle).toFloat()
+            val y = cy + r * Math.sin(angle).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        canvas.drawPath(path, stroke)
+    }
+
+    /** Moves [phase] on by one frame: slowly when quiet, faster when loud. */
+    private fun advance() {
+        phase = (phase + PHASE_REST + PHASE_LOUD * average(0, bands)) % (TWO_PI * 64f)
+    }
+
+    /** The smoothed level at [f] along the bands, 0 the lowest and 1 the highest, interpolated. */
+    private fun level(f: Float): Float {
+        val x = f.coerceIn(0f, 1f) * (bands - 1)
+        val i = x.toInt().coerceIn(0, bands - 2)
+        return shown[i] + (shown[i + 1] - shown[i]) * (x - i)
     }
 
     /**
@@ -339,8 +403,15 @@ class VisualizerView(context: Context) : View(context) {
     private companion object {
         const val RISE = 0.55f
         const val FALL = 0.14f
-        const val WAVE_EASE = 0.5f
-        const val AMP_BOOST = 4f
+        const val TWO_PI = (Math.PI * 2).toFloat()
+        const val CYCLES = 2.5f
+        const val WAVE_POINTS = 96
+        const val RING_POINTS = 120
+        const val RING_REST = 0.55f
+        const val RING_RIPPLES = 5f
+        const val RING_BLUR = 0.06f
+        const val PHASE_REST = 0.02f
+        const val PHASE_LOUD = 0.18f
         const val STALE_MS = 400L
         const val IDLE_MS = 300L
         const val BAR_DP = 6f

@@ -3440,12 +3440,18 @@ card's page being bound (Pixel 8 Pro, CP4A). It walks children by hand: remote v
 as an id namespace, and `findViewById` does not search inside one. The view
 binds the module app's `VisualizerService` (`BIND_INCLUDE_CAPABILITIES`, so the bound app may read
 audio from the background) only while it is visible; the service runs `Visualizer(0)` (output mix,
-`RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`) and reads it every 33 ms with `getFft`/`getWaveForm`. Not a
+`RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`) and reads it every 33 ms with `getFft`. Not a
 capture listener: Pixel's Now Playing (com.google.android.as) keeps the shared output-mix visualizer
 enabled, and then `setDataCaptureListener` returns -5 (invalid operation) and `setCaptureSize`
 throws (state 2), while reading works. It folds the FFT into 32 log-spaced bands (+0.4 dB per band
-of treble tilt, 8 to 48 dB) and averages the waveform into 64 points, into a `SharedMemory` the view
-maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Frames
+of treble tilt, 8 to 48 dB) into a `SharedMemory` the view
+maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Wave and Circle wave are drawn
+from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise): Wave
+is 2.5 swells across the width with each part as tall as its bands; Circle wave a ring, bass at the
+top, treble at the bottom, with a 5-fold ripple; both drift faster when louder. Title and artist
+are marquees with a repeat limit of 1: `MusicVisualizer` selects them after each music card publish
+and again when the launcher's window regains focus (`OnWindowFocusChangeListener` on the At a Glance
+view), so a long one scrolls once and rests. Frames
 allocate nothing; when the levels stop changing the view looks again every 300 ms. Text is white or dark
 by the wallpaper's `HINT_SUPPORTS_DARK_TEXT`, read on the worker with an `OnColorsChangedListener`.
 A cover is scaled again only after `onMetadataChanged` (Spotify sends a placeholder first).
@@ -3472,6 +3478,9 @@ Visualizer, EXECUTED with Spotify playing (Record audio granted for the test, th
 Mirrored bars, Wave and Dots each change between frames 0.12 s apart; Off leaves the title its full
 width; the cover fills the card's height and long titles end in an ellipsis. NOT RUN: dark text on
 a light wallpaper, and the settings note asking for Record audio.
+Later, EXECUTED: the reworked Wave (broad swells) and Circle wave move with the music; a long title
+("I Am More - 2026 Version") scrolled once when its card showed, rested at its start, and scrolled
+once more after Settings was opened and Home pressed.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends

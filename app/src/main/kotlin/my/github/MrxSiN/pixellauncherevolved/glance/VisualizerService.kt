@@ -24,16 +24,14 @@ import my.github.MrxSiN.pixellauncherevolved.focus.FocusProvider
  * maps the [SharedMemory] in the reply read-only; the service writes the levels there as they come.
  *
  * Memory, bytes: [SEQUENCE] an Int that grows after each write; [BANDS] levels from [BANDS_AT], low to
- * high frequencies, 0 to 255; [WAVE] waveform points from [WAVE_AT], 128 the middle.
+ * high frequencies, 0 to 255.
  */
 object VisualizerWire {
     const val START = IBinder.FIRST_CALL_TRANSACTION
     const val SEQUENCE = 0
     const val BANDS_AT = 4
     const val BANDS = 32
-    const val WAVE_AT = BANDS_AT + BANDS
-    const val WAVE = 64
-    const val SIZE = WAVE_AT + WAVE
+    const val SIZE = BANDS_AT + BANDS
 }
 
 /**
@@ -107,7 +105,6 @@ class VisualizerService : Service() {
                 prepare(v.captureSize, v.samplingRate)
                 v.enabled = true
                 fft = ByteArray(v.captureSize)
-                wave = ByteArray(v.captureSize)
                 visualizer = v
                 started = true
                 poller = Handler(worker.looper).also { it.post(poll) }
@@ -139,7 +136,6 @@ class VisualizerService : Service() {
 
     private var poller: Handler? = null
     private var fft = ByteArray(0)
-    private var wave = ByteArray(0)
 
     /**
      * Reads the visualizer [POLL_MS] apart on the worker. Not a capture listener: Android refuses one
@@ -150,16 +146,6 @@ class VisualizerService : Service() {
         override fun run() {
             val v = visualizer ?: return
             val out = buffer
-            if (out != null && v.getWaveForm(wave) == Visualizer.SUCCESS) {
-                // Each point the mean of its stretch of samples (unsigned 8-bit, 128 the middle), not one
-                // sample of it, so the line is the sound's shape rather than aliased noise.
-                val step = wave.size / VisualizerWire.WAVE
-                for (i in 0 until VisualizerWire.WAVE) {
-                    var sum = 0
-                    for (j in i * step until (i + 1) * step) sum += wave[j].toInt() and 0xFF
-                    out.put(VisualizerWire.WAVE_AT + i, (sum / step).toByte())
-                }
-            }
             if (out != null && v.getFft(fft) == Visualizer.SUCCESS) {
                 for (band in 0 until VisualizerWire.BANDS) {
                     var sum = 0f

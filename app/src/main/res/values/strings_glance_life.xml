@@ -82,6 +82,7 @@
     <string name="glance_option_visualizer_mirror">Mirrored bars</string>
     <string name="glance_option_visualizer_wave">Wave</string>
     <string name="glance_option_visualizer_dots">Dots</string>
+    <string name="glance_option_visualizer_circle">Circle wave</string>
     <string name="glance_option_visualizer_off">Off</string>
     <string name="glance_option_place">Place</string>
     <string name="glance_option_place_hint">A city, such as Kuala Lumpur</string>

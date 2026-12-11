@@ -269,8 +269,10 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
             setTextViewTextSize(R.id.glance_music_artist, TypedValue.COMPLEX_UNIT_DIP, ARTIST_DP * textScale * fontScale)
             if (playing && visualizer != null) {
                 setViewVisibility(R.id.glance_music_viz, View.VISIBLE)
-                setViewLayoutWidth(R.id.glance_music_viz, (roomWidth * VIZ_SHARE).coerceIn(MIN_VIZ_DP, MAX_VIZ_DP), TypedValue.COMPLEX_UNIT_DIP)
-                setViewLayoutHeight(R.id.glance_music_viz, art * VIZ_HEIGHT, TypedValue.COMPLEX_UNIT_DIP)
+                // The ring is round: a square as tall as the cover; the others a wide strip.
+                val ring = visualizer == MusicVisualizer.CIRCLE
+                setViewLayoutWidth(R.id.glance_music_viz, if (ring) art else (roomWidth * VIZ_SHARE).coerceIn(MIN_VIZ_DP, MAX_VIZ_DP), TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.glance_music_viz, if (ring) art else art * VIZ_HEIGHT, TypedValue.COMPLEX_UNIT_DIP)
             }
             if (track.art != null) {
                 setImageViewIcon(R.id.glance_music_art, track.art)
@@ -337,6 +339,7 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
                 GlanceOption.Choice(MusicVisualizer.MIRROR, R.string.glance_option_visualizer_mirror),
                 GlanceOption.Choice(MusicVisualizer.WAVE, R.string.glance_option_visualizer_wave),
                 GlanceOption.Choice(MusicVisualizer.DOTS, R.string.glance_option_visualizer_dots),
+                GlanceOption.Choice(MusicVisualizer.CIRCLE, R.string.glance_option_visualizer_circle),
                 GlanceOption.Choice(MusicVisualizer.OFF, R.string.glance_option_visualizer_off),
             ),
         ),
@@ -415,6 +418,7 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
         val left = track.pausedAt + GlanceOptions.number(option(FOR), DEFAULT_MINUTES) * 60_000L - SystemClock.elapsedRealtime()
         if (left <= 0) return null
         host.main.postDelayed(expire, left)
+        host.main.post { MusicVisualizer.cardShown(host.main) }
         return card(track, host.string(R.string.glance_life_resume_caption, track.app), playing = false, play = tap)
     }
 

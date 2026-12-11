@@ -863,6 +863,6 @@ entries 1–6 together as one candidate, not one change at a time.
   caches its two colours. Bound only while the view is visible; unbinding releases `Visualizer`.
   At a Glance's layout listener does one `findViewById` only while a visualizer card is out.
 - **Correctness:** device EXECUTED (HOOK_NOTES "Life sources"): all four styles move with the music.
-  The service reads the shared visualizer every 33 ms (one `getFft` and one `getWaveForm`, into
-  preallocated arrays), since a capture listener is refused while Pixel's Now Playing runs it.
+  The service reads the shared visualizer every 33 ms (one `getFft` into a preallocated array; the
+  waveform read was dropped once Wave and Circle wave were drawn from the bands), since a capture listener is refused while Pixel's Now Playing runs it.
 - **Measured:** no.
