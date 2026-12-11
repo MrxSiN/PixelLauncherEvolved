@@ -171,8 +171,9 @@ class VisualizerService : Service() {
         const val START_WAIT_MS = 1_000L
         const val POLL_MS = 33L
         const val TILT_DB = 0.4f
-        const val LOW_HZ = 40.0
-        const val HIGH_HZ = 14_000.0
+        /** The range of hearing: the bands read as a frequency response, 20 Hz to 20 kHz. */
+        const val LOW_HZ = 20.0
+        const val HIGH_HZ = 20_000.0
         const val FLOOR_DB = 8f
         const val CEILING_DB = 48f
     }

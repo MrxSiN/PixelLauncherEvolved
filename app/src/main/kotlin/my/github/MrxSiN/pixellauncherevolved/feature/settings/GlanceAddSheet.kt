@@ -114,7 +114,16 @@ internal class GlanceAddSheet(
             setWindowAnimations(0)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(DIM)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
+            // Edge to edge: the sheet runs under the navigation bar (its list padded by the bar's
+            // height), rather than stopping above it on a black strip.
+            setDecorFitsSystemWindows(false)
+            // Without this flag the window draws a black bar of its own behind the navigation bar.
+            addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            // and the window manager keeps a dialog's frame clear of the system bars unless told not to.
+            attributes = attributes.apply { fitInsetsTypes = 0 }
+            navigationBarColor = Color.TRANSPARENT
+            isNavigationBarContrastEnforced = false
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         }
         dialog.setCanceledOnTouchOutside(true)
         render()

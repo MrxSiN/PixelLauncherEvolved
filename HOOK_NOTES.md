@@ -3447,11 +3447,11 @@ throws (state 2), while reading works. It folds the FFT into 32 log-spaced bands
 of treble tilt, 8 to 48 dB) into a `SharedMemory` the view
 maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Wave and Circle wave are drawn
 from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise): Wave
-a line whose ends stay straight (8% each side, easing in over the next 22%) and whose middle is 2.5
-swells, each part as tall as its bands; Circle wave a ring bulging with the bands (bass at the top),
-a 5-fold ripple on the bulge. Both are still in silence (a flat line, a plain circle): the swells
-drift only with the music, 8 rad/s at full level. (A version with a constantly running Material
-wavy line, as on PixelLockScreenEvolved's lock icon, was dropped at the owner's request.) Every style
+is the spectrum as one line rising from a baseline at the bottom, read as a frequency response (the
+bands run 20 Hz to 20 kHz, log-spaced); Circle wave the same spectrum round a ring, bass at the top,
+mirrored on both sides, smoothed over neighbouring bands. Both are a flat line or a plain circle in
+silence. (Earlier versions with sine swells, a constantly running Material wavy line as on
+PixelLockScreenEvolved's lock icon, and forced flat ends were dropped at the owner's request.) Every style
 sweeps in from the bass over 650 ms when its view is added, on accent1 → accent2 → accent3
 gradients (cached per size and colour). Title and artist
 are marquees with a repeat limit of 1: `MusicVisualizer` selects them after each music card publish
@@ -3505,7 +3505,11 @@ weather or date change happened during the test), cards coming and going other t
 Later, EXECUTED: Wave's flat ends and swells and Circle wave's bulge with music, a flat line and a
 plain circle once paused. The Add sheet (`GlanceAddSheet`, settings only, no hook): rises on a spring,
 search ("wea" left Weather), the Time & date chip, adding Clock and Countdown (tick, then the row
-folds and the rest slide up), and a drag down closing it.
+folds and the rest slide up), and a drag down closing it. The sheet's window is edge to edge
+(`setDecorFitsSystemWindows(false)`, `fitInsetsTypes = 0` and `FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS`;
+without the last two a dialog window stops above the navigation bar, or draws a black bar behind it),
+and its list is padded by the navigation bar and keyboard insets; EXECUTED: the sheet runs behind the
+pill and its last row clears it.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends
