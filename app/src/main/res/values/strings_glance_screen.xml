@@ -37,6 +37,12 @@
     <string name="glance_short_charging">Charging</string>
     <string name="glance_short_wifi">Wi-Fi</string>
     <string name="glance_short_mobile">Mobile data</string>
+    <string name="glance_short_low_battery">Low battery</string>
+    <string name="glance_short_saver">Battery Saver</string>
+    <string name="glance_short_offline">No internet</string>
+    <string name="glance_short_vpn">VPN</string>
+    <string name="glance_short_airplane">Airplane mode</string>
+    <string name="glance_short_dnd">Do Not Disturb</string>
     <string name="glance_short_morning">Morning</string>
     <string name="glance_short_afternoon">Afternoon</string>
     <string name="glance_short_evening">Evening</string>

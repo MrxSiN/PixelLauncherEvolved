@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="glance_system_charging_title">Charging</string>
+    <string name="glance_system_charging_description">While plugged in: charging state, power into the battery and when it will be full</string>
+    <string name="glance_system_speed_title">Charging speed</string>
+    <string name="glance_system_speed_description">While charging: watts into the battery</string>
+    <string name="glance_system_heat_title">Phone temperature</string>
+    <string name="glance_system_heat_description">When the phone runs warm or hot</string>
+    <string name="glance_system_storage_title">Free storage</string>
+    <string name="glance_system_storage_description">Free storage when it runs low</string>
+    <string name="glance_system_connectivity_title">Connection problems</string>
+    <string name="glance_system_connectivity_description">When the network has no internet or needs you to sign in</string>
+
+    <string name="glance_system_charging">Charging</string>
+    <string name="glance_system_charging_wirelessly">Charging wirelessly</string>
+    <string name="glance_system_not_charging">Not charging</string>
+    <string name="glance_system_charged">Charged</string>
+    <string name="glance_system_state_percent">%1$s · %2$d%%</string>
+    <string name="glance_system_into_battery">%1$s into battery</string>
+    <string name="glance_system_full_by">Full by ~%1$s</string>
+    <string name="glance_system_full_by_short">~%1$s</string>
+    <string name="glance_system_ma">%1$d mA</string>
+    <string name="glance_system_battery_temperature">Battery %1$s</string>
+    <string name="glance_system_session">+%1$d%% in %2$d min</string>
+    <string name="glance_system_warm">Phone is warm</string>
+    <string name="glance_system_hot">Phone is hot</string>
+    <string name="glance_system_storage_free">%1$s free</string>
+    <string name="glance_system_no_internet">No internet</string>
+    <string name="glance_system_sign_in">Sign in to network</string>
+
+    <string name="glance_option_charging_detail_title">Second line</string>
+    <string name="glance_option_charging_detail_power">Power and full-by time</string>
+    <string name="glance_option_charging_detail_current">Current and voltage</string>
+    <string name="glance_option_charging_detail_temperature">Battery temperature</string>
+    <string name="glance_option_charging_detail_session">Since plugged in</string>
+    <string name="glance_option_speed_title">Show</string>
+    <string name="glance_option_speed_watts">Watts</string>
+    <string name="glance_option_speed_ma">Milliamps</string>
+    <string name="glance_option_speed_full_by">Full-by time</string>
+    <string name="glance_option_heat_title">Battery temperature</string>
+    <string name="glance_option_heat_40">At 40 °C or more</string>
+    <string name="glance_option_heat_43">At 43 °C or more</string>
+    <string name="glance_option_heat_45">At 45 °C or more</string>
+    <string name="glance_option_storage_title">Show</string>
+    <string name="glance_option_storage_10">At 10% free or less</string>
+    <string name="glance_option_storage_5">At 5% free or less</string>
+    <string name="glance_option_storage_20">At 20% free or less</string>
+    <string name="glance_option_storage_always">Always</string>
+    <plurals name="glance_unit_celsius">
+        <item quantity="one">At %d °C or more</item>
+        <item quantity="other">At %d °C or more</item>
+    </plurals>
+</resources>

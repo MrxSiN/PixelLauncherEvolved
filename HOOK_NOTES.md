@@ -3409,6 +3409,18 @@ mode asks the feature for the list at a chosen `GlanceMoment` (`GlancePreview.at
 list merged with the sources whose When to show holds at that moment, without Hide after, built on
 the main thread only while the preview is open; the home screen's views and state are untouched.
 
+Phone sources (no hook, December 2026): `SystemMeter` gives Charging, Charging speed and Phone
+temperature one background thread with one `ACTION_BATTERY_CHANGED` receiver, and Free storage the
+same thread's screen-on receiver. `BATTERY_PROPERTY_CURRENT_NOW` and `computeChargeTimeRemaining` are
+Binder calls, read every 5 s only while plugged in and the screen is on. The current's sign differs
+between devices (Pixel 8 Pro, CP4A: negative while discharging, -121250 µA read), so only its size is
+shown and only while `EXTRA_STATUS` is CHARGING; power is that current times `EXTRA_VOLTAGE`, the
+battery side only. Phone temperature uses `PowerManager.addThermalStatusListener`; Connection
+problems a default network callback (`NET_CAPABILITY_VALIDATED`, `NET_CAPABILITY_CAPTIVE_PORTAL`).
+The new When to show conditions read the battery broadcast's `EXTRA_BATTERY_LOW`, the default network,
+and `ACTION_POWER_SAVE_MODE_CHANGED`, `ACTION_AIRPLANE_MODE_CHANGED` and
+`ACTION_INTERRUPTION_FILTER_CHANGED`. All of these need only the permissions Pixel Launcher holds.
+
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends
 `HEAD https://github.com/MrxSiN/PixelLauncherEvolved/releases/latest` with redirects off and answers

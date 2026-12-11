@@ -1,0 +1,195 @@
+package my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.system
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.PowerManager
+import android.os.SystemClock
+
+import java.util.concurrent.CopyOnWriteArrayList
+
+import my.github.MrxSiN.pixellauncherevolved.core.Logger
+
+/**
+ * What the system sources share, so turning several on costs one of each: one background thread,
+ * one screen on/off receiver, and, for the battery users, one `ACTION_BATTERY_CHANGED` receiver.
+ *
+ * While the phone is plugged in and the screen is on, every [SAMPLE_MILLIS] the thread reads
+ * `BATTERY_PROPERTY_CURRENT_NOW` and `computeChargeTimeRemaining` (Binder calls, so never on the
+ * main thread). With the screen off or unplugged nothing runs between broadcasts.
+ *
+ * Every field is written on the thread and read anywhere; users hear of each change on the thread
+ * ([User.onMeter]) and decide themselves whether what they show changed. Counted users: the thread
+ * and receivers live from the first [acquire] to the last [release].
+ */
+internal object SystemMeter {
+
+    interface User {
+        /** Whether this user reads the battery; storage, for one, only wants the screen. */
+        val battery: Boolean
+
+        /** On the meter's thread, after any reading changed, and once after [acquire]. */
+        fun onMeter()
+    }
+
+    @Volatile var level = -1; private set
+    @Volatile var plugged = 0; private set
+    @Volatile var status = BatteryManager.BATTERY_STATUS_UNKNOWN; private set
+    @Volatile var millivolts = SystemLogic.UNKNOWN; private set
+    /** Tenths of °C. */
+    @Volatile var tenths = SystemLogic.UNKNOWN; private set
+    /** Signed as the device reports it; see [SystemLogic.milliwatts]. */
+    @Volatile var microamps = SystemLogic.UNKNOWN; private set
+    /** Android's estimate of when charging ends, wall-clock ms; 0 when it has none. */
+    @Volatile var fullAt = 0L; private set
+    /** The plug-in this process saw: its level and elapsed-realtime start; -1 when it was plugged before it watched. */
+    @Volatile var sessionLevel = -1; private set
+    @Volatile var sessionStart = 0L; private set
+    @Volatile var screenOn = false; private set
+
+    val charging: Boolean get() = plugged != 0 && status == BatteryManager.BATTERY_STATUS_CHARGING
+
+    /** Written on the main thread, walked on the meter's. */
+    private val users = CopyOnWriteArrayList<User>()
+    private var context: Context? = null
+    private var logger: Logger? = null
+    private var thread: HandlerThread? = null
+    private var worker: Handler? = null
+    private var watchingBattery = false
+    private var watchingScreen = false
+
+    private val sample = object : Runnable {
+        override fun run() {
+            val handler = worker ?: return
+            handler.removeCallbacks(this)
+            if (plugged == 0 || !screenOn) {
+                if (microamps != SystemLogic.UNKNOWN || fullAt != 0L) {
+                    microamps = SystemLogic.UNKNOWN
+                    fullAt = 0L
+                    notifyUsers()
+                }
+                return
+            }
+            val manager = context?.getSystemService(BatteryManager::class.java)
+            val current = runCatching { manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }
+                .onFailure { logger?.warn("Battery current could not be read", it) }.getOrNull()
+            val remaining = runCatching { manager?.computeChargeTimeRemaining() }.getOrNull() ?: -1L
+            val now = current?.takeIf { it != Int.MIN_VALUE } ?: SystemLogic.UNKNOWN
+            // Rounded to the minute so the shown "full by" time does not wobble every sample.
+            val full = if (remaining > 0) (System.currentTimeMillis() + remaining) / 60_000L * 60_000L else 0L
+            if (now != microamps || full != fullAt) {
+                microamps = now
+                fullAt = full
+                notifyUsers()
+            }
+            handler.postAtTime(this, SystemClock.uptimeMillis() + SAMPLE_MILLIS)
+        }
+    }
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = readBattery(intent)
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenOn = intent.action == Intent.ACTION_SCREEN_ON
+            notifyUsers()
+            if (watchingBattery) sample.run()
+        }
+    }
+
+    /** Main thread. */
+    fun acquire(context: Context, logger: Logger, user: User) {
+        if (user in users) return
+        users += user
+        if (thread == null) {
+            this.context = context
+            this.logger = logger
+            val looper = HandlerThread("ple-glance-system").also { it.start() }
+            thread = looper
+            worker = Handler(looper.looper)
+        }
+        val handler = worker!!
+        if (!watchingScreen) {
+            watchingScreen = true
+            val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
+            context.registerReceiver(screenReceiver, filter, null, handler, Context.RECEIVER_NOT_EXPORTED)
+            handler.post { screenOn = context.getSystemService(PowerManager::class.java)?.isInteractive == true }
+        }
+        if (user.battery && !watchingBattery) {
+            watchingBattery = true
+            // The sticky broadcast is delivered to the receiver on the thread straight away.
+            context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
+        }
+        handler.post { if (user in users) user.onMeter() }
+    }
+
+    /** Main thread. */
+    fun release(user: User) {
+        if (!users.remove(user)) return
+        val context = context ?: return
+        if (watchingBattery && users.none { it.battery }) {
+            watchingBattery = false
+            runCatching { context.unregisterReceiver(batteryReceiver) }
+            worker?.post { forgetBattery() }
+        }
+        if (users.isNotEmpty()) return
+        runCatching { context.unregisterReceiver(screenReceiver) }
+        watchingScreen = false
+        worker?.removeCallbacksAndMessages(null)
+        thread?.quitSafely()
+        thread = null
+        worker = null
+        forgetBattery()
+        this.context = null
+        this.logger = null
+    }
+
+    private fun forgetBattery() {
+        level = -1
+        plugged = 0
+        status = BatteryManager.BATTERY_STATUS_UNKNOWN
+        millivolts = SystemLogic.UNKNOWN
+        tenths = SystemLogic.UNKNOWN
+        microamps = SystemLogic.UNKNOWN
+        fullAt = 0L
+        sessionLevel = -1
+    }
+
+    /** On the thread. */
+    private fun readBattery(intent: Intent) {
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val raw = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val nowLevel = if (raw < 0 || scale <= 0) -1 else (raw * 100L / scale).toInt().coerceIn(0, 100)
+        val nowPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
+        val nowStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+        val nowVolts = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1).takeIf { it > 0 } ?: SystemLogic.UNKNOWN
+        val nowTenths = if (intent.hasExtra(BatteryManager.EXTRA_TEMPERATURE)) intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) else SystemLogic.UNKNOWN
+        val first = level < 0
+        if (nowPlugged != 0 && plugged == 0 && !first) {
+            sessionLevel = nowLevel
+            sessionStart = SystemClock.elapsedRealtime()
+        } else if (nowPlugged == 0) {
+            sessionLevel = -1
+        }
+        val changed = nowLevel != level || nowPlugged != plugged || nowStatus != status || nowVolts != millivolts || nowTenths != tenths
+        level = nowLevel
+        plugged = nowPlugged
+        status = nowStatus
+        millivolts = nowVolts
+        tenths = nowTenths
+        if (changed) notifyUsers()
+        sample.run()
+    }
+
+    /** On the thread. */
+    private fun notifyUsers() {
+        for (user in users) runCatching { user.onMeter() }.onFailure { logger?.warn("A system At a Glance source failed", it) }
+    }
+
+    private const val SAMPLE_MILLIS = 5_000L
+}

@@ -1049,6 +1049,28 @@
    ],
    "preferences": false
   },
+  "feature/glance/content/sources/system/SystemMeter.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/system/SystemSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
   "feature/grid/Grid.kt": {
    "host_classes": [
     "com.android.launcher3.InvariantDeviceProfile",

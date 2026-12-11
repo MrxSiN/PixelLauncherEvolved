@@ -117,6 +117,12 @@ internal object GlanceSourceDialog {
         GlanceWhen.WIFI -> R.string.glance_short_wifi
         GlanceWhen.MOBILE -> R.string.glance_short_mobile
         GlanceWhen.HEADPHONES -> R.string.glance_short_headphones
+        GlanceWhen.LOW_BATTERY -> R.string.glance_short_low_battery
+        GlanceWhen.SAVER -> R.string.glance_short_saver
+        GlanceWhen.OFFLINE -> R.string.glance_short_offline
+        GlanceWhen.VPN -> R.string.glance_short_vpn
+        GlanceWhen.AIRPLANE -> R.string.glance_short_airplane
+        GlanceWhen.DND -> R.string.glance_short_dnd
         GlanceWhen.MORNING -> R.string.glance_short_morning
         GlanceWhen.AFTERNOON -> R.string.glance_short_afternoon
         GlanceWhen.EVENING -> R.string.glance_short_evening

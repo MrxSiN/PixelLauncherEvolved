@@ -229,7 +229,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         tryPanel.addView(times)
         tryPanel.addView(heading(R.string.glance_try_state))
         val states = ChipFlow(context, dp(8f))
-        for (value in listOf(GlanceWhen.MUSIC, GlanceWhen.HEADPHONES, GlanceWhen.CHARGING, GlanceWhen.WIFI, GlanceWhen.MOBILE)) {
+        for (value in GlanceWhen.stateValues) {
             val chip = GlanceChip(context, ui.string(GlanceSourceDialog.shortLabel(value)))
             chip.setOnClickListener {
                 chip.select(!chip.selectedChip)
@@ -250,11 +250,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
             picked = -1
             timeChips[PICK]?.label(ui.string(R.string.glance_try_pick))
             timeChips.forEach { (key, chip) -> chip.select(key == null, animate = false) }
-            stateChips[GlanceWhen.MUSIC]?.select(now.music, animate = false)
-            stateChips[GlanceWhen.HEADPHONES]?.select(now.headphones, animate = false)
-            stateChips[GlanceWhen.CHARGING]?.select(now.charging, animate = false)
-            stateChips[GlanceWhen.WIFI]?.select(now.wifi, animate = false)
-            stateChips[GlanceWhen.MOBILE]?.select(now.mobile, animate = false)
+            stateChips.forEach { (value, chip) -> chip.select(now.has(value), animate = false) }
             tryPanel.visibility = VISIBLE
             retry()
         } else {
@@ -269,11 +265,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         moment = GlanceMoment(
             minuteOfDay = if (picked >= 0) picked else period?.let { GlanceMoment.minuteOf(it) } ?: minuteNow(),
             dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY,
-            music = stateChips[GlanceWhen.MUSIC]?.selectedChip == true,
-            headphones = stateChips[GlanceWhen.HEADPHONES]?.selectedChip == true,
-            charging = stateChips[GlanceWhen.CHARGING]?.selectedChip == true,
-            wifi = stateChips[GlanceWhen.WIFI]?.selectedChip == true,
-            mobile = stateChips[GlanceWhen.MOBILE]?.selectedChip == true,
+            state = stateChips.entries.fold(0) { bits, (value, chip) -> if (chip.selectedChip) bits or GlanceWhen.bit(value) else bits },
         )
         read(animate = true)
     }

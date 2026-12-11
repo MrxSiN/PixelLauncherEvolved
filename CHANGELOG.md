@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
+  plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
+  line you choose: power into the battery and Android's full-by estimate, current and voltage,
+  battery temperature, or what this plug-in added. **Charging speed** puts watts, milliamps or the
+  full-by time beside the date. **Phone temperature** says the phone is warm or hot (Android's
+  thermal status, or the battery at 40, 43, 45 °C or a number you type). **Free storage** shows
+  when free space is at or below 10, 5 or 20% (or always). **Connection problems** shows "No internet"
+  or "Sign in to network" when the connected network has no working internet.
+  Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
+  read, and "Not charging" while plugged in does not say why, because Android does not.
+- **When to show** can now also follow low battery, Battery Saver, no internet, VPN, airplane mode
+  and Do Not Disturb, and Demo offers the same choices.
+
+Left out on purpose: the active Mode's name (needs root inside Modes), the mobile network type
+(needs `READ_PHONE_STATE`), Wi-Fi details (need location), uptime and memory, fast/slow charging
+labels and the reason adaptive charging holds. Screen time already has its card and extra.
+
 ## 0.1.9
 
 ### Fixed

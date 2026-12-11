@@ -4,7 +4,8 @@ package my.github.MrxSiN.pixellauncherevolved.feature.glance.content
  * When a source's content shows ("When to show"), rewritten from Smartspacer's Requirements that
  * need no permission the launcher lacks: a time of day (`TimeDateRequirement`, as fixed periods),
  * music playing (`MusicPlayingRequirement`), the kind of network (`WiFiRequirement` without a network
- * name, which needs location), and, beyond Smartspacer, charging and headphones.
+ * name, which needs location), and, beyond Smartspacer, charging, headphones, low battery, Battery
+ * Saver, no internet, VPN, airplane mode and Do Not Disturb.
  *
  * Stored per source as `glance_when_<id>`: absent is always, otherwise one of [values]. Pure, so it
  * is tested without a launcher; [GlanceConditions] supplies the state it reads.
@@ -17,6 +18,12 @@ internal object GlanceWhen {
     const val WIFI = "wifi"
     const val MOBILE = "mobile"
     const val HEADPHONES = "headphones"
+    const val LOW_BATTERY = "low_battery"
+    const val SAVER = "saver"
+    const val OFFLINE = "offline"
+    const val VPN = "vpn"
+    const val AIRPLANE = "airplane"
+    const val DND = "dnd"
     const val MORNING = "morning"
     const val AFTERNOON = "afternoon"
     const val EVENING = "evening"
@@ -78,11 +85,21 @@ internal object GlanceWhen {
         }
     }
 
-    /** Every stored value, in the order settings offers them after "Always". */
-    val values = listOf(MUSIC, HEADPHONES, CHARGING, WIFI, MOBILE, MORNING, AFTERNOON, EVENING, NIGHT)
+    /**
+     * Values that are not a time of day, so need no clock; a custom time needs one. Each one's index
+     * is its [bit] in a state, so only append: the order is not stored, but tests pin it.
+     */
+    val stateValues = listOf(MUSIC, HEADPHONES, CHARGING, WIFI, MOBILE, LOW_BATTERY, SAVER, OFFLINE, VPN, AIRPLANE, DND)
 
-    /** Values that are not a time of day, so need no clock; a custom time needs one. */
-    val stateValues = setOf(MUSIC, HEADPHONES, CHARGING, WIFI, MOBILE)
+    /** Every stored value, in the order settings offers them after "Always". */
+    val values = stateValues + listOf(MORNING, AFTERNOON, EVENING, NIGHT)
+
+    private val bits: Map<String, Int> = stateValues.withIndex().associate { (i, value) -> value to (1 shl i) }
+
+    /** [value]'s bit in a state, or 0 when it is not a state value. */
+    fun bit(value: String): Int = bits[value] ?: 0
+
+    fun isState(value: String): Boolean = value in bits
 
     /** Start and end minute of the day for each period; night wraps past midnight. */
     private val periods = mapOf(
@@ -95,27 +112,13 @@ internal object GlanceWhen {
     fun key(source: GlanceSource): String = KEY_PREFIX + source.id
 
     /** Whether [value] holds now. An unknown value reads as always, so a newer setting never hides content. */
-    fun holds(
-        value: String?,
-        minuteOfDay: Int,
-        musicPlaying: Boolean,
-        charging: Boolean,
-        onWifi: Boolean = false,
-        onMobile: Boolean = false,
-        headphones: Boolean = false,
-        dayOfWeek: Int = -1,
-    ): Boolean = when (value) {
-        null -> true
-        MUSIC -> musicPlaying
-        CHARGING -> charging
-        WIFI -> onWifi
-        MOBILE -> onMobile
-        HEADPHONES -> headphones
-        else -> {
-            val custom = parseCustom(value)
-            if (custom >= 0) holdsCustom(custom, minuteOfDay, dayOfWeek)
-            else periods[value]?.let { minuteOfDay in it || minuteOfDay + DAY in it } ?: true
-        }
+    fun holds(value: String?, minuteOfDay: Int, state: Int, dayOfWeek: Int = -1): Boolean {
+        if (value == null) return true
+        val bit = bits[value]
+        if (bit != null) return state and bit != 0
+        val custom = parseCustom(value)
+        if (custom >= 0) return holdsCustom(custom, minuteOfDay, dayOfWeek)
+        return periods[value]?.let { minuteOfDay in it || minuteOfDay + DAY in it } ?: true
     }
 
     /** Minutes from [minuteOfDay] until a period in [used] starts or ends, or null when none is used. */

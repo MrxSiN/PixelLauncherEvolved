@@ -29,7 +29,8 @@ There is no separate app: every option sits in the launcher's own settings, draw
 
 **Home screen**
 - **At a Glance**: live preview, with cards and extras you choose (calendar, notifications, any widget,
-  screen time, battery, alarm and more), when each one shows (time, charging, music, Wi-Fi…), and
+  screen time, battery, charging power, phone temperature, free storage, connection problems, alarm
+  and more), when each one shows (time, charging, music, Wi-Fi, low battery, Do Not Disturb…), and
   a Demo to try them. On every home screen, or per Mode. Touch and hold At a Glance → **Customize**.
 - **Home screens per Mode**: Bedtime, Driving, Work… each gets its own home screens, plus hidden
   apps, icon pack, blur, tint and At a Glance while it's on. **Reorder home screens** by dragging.

@@ -74,6 +74,12 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
   - 2026-11-13: Kotlin for the update check: the module app holds the Internet permission and sends one
     `HEAD` to the GitHub `releases/latest` redirect when the launcher asks, once per launcher start; the
     launcher shows a dialog for a newer release. On by default, with a switch in settings.
+  - 2026-12-09: Kotlin for At a Glance "Tier A" sources: content the launcher's process can read
+    with the permissions it already holds and no network (charging and battery readings, thermal
+    status, storage, connectivity problems) and When to show conditions built from the same
+    signals (low battery, Battery Saver, no internet, VPN, airplane mode, Do Not Disturb). Every
+    new source is off by default. Sources that need a new permission, the module app, or the
+    network (Bluetooth, Health Connect, media sessions, weather, web services) are not covered.
 - Every other rule in this file still applies to XAX code: behavior parity, failure isolation,
   hot-path invariants and measurement.
 

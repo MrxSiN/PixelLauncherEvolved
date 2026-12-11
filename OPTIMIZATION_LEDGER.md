@@ -823,3 +823,18 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Path:** `feature/layout/DeviceProfiles.kt`.
 - **Mechanism:** `Invoke.noArgs` (one shared empty array) instead of Kotlin's `method.invoke(x)`,
   which allocates an empty varargs array per call. Runs per device profile build with the dock hidden.
+
+## 48. "When to show" state as one bit mask — ACCEPTED (not measured)
+
+- **Hypothesis:** with six more state conditions, five `@Volatile` booleans per condition plus a
+  `when` over each would grow `GlanceWhen.holds`' signature and `GlanceConditions`' fields per
+  condition; one `Int` of bits keeps the per-source check one map lookup and an `and`.
+- **Path:** `feature/glance/content/GlanceWhen.kt` (`stateValues`, `bit`, `holds`),
+  `GlanceConditions.kt` (`state`, `set`), `GlanceMoment.kt`, `GlancePreviewView.kt`.
+- **Mechanism:** each state value's index in `GlanceWhen.stateValues` is its bit (append only, pinned
+  by `GlanceWhenTest.stateBitsKeepTheirOrder`); watchers write their bits with one masked store and
+  call back only when the mask changed. Nothing is stored: `glance_when_<id>` keeps its string values.
+- **Correctness:** `GlanceWhenTest` (old cases ported to the new signature, plus every new condition
+  holding on its own bit only). Device: NOT RUN.
+- **Measured:** no. Per source the check was a `when` over strings and is now a `HashMap` lookup and
+  an `and`; no allocation either way.
