@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Now playing and Resume music cards: cover, app, song and artist, with moving bars while it
+    plays or a play button once it stopped. Built as remote views by MediaSources; the bottom padding
+    is set there to clear At a Glance's page dots.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_music_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/glance_music_side"
+        android:paddingEnd="@dimen/glance_music_side">
+
+        <ImageView
+            android:id="@+id/glance_music_art"
+            android:layout_width="@dimen/glance_music_art"
+            android:layout_height="@dimen/glance_music_art"
+            android:background="@drawable/glance_music_art_shape"
+            android:clipToOutline="true"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/glance_music_caption"
+                style="@style/GlanceMusicText"
+                android:alpha="0.8"
+                android:fontFamily="google-sans-text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/glance_music_title"
+                style="@style/GlanceMusicText"
+                android:fontFamily="google-sans-medium"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/glance_music_artist"
+                style="@style/GlanceMusicText"
+                android:alpha="0.85"
+                android:fontFamily="google-sans-text"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/glance_music_bars"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:importantForAccessibility="no"
+            android:indeterminate="true"
+            android:indeterminateDrawable="@drawable/glance_music_bars"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/glance_music_play"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/glance_music_play_shape"
+            android:contentDescription="@string/glance_life_resume_play"
+            android:padding="12dp"
+            android:src="@drawable/ic_glance_play"
+            android:tint="@android:color/system_accent1_900"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

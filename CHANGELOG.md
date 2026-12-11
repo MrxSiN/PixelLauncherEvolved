@@ -15,9 +15,11 @@
   Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
   read, and "Not charging" while plugged in does not say why, because Android does not.
 - **At a Glance: music, day and life sources** (all off until you switch them on).
-  **Now playing** (cover, song, artist; tap opens the player) and a **Music** extra, from the
-  phone's media sessions through Pixel Launcher's own notification access. **Resume music** for a
-  while after music stops; a tap plays it again. **Pixel's Now Playing** shows the song it heard and
+  **Now playing** (cover, app, song and artist with moving bars; tap opens the player) and a
+  **Music** extra, from the phone's media sessions through Pixel Launcher's own notification access.
+  **Resume music** ("Continue listening") for a while after music stops, with a play button.
+  The bars show that music is playing; they do not follow the sound. **Pixel's Now Playing** shows
+  the song it heard, with Now Playing's own icon, and
   **Live activity** shows directions, a call, a stopwatch or a download in progress (both need
   notification dots on). **Weather** (high and low, or when rain is likely) and **Sunrise and
   sunset** for a place you name, from Open-Meteo through this module's app, which sends only the
@@ -25,11 +27,11 @@
   your contacts and **Headphone battery** read through this module's app, which asks for Contacts or
   Nearby devices when you switch them on. **Countdown** to a date, **Directions** to a place in your
   maps app, **World clock**, **New app** (tap to open it), **App time** (when an app passes the
-  time you set today), **Note**, and **Clipboard** (a code, link or number you just copied;
-  passwords and other sensitive copies are never shown, and Android says each time it is read).
+  time you set today) and **Note**.
 - **Pixel's At a Glance as a card you can move.** Cards now include a tile for the launcher's own
   pages (date, weather and Pixel's cards); drag your cards before or after it. Until it is moved,
-  cards stay where they were: after Pixel's first page.
+  cards stay where they were: after Pixel's first page. Tap the tile to hide Pixel's pages while one
+  of your cards shows; your extras then sit beside your first card's text.
 - **When to show** can now also follow low battery, Battery Saver, no internet, VPN, airplane mode
   and Do Not Disturb, and Demo offers the same choices.
 

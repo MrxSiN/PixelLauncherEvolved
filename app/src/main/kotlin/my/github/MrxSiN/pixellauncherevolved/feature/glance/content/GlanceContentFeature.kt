@@ -58,6 +58,10 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     @Volatile
     private var beforeStock: Set<String>? = null
 
+    /** The launcher's own pages are left out while any card of ours shows ([GlancePrefs.STOCK_HIDE]). */
+    @Volatile
+    private var hideStock = false
+
     /** Each running source's "When to show" value ([GlanceWhen]); absent is always. */
     @Volatile
     private var whenOf: Map<String, String> = emptyMap()
@@ -185,6 +189,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val order = GlancePrefs(preferences).order()
         active = GlancePrefs.ordered(running.values.toList(), order) { it.id }
         beforeStock = GlancePrefs.beforeStock(order)
+        hideStock = preferences.getString(GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE), null) == GlancePrefs.HIDE_WITH_CARDS
         whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to it } }.toMap()
         conditions.update(whenOf.values)
         hideOf = running.values.mapNotNull { source ->
@@ -242,7 +247,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             }.onFailure { host.logger.warn("At a Glance source ${source.id} failed", it) }
         }
         if (soonest != GlanceHideAfter.NEVER) main.post { armExpiry(soonest) }
-        return targets.merge(given, cards, if (before == null) -1 else lead, extras)
+        return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
     }
 
     /**
@@ -296,7 +301,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 }
             }
         }
-        return targets.merge(given, cards, if (before == null) -1 else lead, extras)
+        return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
     }
 
     /** Hands every live At a Glance view its last list again, once per burst of changes. */

@@ -35,16 +35,6 @@ class LifeLogicTest {
     }
 
     @Test
-    fun clipsAreSortedByWhatTheyLookLike() {
-        assertEquals(LifeLogic.CLIP_CODE, LifeLogic.clipKind("482913"))
-        assertEquals(LifeLogic.CLIP_LINK, LifeLogic.clipKind("https://example.com/a?b=c"))
-        assertEquals(LifeLogic.CLIP_LINK, LifeLogic.clipKind("www.example.com"))
-        assertEquals(LifeLogic.CLIP_PHONE, LifeLogic.clipKind("+60 12-345 6789"))
-        assertEquals(LifeLogic.CLIP_TEXT, LifeLogic.clipKind("Meet at 5"))
-        assertEquals(LifeLogic.CLIP_TEXT, LifeLogic.clipKind("123"))
-    }
-
-    @Test
     fun birthdaysReadBothContactsFormatsAndWrapTheYear() {
         assertEquals(MonthDay.of(3, 4), LifeLogic.birthday("--03-04"))
         assertEquals(MonthDay.of(3, 4), LifeLogic.birthday("1990-03-04"))

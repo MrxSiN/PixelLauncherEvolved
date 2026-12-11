@@ -10,6 +10,11 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
+import android.app.WallpaperColors
+import android.app.WallpaperManager
+import android.content.res.ColorStateList
+import android.view.View
+import android.widget.RemoteViews
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -50,6 +55,8 @@ object MediaWatch {
         val pausedAt: Long,
         val open: PendingIntent?,
         val controller: MediaController,
+        /** [metadataChanges] when [art] was read; a later metadata change reads it again (a placeholder cover, then the real one). */
+        val artRead: Int,
     )
 
     @Volatile var track: Track? = null
@@ -70,6 +77,9 @@ object MediaWatch {
     }
 
     private val callbacks = HashMap<MediaSession, MediaController.Callback>()
+
+    /** Main thread: counts metadata changes, so a cover is scaled again only after one. */
+    private var metadataChanges = 0
 
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { list -> follow(list.orEmpty()) }
 
@@ -117,7 +127,10 @@ object MediaWatch {
             if (key in callbacks) continue
             val callback = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) = pick()
-                override fun onMetadataChanged(metadata: MediaMetadata?) = pick()
+                override fun onMetadataChanged(metadata: MediaMetadata?) {
+                    metadataChanges++
+                    pick()
+                }
                 override fun onSessionDestroyed() = pick()
             }
             controller.registerCallback(callback, main!!)
@@ -138,7 +151,9 @@ object MediaWatch {
             ?: all.filter { it.metadata != null }.maxByOrNull { it.playbackState?.lastPositionUpdateTime ?: 0L }
         val before = track
         val next = chosen?.let { snapshot(it, before) }
-        if (next?.title == before?.title && next?.artist == before?.artist && next?.playing == before?.playing && next?.pkg == before?.pkg) {
+        if (next?.title == before?.title && next?.artist == before?.artist && next?.playing == before?.playing && next?.pkg == before?.pkg &&
+            next?.art === before?.art
+        ) {
             if (next != null && before != null && next.controller !== before.controller) track = next
             return
         }
@@ -155,7 +170,7 @@ object MediaWatch {
         val pkg = controller.packageName
         val app = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm) }.getOrDefault(pkg)
         val same = before != null && before.pkg == pkg && before.title == title
-        val art = if (same) before!!.art else artOf(metadata)
+        val art = if (same && before!!.artRead == metadataChanges) before.art else artOf(metadata)
         // A session first seen paused stopped when its state last changed, not when the launcher started.
         val pausedAt = when {
             playing -> 0L
@@ -163,7 +178,7 @@ object MediaWatch {
             before != null && before.pkg == pkg && before.playing -> SystemClock.elapsedRealtime()
             else -> controller.playbackState?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime()
         }
-        return Track(title, artist, app, pkg, art, playing, pausedAt, controller.sessionActivity, controller)
+        return Track(title, artist, app, pkg, art, playing, pausedAt, controller.sessionActivity, controller, metadataChanges)
     }
 
     /** The album art, scaled down once per track so a card never carries a full-size bitmap. */
@@ -177,40 +192,108 @@ object MediaWatch {
     private const val ART_SIZE = 128
 }
 
-/** A source fed by [MediaWatch]; [build] runs on the main thread on each change of track or state. */
+/**
+ * A source fed by [MediaWatch]. Cards are this module's own layout as remote views
+ * ([R.layout.glance_music_card]): cover, app, song and artist. Their text follows the wallpaper's
+ * dark-text hint, read on the shared worker and again only when the wallpaper's colours change.
+ */
 abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int) : ItemSource(id, kind, title, description) {
 
-    private val changed: () -> Unit = { publish(MediaWatch.track?.let(::build)) }
+    @Volatile private var darkText = false
+
+    private val changed: () -> Unit = { publish(MediaWatch.track?.let(::build), force = true) }
+
+    private val colors = WallpaperManager.OnColorsChangedListener { colors, which ->
+        if (which and WallpaperManager.FLAG_SYSTEM != 0) {
+            darkText = dark(colors)
+            host.main.post(changed)
+        }
+    }
 
     protected abstract fun build(track: MediaWatch.Track): GlanceItem?
 
     override fun onStart() {
         MediaWatch.acquire(host.context, host.logger, host.main, changed)
         changed()
+        if (kind != Kind.CARD) return
+        val handler = worker ?: return
+        handler.post {
+            runCatching {
+                val manager = host.context.getSystemService(WallpaperManager::class.java) ?: return@runCatching
+                manager.addOnColorsChangedListener(colors, handler)
+                darkText = dark(manager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM))
+                host.main.post(changed)
+            }.onFailure { host.logger.warn("Wallpaper colours could not be read for the music cards", it) }
+        }
     }
 
-    override fun onStop() = MediaWatch.release(changed)
+    override fun onStop() {
+        MediaWatch.release(changed)
+        if (kind == Kind.CARD) runCatching { host.context.getSystemService(WallpaperManager::class.java)?.removeOnColorsChangedListener(colors) }
+    }
 
     override fun onOptionsChanged() = changed()
+
+    override fun onCardSizeChanged() = changed()
+
+    private fun dark(colors: WallpaperColors?): Boolean = colors != null && colors.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
 
     protected fun byline(track: MediaWatch.Track): String = track.artist?.let { host.string(R.string.glance_life_music_byline, it, track.app) } ?: track.app.toString()
 
     protected fun openApp(track: MediaWatch.Track): Intent? = if (track.open == null) launch(track.pkg) else null
-}
 
-/** The song playing now: its art, title, artist and app; a tap opens the player. */
-class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_life_now_playing_title, R.string.glance_life_now_playing_description) {
-    override fun build(track: MediaWatch.Track): GlanceItem? {
-        if (!track.playing) return null
+    /** The music card for [track]: moving bars while [playing], else a play button that sends [play]. */
+    protected fun card(track: MediaWatch.Track, caption: CharSequence, playing: Boolean, play: PendingIntent?): GlanceItem {
+        val context = host.context
+        val open = track.open ?: launch(track.pkg)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
+        val ink = if (darkText) DARK_INK else LIGHT_INK
+        val views = RemoteViews(host.modulePackage, R.layout.glance_music_card).apply {
+            setViewPadding(R.id.glance_music_root, 0, 0, 0, host.cardInset)
+            if (track.art != null) {
+                setImageViewIcon(R.id.glance_music_art, track.art)
+            } else {
+                val pad = (context.resources.displayMetrics.density * NO_ART_PADDING_DP).toInt()
+                setImageViewIcon(R.id.glance_music_art, host.icon(R.drawable.ic_glance_music))
+                setViewPadding(R.id.glance_music_art, pad, pad, pad, pad)
+                setInt(R.id.glance_music_art, "setColorFilter", context.getColor(android.R.color.system_accent1_800))
+            }
+            setTextViewText(R.id.glance_music_caption, caption)
+            setTextViewText(R.id.glance_music_title, track.title)
+            setTextViewText(R.id.glance_music_artist, track.artist ?: "")
+            setViewVisibility(R.id.glance_music_artist, if (track.artist == null) View.GONE else View.VISIBLE)
+            for (text in TEXTS) setTextColor(text, ink)
+            setContentDescription(R.id.glance_music_root, listOfNotNull(caption, track.title, track.artist).joinToString(", "))
+            if (open != null) setOnClickPendingIntent(R.id.glance_music_root, open)
+            if (playing) {
+                setViewVisibility(R.id.glance_music_bars, View.VISIBLE)
+                setColorStateList(R.id.glance_music_bars, "setIndeterminateTintList", ColorStateList.valueOf(ink))
+            } else if (play != null) {
+                setViewVisibility(R.id.glance_music_play, View.VISIBLE)
+                setOnClickPendingIntent(R.id.glance_music_play, play)
+            }
+        }
         return GlanceItem(
             title = track.title,
             subtitle = byline(track),
             icon = track.art ?: host.icon(R.drawable.ic_glance_music),
             tintIcon = track.art == null,
-            tap = track.open,
-            tapIntent = openApp(track),
+            tap = open,
+            remoteViews = views,
         )
     }
+
+    private companion object {
+        const val LIGHT_INK = 0xFFFFFFFF.toInt()
+        const val DARK_INK = 0xE6000000.toInt()
+        const val NO_ART_PADDING_DP = 14f
+        val TEXTS = intArrayOf(R.id.glance_music_caption, R.id.glance_music_title, R.id.glance_music_artist)
+    }
+}
+
+/** The song playing now: its cover, title, artist and app, with moving bars; a tap opens the player. */
+class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_life_now_playing_title, R.string.glance_life_now_playing_description) {
+    override fun build(track: MediaWatch.Track): GlanceItem? =
+        if (track.playing) card(track, track.app, playing = true, play = null) else null
 }
 
 /** The song playing now beside the date, as short as At a Glance allows. */
@@ -222,8 +305,9 @@ class MusicExtra : MediaSource("music", Kind.EXTRA, R.string.glance_life_music_t
 }
 
 /**
- * "Resume <song>" for a while after music stops; a tap plays it again through its session, from a
- * broadcast only this process can send itself.
+ * "Continue listening" for a while after music stops: the cover, song and artist with a play
+ * button that plays it again through its session, from a broadcast only this process can send
+ * itself; the rest of the card opens the player.
  */
 class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_title, R.string.glance_life_resume_description) {
 
@@ -264,13 +348,7 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
         val left = track.pausedAt + GlanceOptions.number(option(FOR), DEFAULT_MINUTES) * 60_000L - SystemClock.elapsedRealtime()
         if (left <= 0) return null
         host.main.postDelayed(expire, left)
-        return GlanceItem(
-            title = host.string(R.string.glance_life_resume_song, track.title),
-            subtitle = byline(track),
-            icon = track.art ?: host.icon(R.drawable.ic_glance_music),
-            tintIcon = track.art == null,
-            tap = tap,
-        )
+        return card(track, host.string(R.string.glance_life_resume_caption, track.app), playing = false, play = tap)
     }
 
     private companion object {
@@ -314,7 +392,7 @@ class AmbientMusicCard : FeedSource("ambient_music", Kind.CARD, R.string.glance_
         return GlanceItem(
             title = title,
             subtitle = text(sbn, Notification.EXTRA_TEXT) ?: host.string(R.string.glance_life_ambient_heard),
-            icon = host.icon(R.drawable.ic_glance_music),
+            icon = sbn.notification.smallIcon ?: host.icon(R.drawable.ic_glance_music),
             tap = sbn.notification.contentIntent,
         )
     }

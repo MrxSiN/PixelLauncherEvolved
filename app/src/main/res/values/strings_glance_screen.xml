@@ -11,6 +11,9 @@
     <string name="glance_count_and_hint">%1$s · Touch and hold to move</string>
     <string name="glance_stock_title">Pixel\'s At a Glance</string>
     <string name="glance_stock_status">Date, weather and Pixel\'s cards</string>
+    <string name="glance_stock_status_hidden">Hidden while your cards show</string>
+    <string name="glance_stock_hide_never">Always show</string>
+    <string name="glance_stock_hide_cards">Hide while one of your cards shows</string>
     <string name="glance_count_none">None on</string>
     <plurals name="glance_count_on">
         <item quantity="one">%d on</item>

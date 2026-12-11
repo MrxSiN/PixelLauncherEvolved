@@ -53,11 +53,21 @@ internal class GlanceTargets(private val component: ComponentName) {
     /**
      * [targets] with [extras] beside the date and [cards] placed: the first [lead] cards before the
      * launcher's own pages and the rest after them, or, for a [lead] below 0 (its place never
-     * chosen), every card after the launcher's first page. [targets] itself when there is nothing to
-     * add. Never changes [targets] or what it holds.
+     * chosen), every card after the launcher's first page. With [hideStock], while there is any card,
+     * only the cards, the extras beside their text. [targets] itself when there is nothing to add.
+     * Never changes [targets] or what it holds.
      */
-    fun merge(targets: List<*>, cards: List<SmartspaceTarget>, lead: Int, extras: List<Pair<String, GlanceItem>>): List<*> {
+    fun merge(targets: List<*>, cards: List<SmartspaceTarget>, lead: Int, extras: List<Pair<String, GlanceItem>>, hideStock: Boolean = false): List<*> {
         if (cards.isEmpty() && extras.isEmpty()) return targets
+        if (hideStock && cards.isNotEmpty()) {
+            var left = extras
+            return cards.map { card ->
+                if (left.isEmpty() || card.templateData == null) return@map card
+                val (placed, rest) = withExtras(card, left)
+                left = rest
+                placed
+            }
+        }
         // A card the system already shows a card of the same kind for (Pixel's own torch card, say)
         // is left out rather than shown twice.
         val undefined = constant(FEATURE_UNDEFINED)

@@ -3430,22 +3430,30 @@ found by `NotificationListenerService.SERVICE_INTERFACE` in its package; that li
 what Android checks, so no permission is added. One `MediaController.Callback` per session, on the
 main thread; a track snapshot (cover scaled once to 128 px) is built only when a session's state or
 metadata changes. A session first seen paused counts as paused at its `lastPositionUpdateTime`.
+Now playing and Resume are remote views of `R.layout.glance_music_card`; the bars are an
+`animated-vector` as a `ProgressBar`'s indeterminate drawable, which the widget starts by itself
+(a looping animation, not the audio: a real visualizer needs `RECORD_AUDIO`). Text is white or dark
+by the wallpaper's `HINT_SUPPORTS_DARK_TEXT`, read on the worker with an `OnColorsChangedListener`.
+A cover is scaled again only after `onMetadataChanged` (Spotify sends a placeholder first).
 Resume plays through `transportControls.play()` from a not-exported self-broadcast. Pixel's Now
-Playing is matched by a notification channel containing "ambientmusic"; Live activity takes
+Playing is matched by a notification channel containing "ambientmusic" and shows its small icon; Live activity takes
 `FLAG_PROMOTED_ONGOING` first, then ongoing navigation, call, stopwatch or progress; both use
 `NotificationFeed`, so both need notification dots on. Weather, places, birthdays and headphone
 battery go through `LifeProvider` in the module app (answers only the launcher; `LifeWire` is the
 bundle format): Open-Meteo geocoding and forecast with a 10 s timeout and a generic User-Agent,
 `ContactsContract` birthday events, and `BluetoothDevice.getBatteryLevel` (not public: reflection;
 a refusal answers no devices). Sunrise and sunset use the NOAA formulas in `LifeLogic.sun`, on the
-phone. Clipboard reads on `onActivityResumed` (400 ms later, for window focus), once per
-`ClipDescription.getTimestamp`, and skips `EXTRA_IS_SENSITIVE`.
+phone. `glance_option_stock_hide` = `cards` makes `GlanceTargets.merge` return only our cards
+(extras on the first with a text template) whenever one shows.
 Device (Pixel 8 Pro, CP4A, 2026-12-11) EXECUTED: weather (Kuala Lumpur: "Rain likely at 6:00 PM
 (98%)", "27° Cloudy"), note, countdown ("Holiday in 14 days"), world clock (London, +0 vs +8
 correct), sunset (7:04 PM), directions, new app with its own icon, birthdays (nearest in 11 days,
 Contacts granted for the test), Resume from Spotify's paused session. NOT RUN: Now playing and the
 Music extra while playing (Spotify ignored adb play), Pixel's Now Playing and Live activity (dots
-off, nothing suitable ongoing), headphone battery (nothing connected), clipboard, App time.
+off, nothing suitable ongoing), headphone battery (nothing connected), App time.
+Later the same day, EXECUTED: the Resume card's cover, text and play button (the button started
+Spotify), Now playing with moving bars, the real cover replacing Spotify's placeholder, and Pixel's
+pages hidden while a card showed (one page, no dots). Clipboard was removed at the owner's request.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends

@@ -3,7 +3,6 @@ package my.github.MrxSiN.pixellauncherevolved.feature.glance.content
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.AmbientMusicCard
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.AppTimeCard
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.BirthdayCard
-import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.ClipboardCard
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.CommuteCard
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.CountdownCard
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.HeadphoneBatteryExtra
@@ -21,7 +20,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life
 object GlanceSourcesLife {
     val all: List<GlanceSource> = listOf(
         NowPlayingCard(), ResumeCard(), AmbientMusicCard(), LiveActivityCard(), WeatherCard(), BirthdayCard(), CountdownCard(),
-        CommuteCard(), NewAppCard(), AppTimeCard(), NoteCard(), ClipboardCard(),
+        CommuteCard(), NewAppCard(), AppTimeCard(), NoteCard(),
         MusicExtra(), SunExtra(), WorldClockExtra(), HeadphoneBatteryExtra(),
     )
 }

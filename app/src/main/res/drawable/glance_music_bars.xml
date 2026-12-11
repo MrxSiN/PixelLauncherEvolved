@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Now playing card's moving bars: a looping animation that shows music is playing. It does not
+    follow the sound (that needs the microphone permission); it stops when the card is off screen.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="22dp"
+            android:height="22dp"
+            android:viewportWidth="22"
+            android:viewportHeight="22">
+            <group android:name="bar0" android:pivotX="4.25" android:pivotY="20">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M3,2h2.5v18h-2.5z" />
+            </group>
+            <group android:name="bar1" android:pivotX="9.25" android:pivotY="20">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M8,2h2.5v18h-2.5z" />
+            </group>
+            <group android:name="bar2" android:pivotX="14.25" android:pivotY="20">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M13,2h2.5v18h-2.5z" />
+            </group>
+            <group android:name="bar3" android:pivotX="19.25" android:pivotY="20">
+                <path android:fillColor="#FFFFFFFF" android:pathData="M18,2h2.5v18h-2.5z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="bar0">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="420"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:valueFrom="0.35"
+                android:valueTo="1" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="560"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:valueFrom="0.55"
+                android:valueTo="1" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="380"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:valueFrom="0.25"
+                android:valueTo="1" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar3">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="500"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="scaleY"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:valueFrom="0.45"
+                android:valueTo="1" />
+        </aapt:attr>
+    </target>
+</animated-vector>

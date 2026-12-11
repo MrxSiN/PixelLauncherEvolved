@@ -13,7 +13,7 @@ import android.content.SharedPreferences
 class GlancePrefs(
     private val preferences: SharedPreferences,
     /** Source ids, to tell an option key's id from its name; ids may hold underscores. */
-    private val ids: () -> Collection<String> = { GlanceSources.all.map { it.id } },
+    private val ids: () -> Collection<String> = { GlanceSources.all.map { it.id } + STOCK },
 ) {
 
     fun choices(): GlanceChoices {
@@ -57,6 +57,10 @@ class GlancePrefs(
 
         /** In [ORDER]: where the launcher's own At a Glance pages go among the cards. Never a source id. */
         const val STOCK = "stock"
+
+        /** [STOCK]'s option (`glance_option_stock_hide`): [HIDE_WITH_CARDS] hides the launcher's own pages while any card of ours shows. */
+        const val STOCK_HIDE = "hide"
+        const val HIDE_WITH_CARDS = "cards"
 
         /**
          * The card ids placed before [STOCK], or null when it was never placed: then the launcher's

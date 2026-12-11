@@ -58,10 +58,11 @@ abstract class ItemSource(id: String, kind: Kind, title: Int, description: Int) 
 
     override fun content(): GlanceItem? = item
 
+    /** [force]: tell At a Glance even with the same text (a card of remote views that changed). */
     @Synchronized
-    protected fun publish(next: GlanceItem?) {
+    protected fun publish(next: GlanceItem?, force: Boolean = false) {
         val now = item
-        if (next?.title?.toString() == now?.title?.toString() && next?.subtitle?.toString() == now?.subtitle?.toString() &&
+        if (!force && next?.title?.toString() == now?.title?.toString() && next?.subtitle?.toString() == now?.subtitle?.toString() &&
             (next == null) == (now == null)
         ) {
             item = next

@@ -8,7 +8,8 @@
     <string name="glance_life_music_byline">%1$s · %2$s</string>
     <string name="glance_life_resume_title">Resume music</string>
     <string name="glance_life_resume_description">For a while after music stops; tap to play it again</string>
-    <string name="glance_life_resume_song">Resume %1$s</string>
+    <string name="glance_life_resume_caption">Continue listening · %1$s</string>
+    <string name="glance_life_resume_play">Play</string>
     <string name="glance_life_ambient_title">Pixel\'s Now Playing</string>
     <string name="glance_life_ambient_description">The song Now Playing heard nearby. Needs notification dots on</string>
     <string name="glance_life_ambient_heard">Heard nearby</string>
@@ -71,13 +72,6 @@
     </plurals>
     <string name="glance_life_note_title">Note</string>
     <string name="glance_life_note_description">A short note you write, until you clear it</string>
-    <string name="glance_life_clip_title">Clipboard</string>
-    <string name="glance_life_clip_description">What you just copied: a code, a link or a number. Passwords are never shown; Android says each time it is read</string>
-    <string name="glance_life_clip_code">Code %1$s</string>
-    <string name="glance_life_clip_code_hidden">Code copied</string>
-    <string name="glance_life_clip_link">Link copied</string>
-    <string name="glance_life_clip_phone">Number copied</string>
-    <string name="glance_life_clip_text">Text copied</string>
     <string name="glance_life_buds_title">Headphone battery</string>
     <string name="glance_life_buds_description">Connected Bluetooth headphones\' battery, beside the date</string>
     <string name="glance_life_buds_level">%1$s %2$d%%</string>
@@ -123,11 +117,6 @@
     <string name="glance_option_note_text">Note</string>
     <string name="glance_option_note_text_hint">Buy milk</string>
     <string name="glance_option_note_detail">Second line</string>
-    <string name="glance_option_clip_for">Show for</string>
-    <string name="glance_option_clip_1">1 minute</string>
-    <string name="glance_option_clip_5">5 minutes</string>
-    <string name="glance_option_clip_15">15 minutes</string>
-    <string name="glance_option_clip_hidden">Hidden</string>
     <plurals name="glance_unit_hours">
         <item quantity="one">%d hour</item>
         <item quantity="other">%d hours</item>

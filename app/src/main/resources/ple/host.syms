@@ -368,6 +368,7 @@ N	calendars
 N	call
 N	canMigrate
 N	canStartHomeSafely
+N	cards
 N	category
 N	cell
 N	cellHeightPx
@@ -389,7 +390,6 @@ N	choices
 N	circle_dismiss_background
 N	city
 N	class
-N	clipboard
 N	clock
 N	clone
 N	close
@@ -625,6 +625,7 @@ N	heightSpecs
 N	hidden
 N	hiddenApps
 N	hidden_apps
+N	hide
 N	hideDock
 N	hideDrawer
 N	hideHome
@@ -1080,11 +1081,13 @@ N	selftest
 N	session
 N	setBackgroundBlurRadius
 N	setChecked
+N	setColorFilter
 N	setCurrentDropLayout
 N	setCurrentGrid
 N	setDragMode
 N	setFullscreenProgress
 N	setIcon
+N	setIndeterminateTintList
 N	setInsets
 N	setKey
 N	setMaxWidth
@@ -1151,7 +1154,6 @@ N	taskbarViewController
 N	taskbar_home_visibility
 N	taskbar_only
 N	taskbar_transition
-N	tel
 N	temperature
 N	temperature_2m
 N	temperature_2m_max

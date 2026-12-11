@@ -22,6 +22,8 @@ import androidx.annotation.StringRes
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.catalog.FeatureCatalog
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
+import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlancePrefs
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSources
@@ -262,9 +264,23 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
         counters[kind]?.text = if (shown >= 2) ui.string(R.string.glance_count_and_hint, text) else text
     }
 
-    /** The launcher's own At a Glance pages, as a tile that is always on and only moves. */
+    /** The launcher's own At a Glance pages, as a tile that is always on and moves; a tap chooses whether your cards hide them. */
     private fun stockTile(): GlanceTile = GlanceTile(context, ui.drawable(R.drawable.ic_glance_card_date), ui.string(R.string.glance_stock_title), null).apply {
-        set(true, ui.string(R.string.glance_stock_status), animate = false)
+        val key = GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE)
+        fun status() = ui.string(
+            if (preferences.getString(key, null) == GlancePrefs.HIDE_WITH_CARDS) R.string.glance_stock_status_hidden else R.string.glance_stock_status,
+        )
+        set(true, status(), animate = false)
+        setOnClickListener {
+            FocusPagesDialog.choose(
+                context, ui.resources, ui.string(R.string.glance_stock_title),
+                listOf(null to ui.string(R.string.glance_stock_hide_never), GlancePrefs.HIDE_WITH_CARDS to ui.string(R.string.glance_stock_hide_cards)),
+                preferences.getString(key, null),
+            ) { value, _ ->
+                preferences.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
+                set(true, status(), animate = true)
+            }
+        }
     }
 
     /** A source's tile: tap turns it on or off, the sliders open its sheet. */
@@ -498,7 +514,6 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             "new_app" -> R.drawable.ic_glance_new_app
             "app_time" -> R.drawable.ic_glance_hourglass
             "note" -> R.drawable.ic_glance_note
-            "clipboard" -> R.drawable.ic_glance_clipboard
             "headphone_battery" -> R.drawable.ic_glance_headphones
             else -> if (id.startsWith("wellbeing")) R.drawable.ic_glance_more_wellbeing else R.drawable.ic_glance_card_date
         }

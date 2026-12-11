@@ -30,26 +30,6 @@ internal object LifeLogic {
     /** The city part of a zone id, for display: "Europe/London" is "London", "America/New_York" "New York". */
     fun city(zone: String): String = zone.substringAfterLast('/').replace('_', ' ')
 
-    const val CLIP_TEXT = 0
-    const val CLIP_LINK = 1
-    const val CLIP_PHONE = 2
-    const val CLIP_CODE = 3
-
-    private val CODE = Regex("^\\d{4,8}$")
-    private val PHONE = Regex("^\\+?[\\d\\s().-]{7,20}$")
-    private val LINK = Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE)
-
-    /** What a copied text looks like: a one-time code, a phone number, a link or other text. */
-    fun clipKind(text: String): Int {
-        val t = text.trim()
-        return when {
-            CODE.matches(t) -> CLIP_CODE
-            LINK.matches(t) -> CLIP_LINK
-            PHONE.matches(t) && t.count { it.isDigit() } >= 7 -> CLIP_PHONE
-            else -> CLIP_TEXT
-        }
-    }
-
     /** A contact's birthday as Contacts stores it (`yyyy-MM-dd` or `--MM-dd`), or null. */
     fun birthday(value: String?): MonthDay? {
         val v = value?.trim() ?: return null
