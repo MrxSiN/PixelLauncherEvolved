@@ -15,7 +15,7 @@ object GlanceSources {
 
     val all: List<GlanceSource> by lazy {
         listOf<GlanceSource>(TorchCard(), AlarmExtra()) +
-            GlanceSourcesCards.all + GlanceSourcesExtras.all + GlanceSourcesMore.all + GlanceSourcesSystem.all
+            GlanceSourcesCards.all + GlanceSourcesExtras.all + GlanceSourcesMore.all + GlanceSourcesSystem.all + GlanceSourcesLife.all
     }
 
     /** The stored switch for [source]; absent reads off. */

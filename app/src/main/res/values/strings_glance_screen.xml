@@ -20,8 +20,8 @@
     <string name="glance_tile_settings">%1$s settings</string>
     <string name="glance_where_all_title">Every home screen</string>
     <string name="glance_where_all_summary">Also on pages with a free top row</string>
-    <string name="glance_calendar_note_title">Allow calendar access</string>
-    <string name="glance_calendar_note_summary">Tap so calendar cards can read your events</string>
+    <string name="glance_calendar_note_title">Allow access</string>
+    <string name="glance_calendar_note_summary">Tap so the cards you switched on can read what they show</string>
 
     <string name="glance_preview_page">At a Glance preview, page %1$d of %2$d</string>
     <string name="glance_preview_live">Live</string>

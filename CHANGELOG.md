@@ -14,6 +14,19 @@
   or "Sign in to network" when the connected network has no working internet.
   Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
   read, and "Not charging" while plugged in does not say why, because Android does not.
+- **At a Glance: music, day and life sources** (all off until you switch them on).
+  **Now playing** (cover, song, artist; tap opens the player) and a **Music** extra, from the
+  phone's media sessions through Pixel Launcher's own notification access. **Resume music** for a
+  while after music stops; a tap plays it again. **Pixel's Now Playing** shows the song it heard and
+  **Live activity** shows directions, a call, a stopwatch or a download in progress (both need
+  notification dots on). **Weather** (high and low, or when rain is likely) and **Sunrise and
+  sunset** for a place you name, from Open-Meteo through this module's app, which sends only the
+  place name and its coordinates; the sun's times are worked out on the phone. **Birthdays** from
+  your contacts and **Headphone battery** read through this module's app, which asks for Contacts or
+  Nearby devices when you switch them on. **Countdown** to a date, **Directions** to a place in your
+  maps app, **World clock**, **New app** (tap to open it), **App time** (when an app passes the
+  time you set today), **Note**, and **Clipboard** (a code, link or number you just copied;
+  passwords and other sensitive copies are never shown, and Android says each time it is read).
 - **Pixel's At a Glance as a card you can move.** Cards now include a tile for the launcher's own
   pages (date, weather and Pixel's cards); drag your cards before or after it. Until it is moved,
   cards stay where they were: after Pixel's first page.
@@ -22,6 +35,8 @@
 
 ### Changed
 
+- The At a Glance page's access note now covers every source that reads through this module's app
+  (calendar, contacts, Bluetooth) and asks only for what is missing.
 - **The At a Glance page shows only what is on.** **Add** beside Cards and Extras (it replaces
   Reorder) lists the rest. Touch and hold a tile to drag it into place; a tap opens its sheet, and
   switching it off there takes it off the page.

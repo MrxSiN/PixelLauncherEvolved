@@ -838,3 +838,17 @@ entries 1–6 together as one candidate, not one change at a time.
   holding on its own bit only). Device: NOT RUN.
 - **Measured:** no. Per source the check was a `when` over strings and is now a `HashMap` lookup and
   an `and`; no allocation either way.
+
+## 49. Life sources build their item when their input changes, not per At a Glance update — ACCEPTED (not measured)
+
+- **Hypothesis:** sixteen more sources must not add work to `GlanceContentFeature.merge`; each keeps
+  one `@Volatile GlanceItem` and `content()` returns it.
+- **Path:** `feature/glance/content/sources/life/` (`ItemSource.publish`, `GlanceWorker`,
+  `MediaWatch`, `RemoteSource`).
+- **Mechanism:** Binder, provider and network calls run on one shared worker thread that exists
+  only while a life source is on; `publish` calls `changed()` only when the title or subtitle
+  changed. Media sessions are followed by callbacks, not polled; a cover is scaled once per track.
+  Remote sources ask again only while the screen is on (30 min weather, 6 h sun, 12 h birthdays,
+  5 min headphones).
+- **Correctness:** `LifeLogicTest`; device as in HOOK_NOTES "Life sources".
+- **Measured:** no. Merge does the same work per source as before: one field read.

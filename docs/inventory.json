@@ -43,6 +43,12 @@
   },
   {
    "kind": "provider",
+   "name": ".glance.LifeProvider",
+   "authorities": "${applicationId}.life",
+   "exported": "true"
+  },
+  {
+   "kind": "provider",
    "name": ".update.UpdateProvider",
    "authorities": "${applicationId}.update",
    "exported": "true"
@@ -1016,6 +1022,40 @@
    "threads": 0,
    "root": false,
    "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/life/LifeSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/life/MediaSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/life/RemoteSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "contentResolver.call",
     "getSystemService"
    ],
    "preferences": false
@@ -2158,6 +2198,17 @@
    "threads": 0,
    "root": true,
    "binder": [],
+   "preferences": false
+  },
+  "glance/LifeProvider.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
    "preferences": false
   },
   "hook/ApplicationStartup.kt": {

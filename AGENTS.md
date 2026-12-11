@@ -80,6 +80,12 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
     signals (low battery, Battery Saver, no internet, VPN, airplane mode, Do Not Disturb). Every
     new source is off by default. Sources that need a new permission, the module app, or the
     network (Bluetooth, Health Connect, media sessions, weather, web services) are not covered.
+  - 2026-12-11: Kotlin for every further At a Glance source the owner listed: music from media
+    sessions (now playing card, music extra, resume card), Pixel's Now Playing and Live Updates
+    from notifications, new app, app time limit, countdown, note, world clock, commute directions,
+    weather and sunrise/sunset (the module app's network, Open-Meteo), birthdays (the module app's
+    contacts permission), Bluetooth headphone battery (the module app's Bluetooth permission) and
+    the clipboard. Every new source is off by default.
 - Every other rule in this file still applies to XAX code: behavior parity, failure isolation,
   hot-path invariants and measurement.
 

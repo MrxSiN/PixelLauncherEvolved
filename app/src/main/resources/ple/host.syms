@@ -235,6 +235,7 @@ N	LAUNCHER_APP_ICON_MENU_SPLIT_RIGHT_BOTTOM
 N	LAUNCHER_ICON_MENU
 N	LifecycleOwner
 N	Location
+N	London
 N	MANUAL_RULE
 N	MMMd
 N	MODEL_EXECUTOR
@@ -254,6 +255,7 @@ N	TASKBAR_UI_THREAD
 N	TRUE
 N	UI_TEMPLATE_DEFAULT
 N	UNCHECKED_CAST
+N	UTC
 N	Video
 N	ViewConstructor
 N	Weekdays
@@ -280,14 +282,18 @@ N	addPreference
 N	addViewToCellLayout
 N	advanced
 N	afternoon
+N	ahead
 N	airplane
 N	alarm
 N	all
 N	allAppsProfile
 N	allocateInstance
+N	ambient_music
+N	ambientmusic
 N	android
 N	animateIconsForReveal
 N	animateViewIntoPosition
+N	api
 N	appDrawerColumns
 N	appIconSize
 N	appLabels
@@ -307,6 +313,7 @@ N	app_icon
 N	app_labels
 N	app_labels_reset
 N	app_shape_container
+N	app_time
 N	appfilter
 N	apply
 N	applyDotState
@@ -332,12 +339,15 @@ N	before
 N	beginResizeSession
 N	begins
 N	below
+N	bicycling
 N	bind
 N	bindAddScreens
 N	bindCompleteModelAsync
 N	bindItems
 N	bindModelWithAsyncInflation
 N	bindViewHolder
+N	birthdays
+N	bluetooth
 N	blur
 N	blurStrength
 N	blurWorkspaceDepthTargets
@@ -368,6 +378,7 @@ N	cellLayoutWidthSpecification
 N	cellWidthPx
 N	cellX
 N	cellY
+N	chances
 N	changeListeners
 N	changed
 N	charging
@@ -376,11 +387,14 @@ N	checking
 N	choice
 N	choices
 N	circle_dismiss_background
+N	city
 N	class
+N	clipboard
 N	clock
 N	clone
 N	close
 N	closeAllOpenViews
+N	code
 N	collapsedMenuDefaultWidth
 N	collapsing_toolbar
 N	collectWorkspaceScreens
@@ -404,6 +418,7 @@ N	columns
 N	columns_from
 N	columns_to
 N	commitExtraEmptyScreens
+N	commute
 N	compare
 N	compatibility_analyzed_launcher_version
 N	compatibility_watch
@@ -419,6 +434,7 @@ N	containerFromContext
 N	contentDescription
 N	context
 N	contextual_mode
+N	countdown
 N	create
 N	createDeviceProperties
 N	createHardwareBitmap
@@ -433,12 +449,16 @@ N	customization_option_entry_lock_screen_notifications
 N	customization_option_entry_singleton_background
 N	customization_option_entry_top_background
 N	customization_picker2_toolbar
+N	daily
 N	date
 N	date_short
+N	dates
+N	day
 N	db
 N	dbFile
 N	default
 N	deferDragViewCleanupPostAnimation
+N	destination
 N	detachContentView
 N	detachNavigationBarFromApp
 N	detail
@@ -463,6 +483,7 @@ N	dragComplete
 N	dragView
 N	drawable
 N	drift
+N	driving
 N	en
 N	enabled
 N	endPadding
@@ -475,6 +496,7 @@ N	eventId
 N	events
 N	executeAllAndDestroy
 N	extraItemsProvider
+N	fahrenheit
 N	failure
 N	feature_
 N	features_failed
@@ -505,6 +527,7 @@ N	focus_with_ordinary_
 N	folderIconOffsetYPx
 N	folderProfile
 N	folder_hint_text
+N	for
 N	forceReload
 N	foreground
 N	framework
@@ -517,6 +540,7 @@ N	get
 N	getActivityComponent
 N	getAppWidgetHolder
 N	getAppsView
+N	getBatteryLevel
 N	getBitmapCrops
 N	getBottomMargin
 N	getChipWidth
@@ -592,6 +616,7 @@ N	handleUpdate
 N	handler
 N	hasBeenResumed
 N	hashCode
+N	headphone_battery
 N	headphones
 N	heat
 N	height
@@ -613,6 +638,7 @@ N	hideSelect
 N	hideTaskbarAppDrawerButton
 N	hideWebSearch
 N	hide_after
+N	high
 N	home_app_labels
 N	home_app_labels_home_only
 N	home_blur_strength
@@ -651,6 +677,8 @@ N	hooks_resolved
 N	host_
 N	host_token
 N	hotseatProfile
+N	hourly
+N	hours
 N	ic_arrow_back_24dp
 N	ic_bubble_button
 N	ic_done
@@ -723,6 +751,7 @@ N	labels_hide_drawer
 N	labels_hide_folders
 N	labels_hide_home
 N	latest
+N	latitude
 N	launchWithAnimation
 N	launcher
 N	launcher_ple_
@@ -731,11 +760,17 @@ N	layout
 N	layoutMode
 N	layout_mode_
 N	lead
+N	levels
+N	limit
+N	live
 N	location
 N	lock
 N	locked
+N	london
 N	long
 N	longPressHelper
+N	longitude
+N	low
 N	low_battery
 N	mActivity
 N	mActivityContext
@@ -841,6 +876,7 @@ N	minVSpan
 N	minWidthAllowed
 N	mipmap
 N	mobile
+N	mode
 N	model
 N	modelDbController
 N	modes
@@ -857,11 +893,15 @@ N	names
 N	nav_button
 N	newDPBuilder
 N	newIcon
+N	new_app
 N	night
 N	none
+N	note
 N	notifications
 N	notifyChanged
 N	notifyUpdate
+N	now
+N	now_playing
 N	null
 N	numAllAppsColumns
 N	numColumns
@@ -959,6 +999,7 @@ N	pauseBlursOnWindows
 N	pause_app_label
 N	performAccessibilityAction
 N	performClick
+N	permissions
 N	personal
 N	pixel_launcher_evolved
 N	pixel_launcher_evolved_focus
@@ -967,6 +1008,7 @@ N	pixel_launcher_evolved_icon_pack
 N	pixel_launcher_evolved_icons
 N	pixel_launcher_evolved_page_order
 N	pixel_launcher_evolved_widget_stack
+N	place
 N	ple
 N	ple_
 N	ple_custom
@@ -992,6 +1034,7 @@ N	ple_previews
 N	ple_rename
 N	ple_widget_stack
 N	popupAction
+N	precipitation_probability
 N	prefix
 N	preview_count
 N	private
@@ -1018,6 +1061,8 @@ N	resizeConstraints
 N	resizeParams
 N	restart_launcher
 N	restore
+N	results
+N	resume
 N	root
 N	rowSpacing
 N	rows
@@ -1088,6 +1133,7 @@ N	string
 N	stripEmptyScreens
 N	su
 N	submitList
+N	sun
 N	supportedProfiles
 N	tab_list
 N	tablet_mode
@@ -1105,7 +1151,11 @@ N	taskbarViewController
 N	taskbar_home_visibility
 N	taskbar_only
 N	taskbar_transition
+N	tel
 N	temperature
+N	temperature_2m
+N	temperature_2m_max
+N	temperature_2m_min
 N	text
 N	text_header_row
 N	theUnsafe
@@ -1122,8 +1172,11 @@ N	torch
 N	touchListeners
 N	trackColorActive
 N	trackColorInactive
+N	transit
+N	travelmode
 N	type
 N	unchanged
+N	unit
 N	unknown
 N	updateActionButtonsVisibility
 N	updateCheck
@@ -1147,7 +1200,9 @@ N	valueTo
 N	version
 N	viewType
 N	vpn
+N	walking
 N	weather
+N	weather_code
 N	webSearchApp
 N	web_search_app
 N	wellbeing
@@ -1173,6 +1228,7 @@ N	work
 N	workspacePadding
 N	workspaceProfile
 N	workspace_page_id
+N	world_clock
 N	wrap
 N	writeToPrefs
 N	wt

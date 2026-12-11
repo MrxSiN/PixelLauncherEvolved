@@ -1,6 +1,5 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.settings
 
-import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -337,7 +336,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     // ---- Calendar ----------------------------------------------------------------------------
 
-    /** A tertiary note, shown only while a calendar source is on and the module app may not read the calendar. */
+    /** A tertiary note, shown only while a source on needs a permission the module's app does not hold yet ([GlanceSource.moduleAccess]). */
     private fun buildCalendarNote(): View {
         val surface = Surface(context, ExpressiveRole.TERTIARY_CONTAINER.of(context), dp(28f).toFloat())
         val ink = ExpressiveRole.ON_TERTIARY_CONTAINER.of(context)
@@ -366,7 +365,9 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             setOnClickListener {
                 context.startActivity(
-                    Intent().setComponent(ComponentName(ui.modulePackage, CalendarAccessActivity::class.java.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    Intent().setComponent(ComponentName(ui.modulePackage, CalendarAccessActivity::class.java.name))
+                        .putExtra(CalendarAccessActivity.EXTRA_PERMISSIONS, missingAccess().toTypedArray())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
             GlanceMotion.pressable(this, 0.97f)
@@ -375,12 +376,17 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     private fun updateCalendarNote(animate: Boolean) {
         if (!::calendarNote.isInitialized) return
-        val wanted = CALENDAR_SOURCES.any { id: String -> preferences.getBoolean(GlanceSources.KEY_PREFIX + id, false) }
-        val granted = context.packageManager.checkPermission(Manifest.permission.READ_CALENDAR, ui.modulePackage) == PackageManager.PERMISSION_GRANTED
-        val shown = wanted && !granted
+        val shown = missingAccess().isNotEmpty()
         if ((calendarNote.visibility == View.VISIBLE) == shown) return
         if (animate) TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
         calendarNote.visibility = if (shown) View.VISIBLE else View.GONE
+    }
+
+    /** The module-app permissions that sources switched on need and the module's app does not hold. */
+    private fun missingAccess(): Set<String> = GlanceSources.all.mapNotNullTo(LinkedHashSet()) { source ->
+        source.moduleAccess?.takeIf {
+            isOn(source) && context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED
+        }
     }
 
     // ---- Add -------------------------------------------------------------------------------
@@ -466,7 +472,6 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     companion object {
         private const val UNAVAILABLE = 0.55f
-        private val CALENDAR_SOURCES = setOf("calendar", "calendar_next")
 
         /** Each source's tile icon, by its stable id; a source without one shows the date icon. */
         fun iconOf(id: String): Int = when (id) {
@@ -478,7 +483,23 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             "notifications" -> R.drawable.ic_glance_notification
             "widget" -> R.drawable.ic_glance_widget
             "alarm" -> R.drawable.ic_glance_alarm
-            "battery" -> R.drawable.ic_glance_extra_battery
+            "battery", "charging", "charging_speed" -> R.drawable.ic_glance_extra_battery
+            "heat" -> R.drawable.ic_glance_thermostat
+            "storage" -> R.drawable.ic_glance_storage
+            "connectivity" -> R.drawable.ic_glance_cloud_off
+            "now_playing", "music", "resume", "ambient_music" -> R.drawable.ic_glance_music
+            "live" -> R.drawable.ic_glance_live
+            "weather" -> R.drawable.ic_glance_weather
+            "sun" -> R.drawable.ic_glance_greeting
+            "birthdays" -> R.drawable.ic_glance_cake
+            "countdown" -> R.drawable.ic_glance_card_calendar
+            "commute" -> R.drawable.ic_glance_directions
+            "world_clock" -> R.drawable.ic_glance_world
+            "new_app" -> R.drawable.ic_glance_new_app
+            "app_time" -> R.drawable.ic_glance_hourglass
+            "note" -> R.drawable.ic_glance_note
+            "clipboard" -> R.drawable.ic_glance_clipboard
+            "headphone_battery" -> R.drawable.ic_glance_headphones
             else -> if (id.startsWith("wellbeing")) R.drawable.ic_glance_more_wellbeing else R.drawable.ic_glance_card_date
         }
     }

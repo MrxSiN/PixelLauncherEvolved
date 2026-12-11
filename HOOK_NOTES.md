@@ -3422,6 +3422,31 @@ The new When to show conditions read the battery broadcast's `EXTRA_BATTERY_LOW`
 and `ACTION_POWER_SAVE_MODE_CHANGED`, `ACTION_AIRPLANE_MODE_CHANGED` and
 `ACTION_INTERRUPTION_FILTER_CHANGED`. All of these need only the permissions Pixel Launcher holds.
 
+Life sources (no hook, December 2026, `sources/life/`): one shared "ple-glance-life" thread
+(`GlanceWorker`, counted users, messages tokened by source) runs every Binder or provider call.
+Music: `MediaWatch` calls `MediaSessionManager.getActiveSessions` and
+`addOnActiveSessionsChangedListener` with Pixel Launcher's own notification listener component,
+found by `NotificationListenerService.SERVICE_INTERFACE` in its package; that listener's access is
+what Android checks, so no permission is added. One `MediaController.Callback` per session, on the
+main thread; a track snapshot (cover scaled once to 128 px) is built only when a session's state or
+metadata changes. A session first seen paused counts as paused at its `lastPositionUpdateTime`.
+Resume plays through `transportControls.play()` from a not-exported self-broadcast. Pixel's Now
+Playing is matched by a notification channel containing "ambientmusic"; Live activity takes
+`FLAG_PROMOTED_ONGOING` first, then ongoing navigation, call, stopwatch or progress; both use
+`NotificationFeed`, so both need notification dots on. Weather, places, birthdays and headphone
+battery go through `LifeProvider` in the module app (answers only the launcher; `LifeWire` is the
+bundle format): Open-Meteo geocoding and forecast with a 10 s timeout and a generic User-Agent,
+`ContactsContract` birthday events, and `BluetoothDevice.getBatteryLevel` (not public: reflection;
+a refusal answers no devices). Sunrise and sunset use the NOAA formulas in `LifeLogic.sun`, on the
+phone. Clipboard reads on `onActivityResumed` (400 ms later, for window focus), once per
+`ClipDescription.getTimestamp`, and skips `EXTRA_IS_SENSITIVE`.
+Device (Pixel 8 Pro, CP4A, 2026-12-11) EXECUTED: weather (Kuala Lumpur: "Rain likely at 6:00 PM
+(98%)", "27° Cloudy"), note, countdown ("Holiday in 14 days"), world clock (London, +0 vs +8
+correct), sunset (7:04 PM), directions, new app with its own icon, birthdays (nearest in 11 days,
+Contacts granted for the test), Resume from Spotify's paused session. NOT RUN: Now playing and the
+Music extra while playing (Spotify ignored adb play), Pixel's Now Playing and Live activity (dots
+off, nothing suitable ongoing), headphone battery (nothing connected), clipboard, App time.
+
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends
 `HEAD https://github.com/MrxSiN/PixelLauncherEvolved/releases/latest` with redirects off and answers

@@ -36,6 +36,9 @@ abstract class GlanceSource(
     /** A permission the launcher's process must hold for this source to show anything, or null. */
     open val permission: String? = null
 
+    /** A permission this module's app must hold for this source (it reads there for the launcher), or null. */
+    open val moduleAccess: String? = null
+
     /** What this source lets the person choose about its content; Hide after applies to every source besides. */
     open val options: List<GlanceOption> = emptyList()
 
