@@ -86,6 +86,10 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
     weather and sunrise/sunset (the module app's network, Open-Meteo), birthdays (the module app's
     contacts permission), Bluetooth headphone battery (the module app's Bluetooth permission) and
     the clipboard. Every new source is off by default.
+  - 2026-12-11 (later): Kotlin for a real music visualizer on the Now playing card (bars, mirrored
+    bars, wave, dots, or off): the module app holds Record audio and runs Android's Visualizer in a
+    service the launcher binds while the card shows; the launcher draws the levels in its own view.
+    The owner also asked to hide Pixel's own At a Glance pages while one of our cards shows.
 - Every other rule in this file still applies to XAX code: behavior parity, failure isolation,
   hot-path invariants and measurement.
 

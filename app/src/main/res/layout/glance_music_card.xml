@@ -29,7 +29,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
+            android:layout_marginStart="16dp"
             android:layout_marginEnd="12dp"
             android:layout_weight="1"
             android:orientation="vertical">
@@ -55,22 +55,20 @@
                 android:textSize="15sp" />
         </LinearLayout>
 
-        <ProgressBar
-            android:id="@+id/glance_music_bars"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+        <FrameLayout
+            android:id="@+id/glance_music_viz"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
             android:importantForAccessibility="no"
-            android:indeterminate="true"
-            android:indeterminateDrawable="@drawable/glance_music_bars"
             android:visibility="gone" />
 
         <ImageView
             android:id="@+id/glance_music_play"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:background="@drawable/glance_music_play_shape"
             android:contentDescription="@string/glance_life_resume_play"
-            android:padding="12dp"
+            android:padding="15dp"
             android:src="@drawable/ic_glance_play"
             android:tint="@android:color/system_accent1_900"
             android:visibility="gone" />

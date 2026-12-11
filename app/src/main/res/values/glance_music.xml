@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="glance_music_art">60dp</dimen>
-    <dimen name="glance_music_side">24dp</dimen>
+    <dimen name="glance_music_side">12dp</dimen>
 
     <!-- A soft shadow, as Pixel's own At a Glance text has, readable on light and dark wallpapers. -->
     <style name="GlanceMusicText">

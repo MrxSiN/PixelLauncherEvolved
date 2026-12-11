@@ -2,7 +2,7 @@
 <resources>
     <!-- Music -->
     <string name="glance_life_now_playing_title">Now playing</string>
-    <string name="glance_life_now_playing_description">The song playing now, with its cover; tap to open the player</string>
+    <string name="glance_life_now_playing_description">The song playing now, with its cover and a visualizer of the sound; tap to open the player. The visualizer asks for Record audio: it reads what the phone plays, not the microphone</string>
     <string name="glance_life_music_title">Music</string>
     <string name="glance_life_music_description">The song playing now, beside the date</string>
     <string name="glance_life_music_byline">%1$s · %2$s</string>
@@ -77,6 +77,12 @@
     <string name="glance_life_buds_level">%1$s %2$d%%</string>
 
     <!-- Options -->
+    <string name="glance_option_visualizer">Visualizer</string>
+    <string name="glance_option_visualizer_bars">Bars</string>
+    <string name="glance_option_visualizer_mirror">Mirrored bars</string>
+    <string name="glance_option_visualizer_wave">Wave</string>
+    <string name="glance_option_visualizer_dots">Dots</string>
+    <string name="glance_option_visualizer_off">Off</string>
     <string name="glance_option_place">Place</string>
     <string name="glance_option_place_hint">A city, such as Kuala Lumpur</string>
     <string name="glance_option_weather_unit">Temperature</string>

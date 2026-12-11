@@ -400,7 +400,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     /** The module-app permissions that sources switched on need and the module's app does not hold. */
     private fun missingAccess(): Set<String> = GlanceSources.all.mapNotNullTo(LinkedHashSet()) { source ->
-        source.moduleAccess?.takeIf {
+        source.moduleAccess { name -> preferences.getString(GlanceOptions.key(source.id, name), null) }?.takeIf {
             isOn(source) && context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED
         }
     }

@@ -3430,9 +3430,16 @@ found by `NotificationListenerService.SERVICE_INTERFACE` in its package; that li
 what Android checks, so no permission is added. One `MediaController.Callback` per session, on the
 main thread; a track snapshot (cover scaled once to 128 px) is built only when a session's state or
 metadata changes. A session first seen paused counts as paused at its `lastPositionUpdateTime`.
-Now playing and Resume are remote views of `R.layout.glance_music_card`; the bars are an
-`animated-vector` as a `ProgressBar`'s indeterminate drawable, which the widget starts by itself
-(a looping animation, not the audio: a real visualizer needs `RECORD_AUDIO`). Text is white or dark
+Now playing and Resume are remote views of `R.layout.glance_music_card`, sized from
+`GlanceHost.cardSize` (cover = room height less 12 dp; text in dp, scaled down to fit the cover's
+height at the font scale, capped at 1.3). The visualizer: remote views cannot hold a view that draws
+each frame, so the layout keeps an empty `glance_music_viz` frame and `MusicVisualizer.attach` adds a
+`VisualizerView` to it from the existing At a Glance `OnLayoutChangeListener` (no new hook). The view
+binds the module app's `VisualizerService` (`BIND_INCLUDE_CAPABILITIES`, so the bound app may read
+audio from the background) only while it is visible; the service runs `Visualizer(0)` (output mix,
+`RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS`), folds the FFT into 32 log-spaced bands and a 64-point
+waveform, and writes them to a `SharedMemory` the view maps read-only (`VisualizerWire`). Frames
+allocate nothing; when the levels stop changing the view looks again every 300 ms. Text is white or dark
 by the wallpaper's `HINT_SUPPORTS_DARK_TEXT`, read on the worker with an `OnColorsChangedListener`.
 A cover is scaled again only after `onMetadataChanged` (Spotify sends a placeholder first).
 Resume plays through `transportControls.play()` from a not-exported self-broadcast. Pixel's Now

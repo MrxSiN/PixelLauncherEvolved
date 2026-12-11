@@ -333,6 +333,7 @@ N	backup_export
 N	backup_import
 N	backup_reset
 N	barSizePx
+N	bars
 N	baseIntent
 N	battery
 N	before
@@ -477,6 +478,7 @@ N	dock
 N	dockIcons
 N	dockMovesToHome
 N	dock_removal_note
+N	dots
 N	doubleTapToSleep
 N	downloading_icon
 N	dragComplete
@@ -876,6 +878,7 @@ N	minSpanY
 N	minVSpan
 N	minWidthAllowed
 N	mipmap
+N	mirror
 N	mobile
 N	mode
 N	model
@@ -1087,7 +1090,6 @@ N	setCurrentGrid
 N	setDragMode
 N	setFullscreenProgress
 N	setIcon
-N	setIndeterminateTintList
 N	setInsets
 N	setKey
 N	setMaxWidth
@@ -1201,8 +1203,10 @@ N	valueFrom
 N	valueTo
 N	version
 N	viewType
+N	visualizer
 N	vpn
 N	walking
+N	wave
 N	weather
 N	weather_code
 N	webSearchApp

@@ -12,7 +12,8 @@ import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.app.WallpaperColors
 import android.app.WallpaperManager
-import android.content.res.ColorStateList
+import android.Manifest
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import android.media.session.MediaController
@@ -242,13 +243,35 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
 
     protected fun openApp(track: MediaWatch.Track): Intent? = if (track.open == null) launch(track.pkg) else null
 
-    /** The music card for [track]: moving bars while [playing], else a play button that sends [play]. */
-    protected fun card(track: MediaWatch.Track, caption: CharSequence, playing: Boolean, play: PendingIntent?): GlanceItem {
+    /**
+     * The music card for [track]: a [visualizer] frame while [playing] (null for none), else a play
+     * button that sends [play]. Cover, text and visualizer are sized from the card's measured room
+     * ([GlanceHost.cardSize]), the text in dp scaled by the font size, so nothing is clipped.
+     */
+    protected fun card(track: MediaWatch.Track, caption: CharSequence, playing: Boolean, play: PendingIntent?, visualizer: String? = null): GlanceItem {
         val context = host.context
         val open = track.open ?: launch(track.pkg)?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
         val ink = if (darkText) DARK_INK else LIGHT_INK
+        MusicVisualizer.darkText = darkText
+        val room = host.cardSize
+        val roomHeight = (room?.height ?: DEFAULT_HEIGHT_DP).toFloat()
+        val roomWidth = (room?.width ?: DEFAULT_WIDTH_DP).toFloat()
+        val art = (roomHeight - 2 * VERTICAL_DP).coerceIn(MIN_ART_DP, MAX_ART_DP)
+        // Caption, title and artist take about 0.96 of their summed sizes in line height; keep them inside the cover's height.
+        val fontScale = context.resources.configuration.fontScale.coerceAtMost(MAX_FONT_SCALE)
+        val textScale = minOf(1f, art / ((CAPTION_DP + TITLE_DP + ARTIST_DP) * LINE * fontScale))
         val views = RemoteViews(host.modulePackage, R.layout.glance_music_card).apply {
             setViewPadding(R.id.glance_music_root, 0, 0, 0, host.cardInset)
+            setViewLayoutWidth(R.id.glance_music_art, art, TypedValue.COMPLEX_UNIT_DIP)
+            setViewLayoutHeight(R.id.glance_music_art, art, TypedValue.COMPLEX_UNIT_DIP)
+            setTextViewTextSize(R.id.glance_music_caption, TypedValue.COMPLEX_UNIT_DIP, CAPTION_DP * textScale * fontScale)
+            setTextViewTextSize(R.id.glance_music_title, TypedValue.COMPLEX_UNIT_DIP, TITLE_DP * textScale * fontScale)
+            setTextViewTextSize(R.id.glance_music_artist, TypedValue.COMPLEX_UNIT_DIP, ARTIST_DP * textScale * fontScale)
+            if (playing && visualizer != null) {
+                setViewVisibility(R.id.glance_music_viz, View.VISIBLE)
+                setViewLayoutWidth(R.id.glance_music_viz, (roomWidth * VIZ_SHARE).coerceIn(MIN_VIZ_DP, MAX_VIZ_DP), TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.glance_music_viz, art * VIZ_HEIGHT, TypedValue.COMPLEX_UNIT_DIP)
+            }
             if (track.art != null) {
                 setImageViewIcon(R.id.glance_music_art, track.art)
             } else {
@@ -264,10 +287,7 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
             for (text in TEXTS) setTextColor(text, ink)
             setContentDescription(R.id.glance_music_root, listOfNotNull(caption, track.title, track.artist).joinToString(", "))
             if (open != null) setOnClickPendingIntent(R.id.glance_music_root, open)
-            if (playing) {
-                setViewVisibility(R.id.glance_music_bars, View.VISIBLE)
-                setColorStateList(R.id.glance_music_bars, "setIndeterminateTintList", ColorStateList.valueOf(ink))
-            } else if (play != null) {
+            if (!playing && play != null) {
                 setViewVisibility(R.id.glance_music_play, View.VISIBLE)
                 setOnClickPendingIntent(R.id.glance_music_play, play)
             }
@@ -286,14 +306,61 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
         const val LIGHT_INK = 0xFFFFFFFF.toInt()
         const val DARK_INK = 0xE6000000.toInt()
         const val NO_ART_PADDING_DP = 14f
+        const val DEFAULT_WIDTH_DP = 400
+        const val DEFAULT_HEIGHT_DP = 96
+        const val VERTICAL_DP = 6f
+        const val MIN_ART_DP = 44f
+        const val MAX_ART_DP = 132f
+        const val CAPTION_DP = 14f
+        const val TITLE_DP = 22f
+        const val ARTIST_DP = 16f
+        const val LINE = 1.32f
+        const val MAX_FONT_SCALE = 1.3f
+        const val VIZ_SHARE = 0.24f
+        const val MIN_VIZ_DP = 56f
+        const val MAX_VIZ_DP = 140f
+        const val VIZ_HEIGHT = 0.62f
         val TEXTS = intArrayOf(R.id.glance_music_caption, R.id.glance_music_title, R.id.glance_music_artist)
     }
 }
 
-/** The song playing now: its cover, title, artist and app, with moving bars; a tap opens the player. */
+/**
+ * The song playing now: its cover, title, artist and app, with a visualizer of the sound itself
+ * ([MusicVisualizer], in the style chosen, or none); a tap opens the player.
+ */
 class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_life_now_playing_title, R.string.glance_life_now_playing_description) {
-    override fun build(track: MediaWatch.Track): GlanceItem? =
-        if (track.playing) card(track, track.app, playing = true, play = null) else null
+
+    override val options = listOf(
+        GlanceOption(
+            VISUALIZER, R.string.glance_option_visualizer, GlanceOption.Type.CHOICE, R.string.glance_option_visualizer_bars,
+            listOf(
+                GlanceOption.Choice(MusicVisualizer.MIRROR, R.string.glance_option_visualizer_mirror),
+                GlanceOption.Choice(MusicVisualizer.WAVE, R.string.glance_option_visualizer_wave),
+                GlanceOption.Choice(MusicVisualizer.DOTS, R.string.glance_option_visualizer_dots),
+                GlanceOption.Choice(MusicVisualizer.OFF, R.string.glance_option_visualizer_off),
+            ),
+        ),
+    )
+
+    override fun moduleAccess(option: (String) -> String?): String? =
+        if (option(VISUALIZER) == MusicVisualizer.OFF) null else Manifest.permission.RECORD_AUDIO
+
+    override fun build(track: MediaWatch.Track): GlanceItem? {
+        val style = option(VISUALIZER) ?: MusicVisualizer.BARS
+        val shown = track.playing && style != MusicVisualizer.OFF
+        MusicVisualizer.style = style
+        host.main.post { MusicVisualizer.want(shown, host.modulePackage, host.logger) }
+        return if (track.playing) card(track, track.app, playing = true, play = null, visualizer = style.takeIf { shown }) else null
+    }
+
+    override fun onStop() {
+        host.main.post { MusicVisualizer.want(false, host.modulePackage, host.logger) }
+        super.onStop()
+    }
+
+    private companion object {
+        const val VISUALIZER = "visualizer"
+    }
 }
 
 /** The song playing now beside the date, as short as At a Glance allows. */

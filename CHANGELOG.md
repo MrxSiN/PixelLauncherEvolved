@@ -15,10 +15,13 @@
   Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
   read, and "Not charging" while plugged in does not say why, because Android does not.
 - **At a Glance: music, day and life sources** (all off until you switch them on).
-  **Now playing** (cover, app, song and artist with moving bars; tap opens the player) and a
-  **Music** extra, from the phone's media sessions through Pixel Launcher's own notification access.
-  **Resume music** ("Continue listening") for a while after music stops, with a play button.
-  The bars show that music is playing; they do not follow the sound. **Pixel's Now Playing** shows
+  **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
+  sound itself: bars, mirrored bars, wave or dots in your Material You colours, or off. The
+  visualizer reads what the phone plays (not the microphone) through this module's app, which asks
+  for Record audio when the visualizer is on, and runs only while the card is on screen. A **Music**
+  extra, from the phone's media sessions through Pixel Launcher's own notification access.
+  **Resume music** ("Continue listening") for a while after music stops, with a play button. Both
+  cards size their cover and text to fill the space At a Glance gives them. **Pixel's Now Playing** shows
   the song it heard, with Now Playing's own icon, and
   **Live activity** shows directions, a call, a stopwatch or a download in progress (both need
   notification dots on). **Weather** (high and low, or when rain is likely) and **Sunrise and

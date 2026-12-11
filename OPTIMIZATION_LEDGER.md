@@ -852,3 +852,15 @@ entries 1–6 together as one candidate, not one change at a time.
   5 min headphones).
 - **Correctness:** `LifeLogicTest`; device as in HOOK_NOTES "Life sources".
 - **Measured:** no. Merge does the same work per source as before: one field read.
+
+## 50. Music visualizer levels through shared memory, drawn without per-frame allocation — ACCEPTED (not measured)
+
+- **Hypothesis:** a live visualizer must not rebuild At a Glance targets per frame; remote views
+  cannot animate from data, so a launcher-side view reads levels the module app writes.
+- **Path:** `feature/glance/content/sources/life/MusicVisualizer.kt`, `glance/VisualizerService.kt`.
+- **Mechanism:** one `SharedMemory` (100 bytes) per bound service; the view reads 96 bytes per frame
+  with absolute `ByteBuffer` gets into preallocated arrays, reuses one `Path` and two `Paint`s, and
+  caches its two colours. Bound only while the view is visible; unbinding releases `Visualizer`.
+  At a Glance's layout listener does one `findViewById` only while a visualizer card is out.
+- **Correctness:** device NOT RUN at commit time (phone locked).
+- **Measured:** no.

@@ -18,6 +18,13 @@
     <!-- At a Glance birthdays and headphone battery, read here for the launcher (LifeProvider); asked only when those sources are on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!--
+        The Now playing card's visualizer: Android's Visualizer reads what the phone plays (not the
+        microphone) and needs Record audio for it, and Modify audio settings for the output mix.
+        Asked only when the visualizer is on.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!--
         Every tweak is in the launcher's own Home settings, beside the launcher
@@ -85,6 +92,11 @@
         <provider
             android:name=".glance.LifeProvider"
             android:authorities="${applicationId}.life"
+            android:exported="true" />
+
+        <!-- Bound only by the launcher while a Now playing card's visualizer is on screen; answers only it. -->
+        <service
+            android:name=".glance.VisualizerService"
             android:exported="true" />
 
         <!-- Answers only the launcher, with the newest release's page on GitHub. -->

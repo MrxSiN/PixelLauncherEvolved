@@ -1,0 +1,169 @@
+package my.github.MrxSiN.pixellauncherevolved.glance
+
+import android.Manifest
+import android.app.Service
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.audiofx.Visualizer
+import android.os.Binder
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.Parcel
+import android.os.SharedMemory
+import android.util.Log
+
+import java.nio.ByteBuffer
+
+import my.github.MrxSiN.pixellauncherevolved.core.AndroidLogger
+import my.github.MrxSiN.pixellauncherevolved.focus.FocusProvider
+
+/**
+ * What the module's app and the launcher agree on for the music visualizer. The launcher binds
+ * [VisualizerService] while a Now playing card with a visualizer is on screen, sends [START] and
+ * maps the [SharedMemory] in the reply read-only; the service writes the levels there as they come.
+ *
+ * Memory, bytes: [SEQUENCE] an Int that grows after each write; [BANDS] levels from [BANDS_AT], low to
+ * high frequencies, 0 to 255; [WAVE] waveform points from [WAVE_AT], 128 the middle.
+ */
+object VisualizerWire {
+    const val START = IBinder.FIRST_CALL_TRANSACTION
+    const val SEQUENCE = 0
+    const val BANDS_AT = 4
+    const val BANDS = 32
+    const val WAVE_AT = BANDS_AT + BANDS
+    const val WAVE = 64
+    const val SIZE = WAVE_AT + WAVE
+}
+
+/**
+ * Reads what the phone is playing (Android's `Visualizer` on the output mix, which needs the
+ * Record audio permission; nothing is recorded or kept) and turns it into [VisualizerWire] levels.
+ * Runs only while the launcher is bound, which it is only while its card shows; unbinding releases
+ * the visualizer. The launcher binds with its own foreground capabilities, which Android needs before
+ * a background app may read audio.
+ */
+class VisualizerService : Service() {
+
+    private var thread: HandlerThread? = null
+    private var visualizer: Visualizer? = null
+    private var memory: SharedMemory? = null
+    private var buffer: ByteBuffer? = null
+    private var sequence = 0
+
+    private var magnitudes = FloatArray(0)
+    private var edges = IntArray(0)
+
+    private val binder = object : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code != VisualizerWire.START) return super.onTransact(code, data, reply, flags)
+            val caller = packageManager.getPackagesForUid(getCallingUid())
+            if (caller == null || FocusProvider.LAUNCHER_PACKAGE !in caller) return false
+            val shared = synchronized(this@VisualizerService) { start() }
+            if (reply != null) {
+                if (shared == null) {
+                    reply.writeInt(0)
+                } else {
+                    reply.writeInt(1)
+                    shared.writeToParcel(reply, 0)
+                }
+            }
+            return true
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        synchronized(this) { release() }
+        return false
+    }
+
+    override fun onDestroy() {
+        synchronized(this) { release() }
+        memory?.close()
+        memory = null
+        super.onDestroy()
+    }
+
+    /** The memory the levels go to, with the visualizer running; null without the permission or when Android refuses. */
+    private fun start(): SharedMemory? {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
+        val shared = memory ?: SharedMemory.create("ple-visualizer", VisualizerWire.SIZE).also {
+            memory = it
+            buffer = it.mapReadWrite()
+        }
+        if (visualizer != null) return shared
+        val worker = thread ?: HandlerThread("ple-visualizer").also { it.start(); thread = it }
+        var started = false
+        val done = Object()
+        Handler(worker.looper).post {
+            // Created on the worker, so its captures arrive there.
+            runCatching {
+                val v = Visualizer(0)
+                v.captureSize = Visualizer.getCaptureSizeRange()[1]
+                v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+                prepare(v.captureSize, v.samplingRate)
+                v.setDataCaptureListener(listener, Visualizer.getMaxCaptureRate(), true, true)
+                v.enabled = true
+                visualizer = v
+                started = true
+            }.onFailure { Log.w(AndroidLogger.TAG, "The music visualizer could not start", it) }
+            synchronized(done) { done.notifyAll() }
+        }
+        synchronized(done) { if (!started) done.wait(START_WAIT_MS) }
+        return if (started) shared else null
+    }
+
+    private fun release() {
+        val v = visualizer ?: return
+        visualizer = null
+        thread?.let { Handler(it.looper).post { runCatching { v.enabled = false; v.release() } } }
+    }
+
+    /** Band edges, as FFT bin numbers, spaced evenly on a log scale from [LOW_HZ] to [HIGH_HZ]. */
+    private fun prepare(captureSize: Int, samplingMilliHz: Int) {
+        val bins = captureSize / 2
+        val hzPerBin = samplingMilliHz / 1000f / captureSize
+        magnitudes = FloatArray(VisualizerWire.BANDS)
+        edges = IntArray(VisualizerWire.BANDS + 1) { i ->
+            val hz = LOW_HZ * Math.pow(HIGH_HZ / LOW_HZ, i / VisualizerWire.BANDS.toDouble())
+            (hz / hzPerBin).toInt().coerceIn(1, bins - 1)
+        }
+        for (i in 1 until edges.size) if (edges[i] <= edges[i - 1]) edges[i] = (edges[i - 1] + 1).coerceAtMost(bins - 1)
+    }
+
+    private val listener = object : Visualizer.OnDataCaptureListener {
+        override fun onWaveFormDataCapture(v: Visualizer, waveform: ByteArray, samplingRate: Int) {
+            val out = buffer ?: return
+            val step = waveform.size / VisualizerWire.WAVE
+            for (i in 0 until VisualizerWire.WAVE) out.put(VisualizerWire.WAVE_AT + i, waveform[i * step])
+        }
+
+        override fun onFftDataCapture(v: Visualizer, fft: ByteArray, samplingRate: Int) {
+            val out = buffer ?: return
+            for (band in 0 until VisualizerWire.BANDS) {
+                var sum = 0f
+                val from = edges[band]
+                val to = maxOf(edges[band + 1], from + 1)
+                for (bin in from until to) {
+                    val re = fft[2 * bin].toFloat()
+                    val im = fft[2 * bin + 1].toFloat()
+                    sum += Math.sqrt((re * re + im * im).toDouble()).toFloat()
+                }
+                val db = 20f * Math.log10((sum / (to - from) + 1f).toDouble()).toFloat()
+                val level = ((db - FLOOR_DB) / (CEILING_DB - FLOOR_DB)).coerceIn(0f, 1f)
+                out.put(VisualizerWire.BANDS_AT + band, (level * 255f).toInt().toByte())
+            }
+            out.putInt(VisualizerWire.SEQUENCE, ++sequence)
+        }
+    }
+
+    private companion object {
+        const val START_WAIT_MS = 1_000L
+        const val LOW_HZ = 40.0
+        const val HIGH_HZ = 14_000.0
+        const val FLOOR_DB = 8f
+        const val CEILING_DB = 42f
+    }
+}

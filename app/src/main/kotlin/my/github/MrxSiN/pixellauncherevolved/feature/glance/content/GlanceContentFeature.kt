@@ -15,6 +15,7 @@ import java.util.WeakHashMap
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
 import my.github.MrxSiN.pixellauncherevolved.hook.LauncherFeature
@@ -108,7 +109,10 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     /** Every layout of an At a Glance view; only a changed size reaches the sources. */
     private val measurer = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
         // Runs inside the launcher's layout pass: a failure here must stay here.
-        runCatching { measure(view) }.onFailure { host.logger.warn("At a Glance could not be measured", it) }
+        runCatching {
+            measure(view)
+            MusicVisualizer.attach(view)
+        }.onFailure { host.logger.warn("At a Glance could not be measured", it) }
     }
 
     override fun install(context: FeatureContext) {

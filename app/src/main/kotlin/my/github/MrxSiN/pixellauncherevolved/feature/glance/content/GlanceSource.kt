@@ -39,6 +39,9 @@ abstract class GlanceSource(
     /** A permission this module's app must hold for this source (it reads there for the launcher), or null. */
     open val moduleAccess: String? = null
 
+    /** [moduleAccess] for this source's stored options, read through [option] (settings may ask while the source is stopped). */
+    open fun moduleAccess(option: (String) -> String?): String? = moduleAccess
+
     /** What this source lets the person choose about its content; Hide after applies to every source besides. */
     open val options: List<GlanceOption> = emptyList()
 
