@@ -3359,7 +3359,8 @@ com.google.android.systemui.smartspace.w           // the card adapter
 ```
 
 `GlanceContentFeature` hooks the two-argument method and hands the view the system targets plus its
-own (`GlanceTargets.merge`): cards as pages after the first, extras into the first free
+own (`GlanceTargets.merge`): cards as pages after the first (or, once `stock` is placed in
+`glance_order`, the cards ranked before it ahead of every system page and the rest after them all), extras into the first free
 `subtitleItem` / `subtitleSupplementalItem` of the first templated target (the date card, which is
 `FEATURE_WEATHER` with template 1). The framework's `SubItemInfo.Builder.build()` throws "SubItem
 data is empty" for an item with no text, icon or tap, so such items are left out. The accessibility

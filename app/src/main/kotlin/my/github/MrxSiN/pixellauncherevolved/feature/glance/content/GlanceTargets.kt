@@ -51,18 +51,28 @@ internal class GlanceTargets(private val component: ComponentName) {
     }
 
     /**
-     * [targets] with [cards] after the first page and [extras] beside the date, or [targets] itself
-     * when there is nothing to add. Never changes [targets] or what it holds.
+     * [targets] with [extras] beside the date and [cards] placed: the first [lead] cards before the
+     * launcher's own pages and the rest after them, or, for a [lead] below 0 (its place never
+     * chosen), every card after the launcher's first page. [targets] itself when there is nothing to
+     * add. Never changes [targets] or what it holds.
      */
-    fun merge(targets: List<*>, cards: List<SmartspaceTarget>, extras: List<Pair<String, GlanceItem>>): List<*> {
+    fun merge(targets: List<*>, cards: List<SmartspaceTarget>, lead: Int, extras: List<Pair<String, GlanceItem>>): List<*> {
         if (cards.isEmpty() && extras.isEmpty()) return targets
         // A card the system already shows a card of the same kind for (Pixel's own torch card, say)
         // is left out rather than shown twice.
         val undefined = constant(FEATURE_UNDEFINED)
-        val cards = cards.filter { card ->
-            card.featureType == undefined || targets.none { it is SmartspaceTarget && it.featureType == card.featureType }
-        }
         val out = ArrayList<Any?>(targets.size + cards.size)
+        var before = 0
+        val after = ArrayList<SmartspaceTarget>(cards.size)
+        cards.forEachIndexed { index, card ->
+            if (card.featureType != undefined && targets.any { it is SmartspaceTarget && it.featureType == card.featureType }) return@forEachIndexed
+            if (index < lead) {
+                out += card
+                before++
+            } else {
+                after += card
+            }
+        }
         var pending = extras
         for (index in targets.indices) {
             var target = targets[index]
@@ -72,9 +82,9 @@ internal class GlanceTargets(private val component: ComponentName) {
                 pending = left
             }
             out += target
-            if (index == 0) out.addAll(cards)
+            if (index == 0 && lead < 0) out.addAll(after)
         }
-        if (targets.isEmpty()) out.addAll(cards)
+        if (targets.isEmpty() || lead >= 0) out.addAll(after)
         return out
     }
 

@@ -41,9 +41,11 @@ internal class GlanceUi(val context: Context, val resources: Resources, val modu
  * At a Glance's settings, built the way Android's Material 3 Expressive settings are:
  *
  * - a live, swipeable preview at the top, with **Live** and **Try** ([GlancePreviewView]);
- * - **Cards** and **Extras** as toggle tiles, two to a row, each with its icon and a short state
- *   ("Off", "On", "Charging"). A tap turns one on or off; its sliders button opens its own sheet
- *   ([GlanceSourceDialog]) with when it shows and its options. **Reorder** sits beside each heading;
+ * - **Cards** and **Extras**: the ones switched on, as tiles two to a row, each with its icon and a
+ *   short state ("On", "Charging"). A tap opens its own sheet ([GlanceSourceDialog]): its switch,
+ *   when it shows and its options; switched off there, the tile leaves. Touch and hold a tile to drag
+ *   it into place ([DragGrid]). Cards hold one more tile, **Pixel's At a Glance**, the launcher's own
+ *   pages, to drag among them. **Add** beside each heading lists the rest;
  * - **Every home screen**, the placement switch, as a card of its own;
  * - a calendar note only while a calendar source is on and this module's app cannot read it.
  *
@@ -190,11 +192,11 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                 })
             }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        if (kind != null) addView(reorderButton(kind))
+        if (kind != null) addView(addButton(kind))
     }
 
-    /** A tonal pill: icon and "Reorder". */
-    private fun reorderButton(kind: GlanceSource.Kind): View {
+    /** A tonal pill: icon and "Add". */
+    private fun addButton(kind: GlanceSource.Kind): View {
         val surface = Surface(context, ExpressiveRole.SECONDARY_CONTAINER.of(context), dp(20f).toFloat())
         val ink = ExpressiveRole.ON_SECONDARY_CONTAINER.of(context)
         return LinearLayout(context).apply {
@@ -206,29 +208,64 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             isClickable = true
             isFocusable = true
             addView(ImageView(context).apply {
-                setImageDrawable(ui.drawable(R.drawable.ic_glance_reorder)?.mutate())
+                setImageDrawable(ui.drawable(R.drawable.ic_glance_add)?.mutate())
                 imageTintList = ColorStateList.valueOf(ink)
             }, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(8f) })
             addView(TextView(context).apply {
-                text = ui.string(R.string.glance_reorder)
+                text = ui.string(R.string.glance_add)
                 ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
                 setTextColor(ink)
             })
-            setOnClickListener { order(kind) }
+            setOnClickListener { add(kind) }
             GlanceMotion.pressable(this, 0.94f)
         }
     }
 
     private fun section(column: LinearLayout, kind: GlanceSource.Kind, @StringRes title: Int) {
         column.addView(heading(title, kind))
-        val tiles = GlancePrefs.ordered(GlanceSources.all, GlancePrefs(preferences).order()) { it.id }.filter { it.kind == kind }.map { tile(it) }
-        column.addView(tileGrid(context, tiles))
+        column.addView(grid(kind))
         count(kind)
     }
 
+    private fun isOn(source: GlanceSource): Boolean = preferences.getBoolean(GlanceSources.key(source), false)
+
+    /** Every id in the order settings shows them: cards with [GlancePrefs.STOCK] among them, then extras. */
+    private fun shownOrder(): List<String> {
+        val order = GlancePrefs(preferences).order()
+        val ids = GlancePrefs.ordered(GlanceSources.all, order) { it.id }
+        return GlancePrefs.withStock(ids.filter { it.kind == GlanceSource.Kind.CARD }.map { it.id }, order) +
+            ids.filter { it.kind == GlanceSource.Kind.EXTRA }.map { it.id }
+    }
+
+    /** The ids [kind]'s grid shows, in order: those switched on, and for cards the launcher's own. */
+    private fun shownIds(kind: GlanceSource.Kind): List<String> {
+        val byId = GlanceSources.all.associateBy { it.id }
+        return shownOrder().filter { id ->
+            if (id == GlancePrefs.STOCK) kind == GlanceSource.Kind.CARD else byId[id]?.let { it.kind == kind && isOn(it) } == true
+        }
+    }
+
+    /** [kind]'s tiles, dragged into order; a finished drag stores `glance_order` at once. */
+    private fun grid(kind: GlanceSource.Kind): View {
+        val ids = shownIds(kind).toMutableList()
+        val byId = GlanceSources.all.associateBy { it.id }
+        val tiles = ids.map { id -> if (id == GlancePrefs.STOCK) stockTile() else tile(byId.getValue(id)) }
+        return DragGrid(context, tiles, ui.string(R.string.glance_order_up), ui.string(R.string.glance_order_down)) { from, to ->
+            ids.add(to, ids.removeAt(from))
+            GlancePrefs(preferences).setOrder(GlancePrefs.reorder(shownOrder(), ids))
+        }
+    }
+
     private fun count(kind: GlanceSource.Kind) {
-        val on = GlanceSources.all.count { it.kind == kind && preferences.getBoolean(GlanceSources.key(it), false) }
-        counters[kind]?.text = if (on == 0) ui.string(R.string.glance_count_none) else ui.resources.getQuantityString(R.plurals.glance_count_on, on, on)
+        val on = GlanceSources.all.count { it.kind == kind && isOn(it) }
+        val shown = on + if (kind == GlanceSource.Kind.CARD) 1 else 0
+        val text = if (on == 0) ui.string(R.string.glance_count_none) else ui.resources.getQuantityString(R.plurals.glance_count_on, on, on)
+        counters[kind]?.text = if (shown >= 2) ui.string(R.string.glance_count_and_hint, text) else text
+    }
+
+    /** The launcher's own At a Glance pages, as a tile that is always on and only moves. */
+    private fun stockTile(): GlanceTile = GlanceTile(context, ui.drawable(R.drawable.ic_glance_card_date), ui.string(R.string.glance_stock_title), null).apply {
+        set(true, ui.string(R.string.glance_stock_status), animate = false)
     }
 
     /** A source's tile: tap turns it on or off, the sliders open its sheet. */
@@ -247,32 +284,23 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
         fun refresh(animate: Boolean) {
             val on = allowed && preferences.getBoolean(key, false)
+            // Switched off in its sheet: it leaves the grid, and Add lists it again.
+            if (!preferences.getBoolean(key, false)) {
+                rebuild(source.kind)
+                updateCalendarNote(animate)
+                return
+            }
             tile.set(on, status(on), animate)
             count(source.kind)
             updateCalendarNote(animate)
         }
 
-        tile = GlanceTile(context, icon, ui.string(source.titleRes)) {
-            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) }
-        }
+        val open = { GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) } }
+        tile = GlanceTile(context, icon, ui.string(source.titleRes), open)
         tile.tuneIcon(ui.drawable(R.drawable.ic_glance_tune), ui.string(R.string.glance_tile_settings, ui.string(source.titleRes)))
-        tile.setOnClickListener {
-            if (!allowed) {
-                GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) }
-                return@setOnClickListener
-            }
-            val on = !preferences.getBoolean(key, false)
-            preferences.edit().putBoolean(key, on).apply()
-            tile.performHapticFeedback(if (on) android.view.HapticFeedbackConstants.TOGGLE_ON else android.view.HapticFeedbackConstants.TOGGLE_OFF)
-            refresh(animate = true)
-        }
-        tile.setOnLongClickListener {
-            tile.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) }
-            true
-        }
+        tile.setOnClickListener { open() }
         if (!allowed) tile.alpha = UNAVAILABLE
-        refresh(animate = false)
+        tile.set(allowed && preferences.getBoolean(key, false), status(allowed && preferences.getBoolean(key, false)), animate = false)
         return tile
     }
 
@@ -355,71 +383,83 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
         calendarNote.visibility = if (shown) View.VISIBLE else View.GONE
     }
 
-    // ---- Order -------------------------------------------------------------------------------
+    // ---- Add -------------------------------------------------------------------------------
 
     /**
-     * The sources of [kind] as a list to drag into order: hold a row by its handle and move it; the others slide out of its way. Done stores `glance_order` and
-     * slides the tiles into their new places. TalkBack gets Move up and Move down on each row.
+     * The sources of [kind] not switched on, one row each with what it shows. A tap switches one on,
+     * at the end of its grid; one Pixel Launcher cannot run opens its sheet, which says why.
      */
-    private fun order(kind: GlanceSource.Kind) {
-        val prefs = GlancePrefs(preferences)
-        val all = GlancePrefs.ordered(GlanceSources.all, prefs.order()) { it.id }
-        val mine = all.filter { it.kind == kind }.toMutableList()
-        val list = DragList(context, mine.map { reorderRow(it) }, ui.string(R.string.glance_order_up), ui.string(R.string.glance_order_down)) { from, to -> mine.add(to, mine.removeAt(from)) }
-
-        ExpressiveDialog(context)
-            .icon(ui.drawable(R.drawable.ic_glance_reorder))
-            .title(ui.string(R.string.glance_reorder))
-            .message(ui.string(R.string.glance_reorder_hint))
-            .content(list)
-            .confirm(ui.string(R.string.glance_order_done)) {
-                // The other kind keeps its own order; only this kind's places change.
-                prefs.setOrder((mine + all.filter { it.kind != kind }).map { it.id })
-                rebuild(kind)
+    private fun add(kind: GlanceSource.Kind) {
+        val off = GlancePrefs.ordered(GlanceSources.all, GlancePrefs(preferences).order()) { it.id }.filter { it.kind == kind && !isOn(it) }
+        var dialog: android.app.Dialog? = null
+        val list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16f), 0, dp(16f), 0)
+            off.forEachIndexed { index, source ->
+                addView(addRow(source) {
+                    dialog?.dismiss()
+                    switchOn(source)
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (index > 0) topMargin = dp(4f) })
             }
+        }
+        dialog = ExpressiveDialog(context)
+            .icon(ui.drawable(R.drawable.ic_glance_add))
+            .title(ui.string(if (kind == GlanceSource.Kind.CARD) R.string.glance_add_cards else R.string.glance_add_extras))
+            .apply { if (off.isEmpty()) message(ui.string(R.string.glance_add_none)) else content(list) }
             .dismiss(context.getString(android.R.string.cancel))
             .show()
     }
 
-    /** One row to drag: a handle, the source's icon and name, and whether it is on. */
-    private fun reorderRow(source: GlanceSource): View {
-        val on = preferences.getBoolean(GlanceSources.key(source), false)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(64f)
-            setPadding(dp(8f), 0, dp(20f), 0)
-            background = Surface(context, ExpressiveRole.SURFACE_BRIGHT.of(context), dp(20f).toFloat()).drawable
-            addView(ImageView(context).apply {
-                setImageDrawable(ui.drawable(R.drawable.ic_glance_drag)?.mutate())
-                imageTintList = ColorStateList.valueOf(ExpressiveRole.ON_SURFACE_VARIANT.of(context))
-                setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
-                tag = DragList.HANDLE
-            }, LinearLayout.LayoutParams(dp(48f), dp(48f)))
-            addView(ImageView(context).apply {
-                setImageDrawable(ui.drawable(iconOf(source.id))?.mutate())
-                imageTintList = ColorStateList.valueOf(if (on) ExpressiveRole.PRIMARY.of(context) else ExpressiveRole.ON_SURFACE_VARIANT.of(context))
-            }, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(16f) })
+    private fun switchOn(source: GlanceSource) {
+        val allowed = source.permission?.let { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } ?: true
+        if (!allowed) {
+            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { rebuild(source.kind) }
+            return
+        }
+        // Last among those shown, wherever an earlier order put it.
+        GlancePrefs(preferences).setOrder(GlancePrefs.reorder(shownOrder(), shownIds(source.kind) + source.id))
+        preferences.edit().putBoolean(GlanceSources.key(source), true).apply()
+        column.performHapticFeedback(android.view.HapticFeedbackConstants.TOGGLE_ON)
+        rebuild(source.kind)
+        updateCalendarNote(animate = true)
+    }
+
+    /** One row to add: the source's icon, name and what it shows. */
+    private fun addRow(source: GlanceSource, onClick: () -> Unit): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(64f)
+        setPadding(dp(20f), dp(12f), dp(20f), dp(12f))
+        background = Surface(context, ExpressiveRole.SURFACE_BRIGHT.of(context), dp(20f).toFloat()).drawable
+        isClickable = true
+        isFocusable = true
+        addView(ImageView(context).apply {
+            setImageDrawable(ui.drawable(iconOf(source.id))?.mutate())
+            imageTintList = ColorStateList.valueOf(ExpressiveRole.ON_SURFACE_VARIANT.of(context))
+        }, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(16f) })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             addView(TextView(context).apply {
                 text = ui.string(source.titleRes)
                 ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(TextView(context).apply {
-                text = ui.string(if (on) R.string.glance_sheet_on else R.string.glance_sheet_off)
-                ExpressiveType.LABEL_MEDIUM.applyTo(this, if (on) ExpressiveRole.PRIMARY else ExpressiveRole.ON_SURFACE_VARIANT)
             })
-            contentDescription = ui.string(source.titleRes)
-        }
+            addView(TextView(context).apply {
+                text = ui.string(source.descriptionRes)
+                ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
+            })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        setOnClickListener { onClick() }
+        GlanceMotion.pressable(this, 0.97f)
     }
 
-    /** Lays [kind]'s tiles out again in the stored order, sliding them into their new places. */
+    /** Lays [kind]'s tiles out again from what is stored, sliding them into their new places. */
     private fun rebuild(kind: GlanceSource.Kind) {
         val heading = counters[kind]?.parent?.parent as? View ?: return
         val at = column.indexOfChild(heading) + 1
         TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
         column.removeViewAt(at)
-        val tiles = GlancePrefs.ordered(GlanceSources.all, GlancePrefs(preferences).order()) { it.id }.filter { it.kind == kind }.map { tile(it) }
-        column.addView(tileGrid(context, tiles), at)
+        column.addView(grid(kind), at)
+        count(kind)
     }
 
     private fun dp(value: Float): Int = context.dpOf(value)

@@ -4,7 +4,13 @@
     <string name="glance_section_where">Where it shows</string>
     <string name="glance_section_cards">Cards</string>
     <string name="glance_section_extras">Extras</string>
-    <string name="glance_reorder">Reorder</string>
+    <string name="glance_add">Add</string>
+    <string name="glance_add_cards">Add cards</string>
+    <string name="glance_add_extras">Add extras</string>
+    <string name="glance_add_none">Everything here is already added</string>
+    <string name="glance_count_and_hint">%1$s · Touch and hold to move</string>
+    <string name="glance_stock_title">Pixel\'s At a Glance</string>
+    <string name="glance_stock_status">Date, weather and Pixel\'s cards</string>
     <string name="glance_count_none">None on</string>
     <plurals name="glance_count_on">
         <item quantity="one">%d on</item>
@@ -60,7 +66,6 @@
     <string name="glance_days_weekdays">Weekdays</string>
     <string name="glance_days_weekends">Weekends</string>
     <string name="glance_try_pick">Pick a time…</string>
-    <string name="glance_reorder_hint">Drag by the handle to change which shows first</string>
     <string name="glance_reset">Reset At a Glance</string>
     <string name="glance_reset_title">Reset At a Glance?</string>
     <string name="glance_reset_message">Every card and extra turns off, and every choice goes back to its default. Where it shows stays as it is.</string>

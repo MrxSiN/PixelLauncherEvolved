@@ -54,6 +54,10 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     @Volatile
     private var active: List<GlanceSource> = emptyList()
 
+    /** Card ids placed before the launcher's own pages ([GlancePrefs.beforeStock]); null keeps them after its first page. */
+    @Volatile
+    private var beforeStock: Set<String>? = null
+
     /** Each running source's "When to show" value ([GlanceWhen]); absent is always. */
     @Volatile
     private var whenOf: Map<String, String> = emptyMap()
@@ -178,7 +182,9 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 runCatching { source.stop() }.onFailure { host.logger.warn("At a Glance source ${source.id} could not stop", it) }
             }
         }
-        active = GlancePrefs.ordered(running.values.toList(), GlancePrefs(preferences).order()) { it.id }
+        val order = GlancePrefs(preferences).order()
+        active = GlancePrefs.ordered(running.values.toList(), order) { it.id }
+        beforeStock = GlancePrefs.beforeStock(order)
         whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to it } }.toMap()
         conditions.update(whenOf.values)
         hideOf = running.values.mapNotNull { source ->
@@ -207,6 +213,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val extras = ArrayList<Pair<String, GlanceItem>>()
         val whens = whenOf
         val hides = hideOf
+        val before = beforeStock
+        var lead = 0
         val now = System.currentTimeMillis()
         var soonest = GlanceHideAfter.NEVER
         for (source in active) {
@@ -225,11 +233,16 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                     if (expires < soonest) soonest = expires
                 }
                 val id = ID_PREFIX + source.id
-                if (source.kind == GlanceSource.Kind.CARD) cards += targets.card(id, item) else extras += id to item
+                if (source.kind == GlanceSource.Kind.CARD) {
+                    cards += targets.card(id, item)
+                    if (before?.contains(source.id) == true) lead++
+                } else {
+                    extras += id to item
+                }
             }.onFailure { host.logger.warn("At a Glance source ${source.id} failed", it) }
         }
         if (soonest != GlanceHideAfter.NEVER) main.post { armExpiry(soonest) }
-        return targets.merge(given, cards, extras)
+        return targets.merge(given, cards, if (before == null) -1 else lead, extras)
     }
 
     /**
@@ -268,15 +281,22 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val cards = ArrayList<SmartspaceTarget>()
         val extras = ArrayList<Pair<String, GlanceItem>>()
         val whens = whenOf
+        val before = beforeStock
+        var lead = 0
         for (source in active) {
             if (!moment.holds(whens[source.id])) continue
             runCatching {
                 val item = source.content() ?: return@runCatching
                 val id = ID_PREFIX + source.id
-                if (source.kind == GlanceSource.Kind.CARD) cards += targets.card(id, item) else extras += id to item
+                if (source.kind == GlanceSource.Kind.CARD) {
+                    cards += targets.card(id, item)
+                    if (before?.contains(source.id) == true) lead++
+                } else {
+                    extras += id to item
+                }
             }
         }
-        return targets.merge(given, cards, extras)
+        return targets.merge(given, cards, if (before == null) -1 else lead, extras)
     }
 
     /** Hands every live At a Glance view its last list again, once per burst of changes. */

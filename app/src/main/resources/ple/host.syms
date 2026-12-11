@@ -209,6 +209,7 @@ S	com.google.android.material.slider.BaseSlider
 S	com.google.android.material.slider.Slider
 S	com.google.android.systemui.smartspace.BcSmartspaceView
 N	ALL_APPS
+N	Add
 N	Always
 N	Bubble
 N	Changed
@@ -243,11 +244,9 @@ N	OVERRIDE_DEACTIVATE
 N	OVERVIEW
 N	OVERVIEW_MODAL_TASK
 N	OVERVIEW_SPLIT_SELECT
-N	Off
 N	On
 N	PixelLauncherEvolved
 N	Rename
-N	Reorder
 N	STATE_TRUE
 N	STATE_UNKNOWN
 N	SYSTEM_SHORTCUT_FIXED
@@ -462,7 +461,6 @@ N	doubleTapToSleep
 N	downloading_icon
 N	dragComplete
 N	dragView
-N	drag_handle
 N	drawable
 N	drift
 N	en
@@ -1084,6 +1082,7 @@ N	startPadding
 N	statusBarDoubleTapToSleep
 N	status_bar_double_tap_to_sleep
 N	stepSize
+N	stock
 N	storage
 N	string
 N	stripEmptyScreens

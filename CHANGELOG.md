@@ -14,8 +14,18 @@
   or "Sign in to network" when the connected network has no working internet.
   Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
   read, and "Not charging" while plugged in does not say why, because Android does not.
+- **Pixel's At a Glance as a card you can move.** Cards now include a tile for the launcher's own
+  pages (date, weather and Pixel's cards); drag your cards before or after it. Until it is moved,
+  cards stay where they were: after Pixel's first page.
 - **When to show** can now also follow low battery, Battery Saver, no internet, VPN, airplane mode
   and Do Not Disturb, and Demo offers the same choices.
+
+### Changed
+
+- **The At a Glance page shows only what is on.** **Add** beside Cards and Extras (it replaces
+  Reorder) lists the rest. Touch and hold a tile to drag it into place; a tap opens its sheet, and
+  switching it off there takes it off the page.
+
 
 Left out on purpose: the active Mode's name (needs root inside Modes), the mobile network type
 (needs `READ_PHONE_STATE`), Wi-Fi details (need location), uptime and memory, fast/slow charging
