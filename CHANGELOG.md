@@ -17,7 +17,10 @@
 - **At a Glance: music, day and life sources** (all off until you switch them on).
   **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
   sound itself: bars, mirrored bars, wave, dots or circle wave in your Material You colours, or
-  off; long song titles scroll once when the card shows and when you return home. The
+  off; long song titles scroll once when the card shows and when you return home. Wave and circle
+  wave use Material's wavy line, as on the lock screen. At a Glance animates its changes with Material
+  3 Expressive springs: cards spring in, changed pages fade through, and a new song's cover, title,
+  artist and play button move in one after another. The
   visualizer reads what the phone plays (not the microphone) through this module's app, which asks
   for Record audio when the visualizer is on, and runs only while the card is on screen. A **Music**
   extra, from the phone's media sessions through Pixel Launcher's own notification access.

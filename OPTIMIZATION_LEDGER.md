@@ -866,3 +866,18 @@ entries 1–6 together as one candidate, not one change at a time.
   The service reads the shared visualizer every 33 ms (one `getFft` into a preallocated array; the
   waveform read was dropped once Wave and Circle wave were drawn from the bands), since a capture listener is refused while Pixel's Now Playing runs it.
 - **Measured:** no.
+
+## 51. At a Glance motion and the wavy visualizer — ACCEPTED (feature, not measured)
+
+- **Hypothesis:** none; recorded for its cost. The owner asked for Material 3 Expressive animations on
+  every change in At a Glance.
+- **Changed path:** `GlanceContentFeature`'s existing `onSmartspaceTargetsUpdated` hook posts one
+  `GlanceMotion.handed` per list; `VisualizerView` draws the lock screen's wavy line.
+- **Mechanism:** per list (not per frame): two arrays the size of the list, one hash per target from
+  its texts, one one-shot pre-draw listener, a walk of the At a Glance views. Animations run on
+  `ViewPropertyAnimator` with spring curves; nothing runs per frame beyond the platform animators. The
+  visualizer's gradients are cached per size and colour; its frames still allocate nothing. Wave and
+  Circle wave redraw every frame while on screen (their ripple keeps running), as Bars already did
+  while the music moved.
+- **Correctness:** device EXECUTED (HOOK_NOTES "Life sources").
+- **Measured:** no.

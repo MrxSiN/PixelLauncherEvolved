@@ -3446,12 +3446,27 @@ enabled, and then `setDataCaptureListener` returns -5 (invalid operation) and `s
 throws (state 2), while reading works. It folds the FFT into 32 log-spaced bands (+0.4 dB per band
 of treble tilt, 8 to 48 dB) into a `SharedMemory` the view
 maps read-only (`VisualizerWire`). No privacy dot shows while it runs. Wave and Circle wave are drawn
-from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise): Wave
-is 2.5 swells across the width with each part as tall as its bands; Circle wave a ring, bass at the
-top, treble at the bottom, with a 5-fold ripple; both drift faster when louder. Title and artist
+from those bands, not the raw waveform (1024 samples are 21 ms of sound, which reads as noise), as
+Material's wavy line, the same as PixelLockScreenEvolved's lock-icon visualizer: Wave a ripple of a
+fixed 28 dp wavelength with a 2.5 dp wiggle in silence, each part as tall as its bands, narrowing to
+a point at the treble end; Circle wave the circular wavy indicator (14 dp wavelength, swinging 0.16
+of its radius), mirrored about the top. The ripple runs 4 rad/s plus 6 at full level. Every style
+sweeps in from the bass over 650 ms when its view is added, on accent1 → accent2 → accent3
+gradients (cached per size and colour). Title and artist
 are marquees with a repeat limit of 1: `MusicVisualizer` selects them after each music card publish
 and again when the launcher's window regains focus (`OnWindowFocusChangeListener` on the At a Glance
-view), so a long one scrolls once and rests. Frames
+view), so a long one scrolls once and rests. `MediaWatch.pick` holds a stop or a new title up to
+1.5 s (looked at again 600 ms after the last callback): Spotify, skipping, reports itself paused for a
+moment and sends the new song with a grey placeholder cover first. Motion (`GlanceMotion`, no new
+hook): after each list the `onSmartspaceTargetsUpdated` hook passes on, the next pre-draw compares
+each view's page ids and each page's header/base texts, feature type and template type with the last
+list; a changed set of pages springs every page in from 0.86 (Expressive fast spatial spring,
+damping 0.6, stiffness 800, as a `TimeInterpolator` over the platform's animators), a changed page
+(not a music card) fades through, rising 10 dp from 0.96 (default spatial, 0.8 / 380). A music card
+whose caption, title or artist changed brings its cover in from 0.6 on the bouncy spring, then the
+three texts rise 14 dp 50 ms apart, then the play button pops. The launcher builds a music card's
+views again about 33 ms after a change, so a new copy within 250 ms plays it again. Off with the
+system's animations off. Frames
 allocate nothing; when the levels stop changing the view looks again every 300 ms. Text is white or dark
 by the wallpaper's `HINT_SUPPORTS_DARK_TEXT`, read on the worker with an `OnColorsChangedListener`.
 A cover is scaled again only after `onMetadataChanged` (Spotify sends a placeholder first).
@@ -3481,6 +3496,11 @@ a light wallpaper, and the settings note asking for Record audio.
 Later, EXECUTED: the reworked Wave (broad swells) and Circle wave move with the music; a long title
 ("I Am More - 2026 Version") scrolled once when its card showed, rested at its start, and scrolled
 once more after Settings was opened and Home pressed.
+Motion, EXECUTED (screen recordings, frames read back): Wave and Circle wave in the lock screen's
+wavy style; skipping a song swaps straight to the new song (no Resume or placeholder in between),
+with the cover springing in, the texts rising in turn and the wave sweeping in; pausing fades Now
+playing through to Resume and pops the play button. NOT RUN: a change on Pixel's own pages (no
+weather or date change happened during the test), cards coming and going other than the music ones.
 
 Update check (no hook): `UpdateCheckFeature` waits 15 s after the launcher installs it, then on one
 daemon thread calls the module app's `content://<module>.update` (`latest`). `UpdateProvider` sends

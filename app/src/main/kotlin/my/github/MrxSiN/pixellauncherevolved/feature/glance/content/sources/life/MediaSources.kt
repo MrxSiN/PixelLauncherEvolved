@@ -45,6 +45,9 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more
  */
 object MediaWatch {
 
+    private const val SETTLE_MS = 600L
+    private const val MAX_HOLD_MS = 1_500L
+
     class Track(
         val title: String,
         val artist: String?,
@@ -145,8 +148,18 @@ object MediaWatch {
         pick()
     }
 
-    /** Main thread: a playing session first, otherwise the one that played last; told only on a change. */
-    private fun pick() {
+    /** Uptime the current hold began ([pick]); 0 while nothing is held. */
+    private var holdSince = 0L
+    private val settle = Runnable { pick(settled = true) }
+
+    /**
+     * Main thread: a playing session first, otherwise the one that played last; told only on a change.
+     * A change that is likely passing is held up to [MAX_HOLD_MS], looked at again [SETTLE_MS] after
+     * the last callback: a player skipping songs reports itself stopped for a moment and sends the new
+     * song with a placeholder cover (Spotify: a grey disc) before its own, and the cards would flash to
+     * Resume and to the placeholder in between.
+     */
+    private fun pick(settled: Boolean = false) {
         val all = controllers.values
         val chosen = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: all.filter { it.metadata != null }.maxByOrNull { it.playbackState?.lastPositionUpdateTime ?: 0L }
@@ -156,8 +169,23 @@ object MediaWatch {
             next?.art === before?.art
         ) {
             if (next != null && before != null && next.controller !== before.controller) track = next
+            holdSince = 0L
+            main?.removeCallbacks(settle)
             return
         }
+        val passing = !settled && before != null && next != null &&
+            ((before.playing && !next.playing) || next.title != before.title)
+        if (passing) {
+            val now = SystemClock.uptimeMillis()
+            if (holdSince == 0L) holdSince = now
+            if (now - holdSince < MAX_HOLD_MS) {
+                main?.removeCallbacks(settle)
+                main?.postDelayed(settle, SETTLE_MS)
+                return
+            }
+        }
+        holdSince = 0L
+        main?.removeCallbacks(settle)
         track = next
         for (user in users) runCatching { user() }
     }

@@ -142,13 +142,13 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             if (owner == null || given == null) return@intercept chain.proceed()
             if (active.isEmpty()) {
                 GlancePreview.publish(given, given)
-                return@intercept chain.proceed()
+                return@intercept chain.proceed().also { moved(owner, given) }
             }
             val merged = runCatching { merge(given) }
                 .onFailure { context.logger.warn("At a Glance content could not be added", it) }
                 .getOrNull() ?: given
             GlancePreview.publish(given, merged)
-            chain.proceed(chain.args.toTypedArray().also { it[0] = merged })
+            chain.proceed(chain.args.toTypedArray().also { it[0] = merged }).also { moved(owner, merged) }
         }
 
         // The notification card's source of notifications; hooked once, whether or not the card is on.
@@ -309,6 +309,14 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             }
         }
         return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
+    }
+
+    /** After [owner] took [list] (on any thread): its changes animate in on the main thread ([GlanceMotion]). */
+    private fun moved(owner: View, list: List<*>) {
+        main.post {
+            runCatching { GlanceMotion.handed(owner, list, pagerId) }
+                .onFailure { host.logger.warn("At a Glance could not animate", it) }
+        }
     }
 
     /** Hands every live At a Glance view its last list again, once per burst of changes. */
