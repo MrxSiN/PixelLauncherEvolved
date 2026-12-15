@@ -76,9 +76,10 @@ internal object GlanceMotion {
         })
     }
 
-    /** What a target shows, as far as a change in it needs animating: its texts and its layout. */
+    /** What a target shows, as far as a change in it needs animating: its texts and its layout. A live card's ticking text never counts. */
     private fun look(target: SmartspaceTarget): Int {
         var h = target.featureType
+        if (GlanceTargets.live(target)) return h * 31 + (target.templateData?.templateType ?: 0)
         target.headerAction?.let { h = h * 31 + (it.title?.toString()?.hashCode() ?: 0); h = h * 31 + (it.subtitle?.toString()?.hashCode() ?: 0) }
         target.baseAction?.let { h = h * 31 + (it.title?.toString()?.hashCode() ?: 0); h = h * 31 + (it.subtitle?.toString()?.hashCode() ?: 0) }
         h = h * 31 + (target.templateData?.templateType ?: 0)

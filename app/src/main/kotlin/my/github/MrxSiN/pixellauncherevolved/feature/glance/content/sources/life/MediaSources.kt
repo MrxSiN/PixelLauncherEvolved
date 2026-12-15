@@ -417,6 +417,8 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
         ),
     )
 
+    override val showsFor: Boolean get() = true
+
     private var tap: PendingIntent? = null
     private val expire = Runnable { onOptionsChanged() }
 

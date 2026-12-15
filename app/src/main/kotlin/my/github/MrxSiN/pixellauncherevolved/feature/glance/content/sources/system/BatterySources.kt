@@ -10,8 +10,10 @@ import java.util.Locale
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 
 /**
  * A source fed by [SystemMeter]: [compose] builds what it shows on the meter's thread, and At a
@@ -78,7 +80,7 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
 /**
  * While plugged in: Charging, Charging wirelessly, Not charging or Charged, with the percent, and a
  * second line the person picks: power into the battery and Android's full-by estimate (the default),
- * current and voltage, battery temperature, or what this plug-in added so far.
+ * current and voltage, battery temperature, what this plug-in added so far, or what the charger can supply.
  *
  * Watts, milliamps, volts and °C are the battery's own readings, so the battery side only: what the
  * charger supplies is not readable. "Not charging" while plugged in says only that: Android does
@@ -93,6 +95,7 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
                 GlanceOption.Choice(CURRENT, R.string.glance_option_charging_detail_current),
                 GlanceOption.Choice(TEMPERATURE, R.string.glance_option_charging_detail_temperature),
                 GlanceOption.Choice(SESSION, R.string.glance_option_charging_detail_session),
+                GlanceOption.Choice(CHARGER, R.string.glance_option_charging_detail_charger),
             ),
         ),
     )
@@ -118,6 +121,18 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
             subtitle = if (full) null else detail(),
             icon = host.icon(R.drawable.ic_glance_extra_battery_charging),
             tapIntent = batteryTap,
+            live = true,
+        )
+    }
+
+    /** Demo: shown while the moment is plugged in; unplugged for real, the state and percent without readings. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (!moment.has(GlanceWhen.CHARGING)) return null
+        return content() ?: GlanceItem(
+            title = host.string(R.string.glance_system_state_percent, host.string(R.string.glance_system_charging), SystemMeter.level.coerceAtLeast(0)),
+            icon = host.icon(R.drawable.ic_glance_extra_battery_charging),
+            tapIntent = batteryTap,
+            live = true,
         )
     }
 
@@ -133,6 +148,15 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
                 parts.joinToString(" · ").ifEmpty { null }
             }
             TEMPERATURE -> m.tenths.takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_battery_temperature, celsius(it)) }
+            CHARGER -> {
+                val mw = SystemLogic.chargerMilliwatts(m.maxMicroamps, m.maxMicrovolts)
+                if (mw == SystemLogic.UNKNOWN) return null
+                host.string(
+                    R.string.glance_system_charger, watts(mw),
+                    String.format(Locale.getDefault(), "%.0f V", m.maxMicrovolts / 1_000_000f),
+                    String.format(Locale.getDefault(), "%.1f A", m.maxMicroamps / 1_000_000f),
+                )
+            }
             SESSION -> {
                 if (m.sessionLevel < 0) return null
                 val minutes = ((SystemClock.elapsedRealtime() - m.sessionStart) / 60_000L).toInt()
@@ -153,6 +177,7 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
         const val CURRENT = "current"
         const val TEMPERATURE = "temperature"
         const val SESSION = "session"
+        const val CHARGER = "charger"
     }
 }
 
@@ -184,6 +209,12 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
             else -> SystemLogic.milliwatts(m.microamps, m.millivolts).takeIf { it != SystemLogic.UNKNOWN }?.let { watts(it) }
         } ?: return null
         return GlanceItem(title = title, icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
+    }
+
+    /** Demo: shown while the moment is charging; with no reading for real, "Charging" stands in for the number. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (!moment.has(GlanceWhen.CHARGING)) return null
+        return content() ?: GlanceItem(title = host.string(R.string.glance_system_charging), icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
     }
 
     private companion object {

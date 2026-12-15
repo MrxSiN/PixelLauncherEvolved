@@ -100,7 +100,6 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
         ExpressivePage(context)
             .title(ui.string(R.string.settings_page_glance))
-            .description(ui.string(R.string.glance_screen_description))
             .backLabel(ui.string(R.string.app_labels_back))
             .content(column)
             .show()

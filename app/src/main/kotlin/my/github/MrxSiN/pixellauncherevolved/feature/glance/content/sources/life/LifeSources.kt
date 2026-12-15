@@ -275,6 +275,8 @@ class NewAppCard : ItemSource("new_app", Kind.CARD, R.string.glance_life_new_app
         ),
     )
 
+    override val showsFor: Boolean get() = true
+
     @Volatile private var hours = DEFAULT_HOURS
     private val read = Runnable { scan() }
     private val packages = object : BroadcastReceiver() {

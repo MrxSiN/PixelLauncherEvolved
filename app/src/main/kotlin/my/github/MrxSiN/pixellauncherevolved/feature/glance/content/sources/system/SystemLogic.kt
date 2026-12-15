@@ -9,13 +9,23 @@ internal object SystemLogic {
     const val UNKNOWN = Int.MIN_VALUE
 
     /**
-     * Power into the battery in milliwatts, from `BATTERY_PROPERTY_CURRENT_NOW` (µA) and the
+     * Power into the battery in milliwatts, from `BATTERY_PROPERTY_CURRENT_AVERAGE` (µA) and the
      * broadcast's voltage (mV); [UNKNOWN] when either is missing. Devices disagree on the current's
      * sign, so only its size is used: callers ask only while the battery says it is charging.
      */
     fun milliwatts(microamps: Int, millivolts: Int): Int {
         if (microamps == UNKNOWN || microamps == 0 || millivolts <= 0) return UNKNOWN
         return (Math.abs(microamps.toLong()) * millivolts / 1_000_000L).toInt()
+    }
+
+    /**
+     * What the charger can supply, in milliwatts: the broadcast's maximum charging current (µA) times
+     * its maximum charging voltage (µV); [UNKNOWN] when either is missing. A ceiling the charger and
+     * phone agreed on, not what flows now.
+     */
+    fun chargerMilliwatts(maxMicroamps: Int, maxMicrovolts: Int): Int {
+        if (maxMicroamps <= 0 || maxMicrovolts <= 0) return UNKNOWN
+        return (maxMicroamps.toLong() * maxMicrovolts / 1_000_000_000L).toInt()
     }
 
     /** Milliamps from microamps, without the sign ([milliwatts]); [UNKNOWN] passes through. */

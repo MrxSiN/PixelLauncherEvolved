@@ -45,6 +45,9 @@ abstract class GlanceSource(
     /** What this source lets the person choose about its content; Hide after applies to every source besides. */
     open val options: List<GlanceOption> = emptyList()
 
+    /** Whether one of [options] already says how long the content shows ("Show for"): Hide after is then neither offered nor applied. */
+    open val showsFor: Boolean get() = false
+
     /** Set before [start]; valid until [stop]. */
     lateinit var host: GlanceHost
 
@@ -56,6 +59,12 @@ abstract class GlanceSource(
     abstract fun stop()
 
     abstract fun content(): GlanceItem?
+
+    /**
+     * What the settings preview shows at [moment] (Demo): [content], unless what this source shows
+     * follows the phone's own state (plugged in, say), when it follows [moment]'s instead. Main thread.
+     */
+    open fun preview(moment: GlanceMoment): GlanceItem? = content()
 
     /** Main thread: one of the `glance_option_` values changed. Cache what is needed in `@Volatile` fields. */
     open fun onOptionsChanged() {}
@@ -85,6 +94,8 @@ data class GlanceItem(
     val tintIcon: Boolean = true,
     /** A card only: remote views the launcher draws instead of the text template (a hosted app widget). */
     val remoteViews: android.widget.RemoteViews? = null,
+    /** A card only: its text is a reading that ticks (watts, °C), so a change in it updates in place, unanimated. */
+    val live: Boolean = false,
 )
 
 /** What a running source may use. */

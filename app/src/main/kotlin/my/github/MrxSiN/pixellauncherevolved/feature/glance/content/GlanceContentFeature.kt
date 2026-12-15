@@ -201,6 +201,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to it } }.toMap()
         conditions.update(whenOf.values)
         hideOf = running.values.mapNotNull { source ->
+            if (source.showsFor) return@mapNotNull null
             GlanceOptions.hideMinutes(preferences.getString(GlanceOptions.key(source.id, GlanceOptions.HIDE_AFTER), null))
                 .takeIf { it > 0 }?.let { source.id to it }
         }.toMap()
@@ -299,7 +300,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         for (source in active) {
             if (!moment.holds(whens[source.id])) continue
             runCatching {
-                val item = source.content() ?: return@runCatching
+                val item = source.preview(moment) ?: return@runCatching
                 val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
                     cards += targets.card(id, item)

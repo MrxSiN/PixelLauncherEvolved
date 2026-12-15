@@ -20,7 +20,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life
  * one screen on/off receiver, and, for the battery users, one `ACTION_BATTERY_CHANGED` receiver.
  *
  * While the phone is plugged in and the screen is on, every [SAMPLE_MILLIS] the thread reads
- * `BATTERY_PROPERTY_CURRENT_NOW` and `computeChargeTimeRemaining` (Binder calls, so never on the
+ * `BATTERY_PROPERTY_CURRENT_AVERAGE` (`CURRENT_NOW` where the device has no average) and `computeChargeTimeRemaining` (Binder calls, so never on the
  * main thread). With the screen off or unplugged nothing runs between broadcasts.
  *
  * Every field is written on the thread and read anywhere; users hear of each change on the thread
@@ -45,6 +45,9 @@ internal object SystemMeter {
     @Volatile var tenths = SystemLogic.UNKNOWN; private set
     /** Signed as the device reports it; see [SystemLogic.milliwatts]. */
     @Volatile var microamps = SystemLogic.UNKNOWN; private set
+    /** The charger's agreed maximum current (µA) and voltage (µV), from the broadcast; 0 when it gives none. */
+    @Volatile var maxMicroamps = 0; private set
+    @Volatile var maxMicrovolts = 0; private set
     /** Android's estimate of when charging ends, wall-clock ms; 0 when it has none. */
     @Volatile var fullAt = 0L; private set
     /** The plug-in this process saw: its level and elapsed-realtime start; -1 when it was plugged before it watched. */
@@ -75,8 +78,11 @@ internal object SystemMeter {
                 return
             }
             val manager = context?.getSystemService(BatteryManager::class.java)
-            val current = runCatching { manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }
-                .onFailure { logger?.warn("Battery current could not be read", it) }.getOrNull()
+            // The average is steadier than the instant reading, which swings by half an amp between samples.
+            val current = runCatching {
+                manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)?.takeIf { it != Int.MIN_VALUE && it != 0 }
+                    ?: manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+            }.onFailure { logger?.warn("Battery current could not be read", it) }.getOrNull()
             val remaining = runCatching { manager?.computeChargeTimeRemaining() }.getOrNull() ?: -1L
             val now = current?.takeIf { it != Int.MIN_VALUE } ?: SystemLogic.UNKNOWN
             // Rounded to the minute so the shown "full by" time does not wobble every sample.
@@ -153,6 +159,8 @@ internal object SystemMeter {
         status = BatteryManager.BATTERY_STATUS_UNKNOWN
         millivolts = SystemLogic.UNKNOWN
         tenths = SystemLogic.UNKNOWN
+        maxMicroamps = 0
+        maxMicrovolts = 0
         microamps = SystemLogic.UNKNOWN
         fullAt = 0L
         sessionLevel = -1
@@ -167,6 +175,8 @@ internal object SystemMeter {
         val nowStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
         val nowVolts = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1).takeIf { it > 0 } ?: SystemLogic.UNKNOWN
         val nowTenths = if (intent.hasExtra(BatteryManager.EXTRA_TEMPERATURE)) intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) else SystemLogic.UNKNOWN
+        val nowMaxAmps = intent.getIntExtra(EXTRA_MAX_CHARGING_CURRENT, 0)
+        val nowMaxVolts = intent.getIntExtra(EXTRA_MAX_CHARGING_VOLTAGE, 0)
         val first = level < 0
         if (nowPlugged != 0 && plugged == 0 && !first) {
             sessionLevel = nowLevel
@@ -174,12 +184,15 @@ internal object SystemMeter {
         } else if (nowPlugged == 0) {
             sessionLevel = -1
         }
-        val changed = nowLevel != level || nowPlugged != plugged || nowStatus != status || nowVolts != millivolts || nowTenths != tenths
+        val changed = nowLevel != level || nowPlugged != plugged || nowStatus != status || nowVolts != millivolts || nowTenths != tenths ||
+            nowMaxAmps != maxMicroamps || nowMaxVolts != maxMicrovolts
         level = nowLevel
         plugged = nowPlugged
         status = nowStatus
         millivolts = nowVolts
         tenths = nowTenths
+        maxMicroamps = nowMaxAmps
+        maxMicrovolts = nowMaxVolts
         if (changed) notifyUsers()
         sample.run()
     }
@@ -190,4 +203,11 @@ internal object SystemMeter {
     }
 
     private const val SAMPLE_MILLIS = 5_000L
+
+    /**
+     * `BatteryManager.EXTRA_MAX_CHARGING_CURRENT` / `_VOLTAGE` (µA, µV): framework keys of the
+     * battery broadcast since Android 6, hidden from the SDK, so named here.
+     */
+    private const val EXTRA_MAX_CHARGING_CURRENT = "max_charging_current"
+    private const val EXTRA_MAX_CHARGING_VOLTAGE = "max_charging_voltage"
 }

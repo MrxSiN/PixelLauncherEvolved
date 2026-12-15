@@ -47,6 +47,7 @@ internal class GlanceTargets(private val component: ComponentName) {
     }
 
     private fun build(id: String, item: GlanceItem): SmartspaceTarget {
+        if (item.live) liveIds += id else liveIds -= id
         val header = SmartspaceAction.Builder("${id}_header", item.title.toString())
             .setSubtitle(item.subtitle)
             .setIcon(item.icon)
@@ -167,8 +168,14 @@ internal class GlanceTargets(private val component: ComponentName) {
         return builder.build()
     }
 
-    private companion object {
-        const val UI_TEMPLATE_DEFAULT = "UI_TEMPLATE_DEFAULT"
-        const val FEATURE_UNDEFINED = "FEATURE_UNDEFINED"
+    companion object {
+        /** Ids of the cards last built from a [GlanceItem.live] item; each id is one source's, so a set is enough. */
+        private val liveIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** Whether [target] is one of this module's [GlanceItem.live] cards. */
+        fun live(target: SmartspaceTarget): Boolean = target.smartspaceTargetId in liveIds
+
+        private const val UI_TEMPLATE_DEFAULT = "UI_TEMPLATE_DEFAULT"
+        private const val FEATURE_UNDEFINED = "FEATURE_UNDEFINED"
     }
 }

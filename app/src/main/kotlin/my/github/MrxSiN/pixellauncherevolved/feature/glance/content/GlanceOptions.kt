@@ -63,8 +63,8 @@ internal object GlanceOptions {
     /** Shared by the calendar card and the next-event extra. */
     val calendars = GlanceOption(CALENDARS, R.string.glance_option_calendars_title, GlanceOption.Type.CALENDAR, R.string.glance_option_calendars_all)
 
-    /** Every option [source] shows in settings: its own, then Hide after. */
-    fun of(source: GlanceSource): List<GlanceOption> = source.options + hideAfter
+    /** Every option [source] shows in settings: its own, then Hide after unless its own already say how long ([GlanceSource.showsFor]). */
+    fun of(source: GlanceSource): List<GlanceOption> = if (source.showsFor) source.options else source.options + hideAfter
 
     /** A stored whole number, or [default] for absent, unreadable or not above 0. */
     fun number(value: String?, default: Int): Int = value?.toIntOrNull()?.takeIf { it > 0 } ?: default

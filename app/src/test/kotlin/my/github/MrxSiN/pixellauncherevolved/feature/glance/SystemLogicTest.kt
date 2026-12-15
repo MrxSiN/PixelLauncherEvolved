@@ -21,6 +21,14 @@ class SystemLogicTest {
     }
 
     @Test
+    fun chargerPowerIsMaxCurrentTimesMaxVoltage() {
+        // A Pixel on its 9 V, 2.2 A profile: 19.8 W.
+        assertEquals(19_800, SystemLogic.chargerMilliwatts(2_200_000, 9_000_000))
+        assertEquals(SystemLogic.UNKNOWN, SystemLogic.chargerMilliwatts(0, 9_000_000))
+        assertEquals(SystemLogic.UNKNOWN, SystemLogic.chargerMilliwatts(2_200_000, 0))
+    }
+
+    @Test
     fun problemPicksSignInOverNoInternet() {
         assertEquals(SystemLogic.PROBLEM_NONE, SystemLogic.problem(false, false, false))
         assertEquals(SystemLogic.PROBLEM_NONE, SystemLogic.problem(true, true, false))

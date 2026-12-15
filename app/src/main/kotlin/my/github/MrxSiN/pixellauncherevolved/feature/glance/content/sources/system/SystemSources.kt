@@ -68,6 +68,7 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
             subtitle = tenths.takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_battery_temperature, celsius(it)) },
             icon = host.icon(R.drawable.ic_glance_thermostat),
             tapIntent = batteryTap,
+            live = true,
         )
     }
 
