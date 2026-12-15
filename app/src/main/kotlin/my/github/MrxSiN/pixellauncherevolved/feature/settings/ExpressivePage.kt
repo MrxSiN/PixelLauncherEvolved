@@ -125,6 +125,16 @@ class ExpressivePage(private val context: Context) {
             // every page here lays out its own margins, the same as in a window of its own.
             setPadding(0, list.paddingTop, 0, list.paddingBottom + dp(24f))
             addView(column)
+            // Part of this view starts under the screen's bottom edge until the title bar collapses,
+            // and only a scroll collapses it. Content that fits would never scroll, leaving its last
+            // rows out of reach: a little more than fits always lets a drag collapse the bar.
+            // ScrollView takes a drag that starts on a clickable row only when canScrollVertically
+            // says it can scroll, which measures against the whole height, bottom padding included,
+            // and from two pixels on: so the content reaches past that padding by two.
+            addOnLayoutChangeListener { view, _, top, _, bottom, _, _, _, _ ->
+                val fit = bottom - top - view.paddingTop + 2
+                if (column.minimumHeight != fit) column.post { column.minimumHeight = fit }
+            }
         }
         holder.addView(scroll, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         PageHost.onLeave(screen, onClose)
