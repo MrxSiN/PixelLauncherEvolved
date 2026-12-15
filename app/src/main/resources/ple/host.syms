@@ -383,6 +383,7 @@ N	cellY
 N	chances
 N	changeListeners
 N	changed
+N	charger
 N	charging
 N	charging_speed
 N	checking
@@ -865,6 +866,8 @@ N	materialColorPrimary
 N	material_ic_edit_black_24dp
 N	maxSize
 N	maxWidth
+N	max_charging_current
+N	max_charging_voltage
 N	max_depth_blur_radius_enhanced
 N	max_height
 N	message
