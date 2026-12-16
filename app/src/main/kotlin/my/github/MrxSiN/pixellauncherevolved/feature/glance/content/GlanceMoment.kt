@@ -1,5 +1,9 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance.content
 
+import java.util.TimeZone
+
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.cards.GlanceCardTimes
+
 /**
  * A state of the phone for the settings preview to show At a Glance in: everything "When to show"
  * ([GlanceWhen]) reads. The preview builds its list for a moment the person picks, so each choice
@@ -9,13 +13,16 @@ data class GlanceMoment(
     val minuteOfDay: Int,
     /** 0 Sunday to 6 Saturday; -1 any day. */
     val dayOfWeek: Int = -1,
-    val music: Boolean = false,
-    val headphones: Boolean = false,
-    val charging: Boolean = false,
-    val wifi: Boolean = false,
-    val mobile: Boolean = false,
+    /** The [GlanceWhen.stateValues] that hold, as [GlanceWhen.bit]s. */
+    val state: Int = 0,
 ) {
-    fun holds(value: String?): Boolean = GlanceWhen.holds(value, minuteOfDay, music, charging, wifi, mobile, headphones, dayOfWeek)
+    fun holds(value: String?): Boolean = GlanceWhen.holds(value, minuteOfDay, state, dayOfWeek)
+
+    /** Whether the state [value] ([GlanceWhen.stateValues]) holds. */
+    fun has(value: String): Boolean = state and GlanceWhen.bit(value) != 0
+
+    /** This moment's time of day today, as epoch milliseconds: what a time-dependent source calls "now" in the preview. */
+    fun millis(): Long = GlanceCardTimes.atMinute(System.currentTimeMillis(), minuteOfDay, TimeZone.getDefault())
 
     companion object {
         /** A minute well inside each part of the day, for the preview's time choices. */

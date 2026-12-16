@@ -43,6 +43,17 @@
   },
   {
    "kind": "provider",
+   "name": ".glance.LifeProvider",
+   "authorities": "${applicationId}.life",
+   "exported": "true"
+  },
+  {
+   "kind": "service",
+   "name": ".glance.VisualizerService",
+   "exported": "true"
+  },
+  {
+   "kind": "provider",
    "name": ".update.UpdateProvider",
    "authorities": "${applicationId}.update",
    "exported": "true"
@@ -1020,6 +1031,40 @@
    ],
    "preferences": false
   },
+  "feature/glance/content/sources/life/LifeSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/life/MediaSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/life/RemoteSources.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "contentResolver.call",
+    "getSystemService"
+   ],
+   "preferences": false
+  },
   "feature/glance/content/sources/more/NotificationFeed.kt": {
    "host_classes": [
     "com.android.launcher3.notification.NotificationListener"
@@ -1040,6 +1085,28 @@
    "host_classes": [
     "com.google.android.apps.wellbeing"
    ],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/system/SystemMeter.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/system/SystemSources.kt": {
+   "host_classes": [],
    "host_members": [],
    "hooks": 0,
    "threads": 0,
@@ -1849,6 +1916,17 @@
    "binder": [],
    "preferences": true
   },
+  "feature/settings/GlanceAddSheet.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
   "feature/settings/GlanceSourceDialog.kt": {
    "host_classes": [],
    "host_members": [],
@@ -2136,6 +2214,17 @@
    "threads": 0,
    "root": true,
    "binder": [],
+   "preferences": false
+  },
+  "glance/LifeProvider.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
    "preferences": false
   },
   "hook/ApplicationStartup.kt": {

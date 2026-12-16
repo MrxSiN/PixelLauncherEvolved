@@ -3,6 +3,7 @@ package my.github.MrxSiN.pixellauncherevolved.feature.glance
 import java.time.ZoneId
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.extras.GlanceExtraLogic
@@ -15,6 +16,19 @@ class GlanceExtraLogicTest {
         assertEquals(33, GlanceExtraLogic.percent(1, 3))
         assertEquals(-1, GlanceExtraLogic.percent(-1, 100))
         assertEquals(-1, GlanceExtraLogic.percent(10, 0))
+    }
+
+    @Test
+    fun previewPercentAgreesWithTheMomentsLowBattery() {
+        val LOW = 15
+        // Low: the real level when it is low, else a low stand-in.
+        assertEquals(9, GlanceExtraLogic.previewPercent(9, true, LOW))
+        assertEquals(LOW, GlanceExtraLogic.previewPercent(80, true, LOW))
+        assertEquals(LOW, GlanceExtraLogic.previewPercent(-1, true, LOW))
+        // Not low: the real level when it is not low, else a normal stand-in.
+        assertEquals(80, GlanceExtraLogic.previewPercent(80, false, LOW))
+        assertTrue(GlanceExtraLogic.previewPercent(9, false, LOW) > LOW)
+        assertTrue(GlanceExtraLogic.previewPercent(-1, false, LOW) > LOW)
     }
 
     @Test

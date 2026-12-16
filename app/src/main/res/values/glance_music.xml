@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="glance_music_art">60dp</dimen>
+    <dimen name="glance_music_side">12dp</dimen>
+
+    <!-- A soft shadow, as Pixel's own At a Glance text has, readable on light and dark wallpapers. -->
+    <!-- Scrolls once when selected (MusicVisualizer.marquee), then rests at its start, faded at the edge. -->
+    <style name="GlanceMusicText.Scroll">
+        <item name="android:ellipsize">marquee</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:marqueeRepeatLimit">1</item>
+        <item name="android:requiresFadingEdge">horizontal</item>
+    </style>
+
+    <style name="GlanceMusicText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:shadowColor">#33000000</item>
+        <item name="android:shadowRadius">4</item>
+        <item name="android:shadowDy">1</item>
+    </style>
+</resources>

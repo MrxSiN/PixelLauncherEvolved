@@ -24,6 +24,13 @@ class GlanceCardTimesTest {
     }
 
     @Test
+    fun atMinuteIsThatTimeOnThatDay() {
+        assertEquals(day0 + 19 * hour, GlanceCardTimes.atMinute(day0 + 3 * hour + 17 * GlanceCardTimes.MINUTE, 19 * 60, utc))
+        assertEquals(day0 + 14 * hour + 5 * GlanceCardTimes.MINUTE, GlanceCardTimes.atMinute(day0 + 23 * hour, 14 * 60 + 5, utc))
+        assertEquals(day0, GlanceCardTimes.atMinute(day0 + 9 * hour, 0, utc))
+    }
+
+    @Test
     fun boundaries() {
         assertEquals(day0 + 22 * hour, GlanceCardTimes.nextGreetingChange(day0 + 21 * hour, utc))
         assertEquals(day0 + 27 * hour, GlanceCardTimes.nextGreetingChange(day0 + 23 * hour, utc))

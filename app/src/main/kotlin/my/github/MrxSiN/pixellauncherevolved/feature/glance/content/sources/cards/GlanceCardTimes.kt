@@ -32,6 +32,12 @@ internal object GlanceCardTimes {
 
     fun startOfDay(now: Long, zone: TimeZone): Long = day(now, zone).timeInMillis
 
+    /** [minuteOfDay] on the day of [now], as epoch milliseconds: the preview's "now" for a chosen time. */
+    fun atMinute(now: Long, minuteOfDay: Int, zone: TimeZone): Long = day(now, zone).apply {
+        set(Calendar.HOUR_OF_DAY, minuteOfDay / 60)
+        set(Calendar.MINUTE, minuteOfDay % 60)
+    }.timeInMillis
+
     fun nextMidnight(now: Long, zone: TimeZone): Long =
         day(now, zone).apply { add(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
 
