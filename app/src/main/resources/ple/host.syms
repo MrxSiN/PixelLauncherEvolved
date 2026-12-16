@@ -430,6 +430,7 @@ N	completeDelete
 N	component
 N	componentName
 N	computeSectionName
+N	config_lowBatteryWarningLevel
 N	config_wallpaperMaxScale
 N	connectivity
 N	container
@@ -727,6 +728,7 @@ N	initiateSplitSelect
 N	insertNewWorkspaceScreen
 N	insets
 N	int
+N	integer
 N	inv
 N	invoke
 N	isFixedLandscape
