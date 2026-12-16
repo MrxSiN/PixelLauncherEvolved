@@ -38,8 +38,15 @@ internal class GlanceTargets(private val component: ComponentName) {
      */
     fun card(id: String, item: GlanceItem): SmartspaceTarget {
         built[id]?.let { if (it.item === item) return it.target }
+        if (item.live) liveIds += id else liveIds -= id
         return build(id, item).also { built[id] = Built(item, it) }
     }
+
+    /**
+     * [item] as a card for the settings preview: built afresh and remembered nowhere, so showing what
+     * a source would do at another moment never replaces the home screen's card for it.
+     */
+    fun sample(id: String, item: GlanceItem): SmartspaceTarget = build(id, item)
 
     /** A source stopped: its last card is let go. */
     fun forget(id: String) {
@@ -47,7 +54,6 @@ internal class GlanceTargets(private val component: ComponentName) {
     }
 
     private fun build(id: String, item: GlanceItem): SmartspaceTarget {
-        if (item.live) liveIds += id else liveIds -= id
         val header = SmartspaceAction.Builder("${id}_header", item.title.toString())
             .setSubtitle(item.subtitle)
             .setIcon(item.icon)

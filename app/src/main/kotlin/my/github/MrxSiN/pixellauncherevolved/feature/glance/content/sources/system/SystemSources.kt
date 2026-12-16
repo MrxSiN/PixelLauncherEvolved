@@ -12,9 +12,11 @@ import android.text.format.Formatter
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 
 /**
  * "Phone is warm" or "Phone is hot": at Android's MODERATE thermal status or above
@@ -197,13 +199,22 @@ class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance
     override fun content(): GlanceItem? {
         val problem = shown
         if (problem == SystemLogic.PROBLEM_NONE) return null
-        return GlanceItem(
-            title = host.string(if (problem == SystemLogic.PROBLEM_SIGN_IN) R.string.glance_system_sign_in else R.string.glance_system_no_internet),
-            subtitle = host.string(if (wifi) R.string.glance_short_wifi else R.string.glance_short_mobile),
-            icon = host.icon(R.drawable.ic_glance_cloud_off),
-            tapIntent = Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        return item(problem, wifi)
     }
+
+    /** Demo: shown while the moment is offline (the real problem when there is one, else "No internet"), over the moment's Wi-Fi or mobile. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (!moment.has(GlanceWhen.OFFLINE)) return null
+        val problem = shown.takeIf { it != SystemLogic.PROBLEM_NONE } ?: SystemLogic.PROBLEM_NO_INTERNET
+        return item(problem, moment.has(GlanceWhen.WIFI) || (!moment.has(GlanceWhen.MOBILE) && wifi))
+    }
+
+    private fun item(problem: Int, onWifi: Boolean) = GlanceItem(
+        title = host.string(if (problem == SystemLogic.PROBLEM_SIGN_IN) R.string.glance_system_sign_in else R.string.glance_system_no_internet),
+        subtitle = host.string(if (onWifi) R.string.glance_short_wifi else R.string.glance_short_mobile),
+        icon = host.icon(R.drawable.ic_glance_cloud_off),
+        tapIntent = Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 
     private companion object {
         const val DEBOUNCE_MILLIS = 5_000L

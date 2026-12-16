@@ -303,12 +303,12 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 val item = source.preview(moment) ?: return@runCatching
                 val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
-                    cards += targets.card(id, item)
+                    cards += targets.sample(id, item)
                     if (before?.contains(source.id) == true) lead++
                 } else {
                     extras += id to item
                 }
-            }
+            }.onFailure { host.logger.warn("At a Glance source ${source.id} failed in the preview", it) }
         }
         return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
     }

@@ -22,6 +22,7 @@ import java.util.TimeZone
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
@@ -196,14 +197,19 @@ class WorldClockExtra : ItemSource("world_clock", Kind.EXTRA, R.string.glance_li
 
     private fun refresh() {
         val z = zone ?: return publish(null)
-        val time = ZonedDateTime.now(z)
+        publish(item(z, ZonedDateTime.now(z)))
+    }
+
+    /** Demo: the city's time when it is the moment's time of day here. */
+    override fun preview(moment: GlanceMoment): GlanceItem? =
+        zone?.let { z -> item(z, java.time.Instant.ofEpochMilli(moment.millis()).atZone(z)) }
+
+    private fun item(z: ZoneId, time: ZonedDateTime): GlanceItem {
         val format = if (DateFormat.is24HourFormat(host.context)) "%02d:%02d" else "%d:%02d"
         val hour = if (DateFormat.is24HourFormat(host.context)) time.hour else (time.hour + 11) % 12 + 1
-        publish(
-            GlanceItem(
-                title = "${LifeLogic.city(z.id)} ${String.format(format, hour, time.minute)}",
-                icon = host.icon(R.drawable.ic_glance_world),
-            ),
+        return GlanceItem(
+            title = "${LifeLogic.city(z.id)} ${String.format(format, hour, time.minute)}",
+            icon = host.icon(R.drawable.ic_glance_world),
         )
     }
 

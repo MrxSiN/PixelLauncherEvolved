@@ -11,6 +11,7 @@ import java.util.Date
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 
 /**
@@ -51,10 +52,15 @@ class TimeExtra : GlanceSource("time", Kind.EXTRA, R.string.glance_extra_time_ti
     override fun content(): GlanceItem? {
         val shown = text
         if (shown.isEmpty()) return null
-        return GlanceItem(
-            title = shown,
-            icon = host.icon(R.drawable.ic_glance_extra_time),
-            tapIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        return item(shown)
     }
+
+    /** Demo: the time the moment names. */
+    override fun preview(moment: GlanceMoment): GlanceItem = item(DateFormat.getTimeFormat(host.context).format(Date(moment.millis())))
+
+    private fun item(shown: String) = GlanceItem(
+        title = shown,
+        icon = host.icon(R.drawable.ic_glance_extra_time),
+        tapIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 }

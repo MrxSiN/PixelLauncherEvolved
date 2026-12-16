@@ -17,8 +17,10 @@ import java.util.TimeZone
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.cards.GlanceCardTimes
 import my.github.MrxSiN.pixellauncherevolved.glance.LifeWire
 
@@ -140,9 +142,9 @@ class SunExtra : RemoteSource("sun", Kind.EXTRA, R.string.glance_life_sun_title,
     override val options = listOf(GlanceOption(PLACE, R.string.glance_option_place, GlanceOption.Type.TEXT, R.string.glance_option_place_hint))
 
     /** The place answered for [placeName]; kept so each sunrise or sunset needs no request. */
-    private var placeName: String? = null
-    private var latitude = 0.0
-    private var longitude = 0.0
+    @Volatile private var placeName: String? = null
+    @Volatile private var latitude = 0.0
+    @Volatile private var longitude = 0.0
 
     /** Only the sun's next event needs a new answer, not the place. */
     override val every: Long = 6 * 60 * 60_000L
@@ -162,20 +164,30 @@ class SunExtra : RemoteSource("sun", Kind.EXTRA, R.string.glance_life_sun_title,
 
     /** Worker thread. */
     private fun build(): GlanceItem? {
-        if (placeName == null) return null
         val now = System.currentTimeMillis()
-        val today = LocalDate.now(ZoneId.systemDefault())
-        val events = listOfNotNull(
+        val event = upcoming(now) ?: return null
+        runOnWorker(next, event.first - now + 1_000L)
+        return item(event)
+    }
+
+    /** Demo: the next sunrise or sunset after the moment's time of day, once the place is known. */
+    override fun preview(moment: GlanceMoment): GlanceItem? = upcoming(moment.millis())?.let(::item)
+
+    /** The next sun event after [now] as its time and whether it is a sunrise. */
+    private fun upcoming(now: Long): Pair<Long, Boolean>? {
+        if (placeName == null) return null
+        val today = java.time.Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+        return listOfNotNull(
             LifeLogic.sun(today, latitude, longitude, true)?.let { it to true },
             LifeLogic.sun(today, latitude, longitude, false)?.let { it to false },
             LifeLogic.sun(today.plusDays(1), latitude, longitude, true)?.let { it to true },
-        ).filter { it.first > now }.minByOrNull { it.first } ?: return null
-        runOnWorker(next, events.first - now + 1_000L)
-        return GlanceItem(
-            title = host.string(if (events.second) R.string.glance_life_sunrise else R.string.glance_life_sunset, clock(events.first)),
-            icon = host.icon(R.drawable.ic_glance_greeting),
-        )
+        ).filter { it.first > now }.minByOrNull { it.first }
     }
+
+    private fun item(event: Pair<Long, Boolean>) = GlanceItem(
+        title = host.string(if (event.second) R.string.glance_life_sunrise else R.string.glance_life_sunset, clock(event.first)),
+        icon = host.icon(R.drawable.ic_glance_greeting),
+    )
 
     private companion object {
         const val PLACE = "place"
@@ -274,5 +286,11 @@ class HeadphoneBatteryExtra : RemoteSource("headphone_battery", Kind.EXTRA, R.st
             title = host.string(R.string.glance_life_buds_level, names[low], levels[low]),
             icon = host.icon(R.drawable.ic_glance_headphones),
         )
+    }
+
+    /** Demo: shown while the moment has headphones connected: the real reading, else the source's name over the headphones icon. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (!moment.has(GlanceWhen.HEADPHONES)) return null
+        return content() ?: GlanceItem(title = host.string(R.string.glance_life_buds_title), icon = host.icon(R.drawable.ic_glance_headphones))
     }
 }

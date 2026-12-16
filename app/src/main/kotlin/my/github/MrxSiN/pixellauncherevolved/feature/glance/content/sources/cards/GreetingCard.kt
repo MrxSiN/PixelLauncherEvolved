@@ -11,6 +11,7 @@ import java.util.TimeZone
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
@@ -60,8 +61,12 @@ class GreetingCard : GlanceSource("greeting", Kind.CARD, R.string.glance_card_gr
         host.changed()
     }
 
-    override fun content(): GlanceItem {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    override fun content(): GlanceItem = greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+
+    /** Demo: the greeting for the moment's time of day. */
+    override fun preview(moment: GlanceMoment): GlanceItem = greeting(moment.minuteOfDay / 60)
+
+    private fun greeting(hour: Int): GlanceItem {
         val text = when (GlanceCardTimes.greetingPeriod(hour)) {
             0 -> R.string.glance_card_greeting_morning
             1 -> R.string.glance_card_greeting_afternoon

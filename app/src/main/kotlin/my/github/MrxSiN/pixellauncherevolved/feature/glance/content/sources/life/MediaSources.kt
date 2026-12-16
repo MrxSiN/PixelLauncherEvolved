@@ -29,8 +29,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 
 /**
@@ -269,6 +271,9 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
 
     protected fun byline(track: MediaWatch.Track): String = track.artist?.let { host.string(R.string.glance_life_music_byline, it, track.app) } ?: track.app.toString()
 
+    /** Demo: a plain music item for when nothing is playing for real, named by [title]. */
+    protected fun standIn(@androidx.annotation.StringRes title: Int) = GlanceItem(title = host.string(title), icon = host.icon(R.drawable.ic_glance_music))
+
     protected fun openApp(track: MediaWatch.Track): Intent? = if (track.open == null) launch(track.pkg) else null
 
     /**
@@ -389,6 +394,12 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
         super.onStop()
     }
 
+    /** Demo: shown while the moment has music playing: the real card, else the last song as if playing, else a plain card. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (!moment.has(GlanceWhen.MUSIC)) return null
+        return content() ?: MediaWatch.track?.let { card(it, it.app, playing = true, play = null) } ?: standIn(R.string.glance_life_now_playing_title)
+    }
+
     private companion object {
         const val VISUALIZER = "visualizer"
     }
@@ -396,9 +407,14 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
 
 /** The song playing now beside the date, as short as At a Glance allows. */
 class MusicExtra : MediaSource("music", Kind.EXTRA, R.string.glance_life_music_title, R.string.glance_life_music_description) {
-    override fun build(track: MediaWatch.Track): GlanceItem? {
-        if (!track.playing) return null
-        return GlanceItem(title = track.title, icon = host.icon(R.drawable.ic_glance_music), tap = track.open, tapIntent = openApp(track))
+    override fun build(track: MediaWatch.Track): GlanceItem? = if (track.playing) item(track) else null
+
+    private fun item(track: MediaWatch.Track) = GlanceItem(title = track.title, icon = host.icon(R.drawable.ic_glance_music), tap = track.open, tapIntent = openApp(track))
+
+    /** Demo: shown while the moment has music playing: the real item, else the last song as if playing, else a plain one. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (!moment.has(GlanceWhen.MUSIC)) return null
+        return content() ?: MediaWatch.track?.let(::item) ?: standIn(R.string.glance_life_music_title)
     }
 }
 
@@ -449,7 +465,15 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
         if (left <= 0) return null
         host.main.postDelayed(expire, left)
         host.main.post { MusicVisualizer.cardShown(host.main) }
-        return card(track, host.string(R.string.glance_life_resume_caption, track.app), playing = false, play = tap)
+        return card(track, caption(track), playing = false, play = tap)
+    }
+
+    private fun caption(track: MediaWatch.Track) = host.string(R.string.glance_life_resume_caption, track.app)
+
+    /** Demo: hidden while the moment has music playing; otherwise the real card, else the last song as just stopped (nothing without one). */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        if (moment.has(GlanceWhen.MUSIC)) return null
+        return content() ?: MediaWatch.track?.let { card(it, caption(it), playing = false, play = tap) }
     }
 
     private companion object {

@@ -8,9 +8,11 @@ import android.os.BatteryManager
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 
 /**
  * The battery percentage beside the date, with a bolt icon while charging. Rewritten from the
@@ -72,14 +74,30 @@ class BatteryExtra : GlanceSource("battery", Kind.EXTRA, R.string.glance_extra_b
     override fun content(): GlanceItem? {
         val level = percent
         if (level < 0 || level > below) return null
-        return GlanceItem(
-            title = "$level%",
-            icon = host.icon(if (charging) R.drawable.ic_glance_extra_battery_charging else R.drawable.ic_glance_extra_battery),
-            tapIntent = Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        return item(level, charging)
     }
+
+    /** Demo: the moment's charging and low battery states, with the real percent where it agrees with them. */
+    override fun preview(moment: GlanceMoment): GlanceItem? {
+        val level = GlanceExtraLogic.previewPercent(percent, moment.has(GlanceWhen.LOW_BATTERY), lowLevel())
+        return if (level > below) null else item(level, moment.has(GlanceWhen.CHARGING))
+    }
+
+    /** The system's low battery warning level, read from the framework's own resource; settings only. */
+    private fun lowLevel(): Int {
+        val res = android.content.res.Resources.getSystem()
+        val id = res.getIdentifier(LOW_LEVEL, "integer", "android")
+        return if (id != 0) res.getInteger(id) else 0
+    }
+
+    private fun item(level: Int, plugged: Boolean) = GlanceItem(
+        title = "$level%",
+        icon = host.icon(if (plugged) R.drawable.ic_glance_extra_battery_charging else R.drawable.ic_glance_extra_battery),
+        tapIntent = Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
 
     private companion object {
         const val BELOW = "below"
+        const val LOW_LEVEL = "config_lowBatteryWarningLevel"
     }
 }

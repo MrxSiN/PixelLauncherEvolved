@@ -246,7 +246,13 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
     }
 
     private fun setTrying(trying: Boolean) {
-        (parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE)) }
+        // The whole screen's column, so the rows under the Demo controls slide with them instead of jumping.
+        var root = parent as? ViewGroup
+        while (root != null && root.parent !is android.widget.ScrollView) root = root.parent as? ViewGroup
+        (root ?: parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().excludeChildren(pager, true).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE)) }
+        // Switching always plays the pages' change, even when both show the same list.
+        signature = ""
+        shape = ""
         if (trying) {
             // Start from the phone as it is, so the first change is the one the person makes.
             val now = GlancePreview.now() ?: GlanceMoment(minuteNow())
@@ -461,6 +467,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
 
         private var position = 0f
         private var downX = 0f
+        private var downY = 0f
         private var downPosition = 0f
         private var dragging = false
         private var downTime = 0L
@@ -543,22 +550,37 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
             if (changed) place()
         }
 
+        private fun down(event: MotionEvent) {
+            settle?.cancel()
+            downX = event.x
+            downY = event.y
+            downPosition = position
+            downTime = event.eventTime
+            dragging = false
+        }
+
+        /** A sideways drag that passed the slop, more sideways than up or down: the pager's, not the page's or the scroll's. */
+        private fun claim(event: MotionEvent): Boolean {
+            val dx = abs(event.x - downX)
+            if (dragging || dx <= slop || dx <= abs(event.y - downY)) return dragging
+            dragging = true
+            parent.requestDisallowInterceptTouchEvent(true)
+            return true
+        }
+
+        /**
+         * Every touch is the pager's: a page drawn from remote views (a hosted widget, the music card)
+         * would otherwise open its app on a tap, or keep a drag, instead of moving between pages.
+         */
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
+
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    settle?.cancel()
-                    downX = event.x
-                    downPosition = position
-                    downTime = event.eventTime
-                    dragging = false
-                }
+                MotionEvent.ACTION_DOWN -> down(event)
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - downX
-                    if (!dragging && abs(dx) > slop) {
-                        dragging = true
-                        parent.requestDisallowInterceptTouchEvent(true)
-                    }
+                    claim(event)
                     if (dragging) {
                         val last = (pages.size - 1).coerceAtLeast(0).toFloat()
                         var next = downPosition - dx / width

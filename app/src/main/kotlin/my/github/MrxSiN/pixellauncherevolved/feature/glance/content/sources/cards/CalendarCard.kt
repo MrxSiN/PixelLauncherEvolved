@@ -16,6 +16,7 @@ import java.util.TimeZone
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
@@ -166,9 +167,13 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
         host.changed()
     }
 
-    override fun content(): GlanceItem? {
+    override fun content(): GlanceItem? = at(System.currentTimeMillis())
+
+    /** Demo: the event that would show at the moment's time of day. */
+    override fun preview(moment: GlanceMoment): GlanceItem? = at(moment.millis())
+
+    private fun at(now: Long): GlanceItem? {
         val loaded = events ?: return null
-        val now = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
         for (i in loaded.starts.indices) {
             val start = loaded.starts[i]
