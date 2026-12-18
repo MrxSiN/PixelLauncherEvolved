@@ -95,13 +95,10 @@ internal class StackActions(
     }
 
     private fun addWhenSettled(launcher: Any, pending: Any, target: View, attempt: Int) {
-        val itemInfo = Host.clsOrThrow(classLoader, ITEM_INFO)
-        val delegate = Reflect.method(launcher.javaClass, "getAccessibilityDelegate")?.invoke(launcher) ?: error("no accessibility delegate")
-        val findSpace = Reflect.method(Host.clsOrThrow(classLoader, A11Y_DELEGATE), "findSpaceOnWorkspace", itemInfo, IntArray::class.java) ?: error("no findSpaceOnWorkspace")
-        val extra = Reflect.declaredField(Host.clsOrThrow(classLoader, LAYOUT_MANAGER), "EXTRA_EMPTY_SCREEN_IDS").get(null) ?: error("no extra page ids")
-        val contains = Reflect.method(extra.javaClass, "contains", Int::class.javaPrimitiveType!!) ?: error("no IntSet.contains")
-        val screen = findSpace.invoke(delegate, pending, IntArray(2)) as Int
-        if (contains.invoke(extra, screen) == true) {
+        val add = pickerAdd ?: PickerAdd(launcher).also { pickerAdd = it }
+        val delegate = add.delegateOf.invoke(launcher) ?: error("no accessibility delegate")
+        val screen = add.findSpace.invoke(delegate, pending, add.cell) as Int
+        if (add.contains.invoke(add.extraPages, screen) == true) {
             if (attempt >= SETTLE_TRIES) {
                 pendingTarget = 0
                 error("the drag's extra page did not go")
@@ -112,9 +109,25 @@ internal class StackActions(
             }, SETTLE_MS)
             return
         }
-        val add = Reflect.method(launcher.javaClass, "addToWorkspace", itemInfo, Boolean::class.javaPrimitiveType!!, Consumer::class.java)
+        add.addToWorkspace.invoke(launcher, pending, false, NO_RESULT)
+    }
+
+    /** The launcher members a widget dropped from the picker is added with, found on the first such drop and kept. */
+    private var pickerAdd: PickerAdd? = null
+
+    private inner class PickerAdd(launcher: Any) {
+        private val itemInfo = Host.clsOrThrow(classLoader, ITEM_INFO)
+        val delegateOf = Reflect.method(launcher.javaClass, "getAccessibilityDelegate") ?: error("no getAccessibilityDelegate")
+        val findSpace = Reflect.method(Host.clsOrThrow(classLoader, A11Y_DELEGATE), "findSpaceOnWorkspace", itemInfo, IntArray::class.java)
+            ?: error("no findSpaceOnWorkspace")
+        val extraPages: Any = Reflect.declaredField(Host.clsOrThrow(classLoader, LAYOUT_MANAGER), "EXTRA_EMPTY_SCREEN_IDS").get(null)
+            ?: error("no extra page ids")
+        val contains = Reflect.method(extraPages.javaClass, "contains", Int::class.javaPrimitiveType!!) ?: error("no IntSet.contains")
+        val addToWorkspace = Reflect.method(launcher.javaClass, "addToWorkspace", itemInfo, Boolean::class.javaPrimitiveType!!, Consumer::class.java)
             ?: error("no addToWorkspace")
-        add.invoke(launcher, pending, false, Consumer<Any?> { })
+
+        /** The cell `findSpaceOnWorkspace` writes into; only the page it returns is read. */
+        val cell = IntArray(2)
     }
 
     /** The next widget the launcher adds joins [target]'s stack, for a while. */
@@ -308,6 +321,9 @@ internal class StackActions(
         const val LAYOUT_MANAGER = "com.android.launcher3.WorkspaceLayoutManager"
         const val SETTLE_MS = 100L
         const val SETTLE_TRIES = 30
+
+        /** The add's result callback: the widget joining is followed at `completeAddAppWidget` instead. */
+        val NO_RESULT = Consumer<Any?> { }
         const val PICK_WINDOW_MS = 10 * 60 * 1000L
         const val REASON = "pixel_launcher_evolved_widget_stack"
     }

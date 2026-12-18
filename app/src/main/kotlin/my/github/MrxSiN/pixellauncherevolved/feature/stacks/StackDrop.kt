@@ -90,6 +90,8 @@ internal class StackDrop(
     private val point = FloatArray(2)
     private val pointArgs = arrayOf<Any?>(point)
     private val mapArgs = arrayOf<Any?>(null, point)
+    private val noDragModeArgs = arrayOf<Any?>(DRAG_MODE_NONE)
+    private val noLayoutArgs = arrayOf<Any?>(null)
     private val frame = DropFrame()
 
     /** A widget under the drag, waiting out [StackMotion.HOVER_DWELL_MS] before it is offered the stack. */
@@ -135,8 +137,8 @@ internal class StackDrop(
             if (target == null && candidate == null) {
                 // As the launcher does when an icon starts making a folder: no reorder,
                 // no drop outline, the page's items back where they were.
-                setDragMode.invoke(workspace, DRAG_MODE_NONE)
-                setCurrentDropLayout.invoke(workspace, null)
+                Invoke.with(setDragMode, workspace, noDragModeArgs)
+                Invoke.with(setCurrentDropLayout, workspace, noLayoutArgs)
             }
             target?.let(::settle)
             target = null

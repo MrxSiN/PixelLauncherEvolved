@@ -32,7 +32,7 @@ import my.github.MrxSiN.pixellauncherevolved.core.ExpressiveMotion
  * hide the dots, and so does a page or widget still scaling in as the home screen
  * comes back (after an unlock); a fading one fades them, and a widget whose content
  * has not arrived yet has none. The overlay is not drawn again when those views
- * animate, so the dots look at them once a frame ([StackIndicator.look]) and redraw
+ * animate, so the dots look at them once a frame ([StackIndicator.changed]) and redraw
  * only when something changed.
  */
 internal class StackIndicators {
@@ -105,13 +105,10 @@ internal class StackIndicator : Drawable() {
      * the items view's and the widget's own scale and alpha (animated when the home screen
      * comes back, as after an unlock), and whether the widget has its content yet.
      */
-    private var lastLook = Float.NaN
+    private val seen = FloatArray(LOOKS).apply { fill(Float.NaN) }
     private val frame = android.view.ViewTreeObserver.OnPreDrawListener {
-        val now = look()
-        if (now != lastLook) {
-            lastLook = now
-            invalidateSelf()
-        }
+        // Nothing to draw at rest with Stack dots set to show only while swiping.
+        if ((strength > 0f || held) && changed()) invalidateSelf()
         true
     }
 
@@ -134,7 +131,7 @@ internal class StackIndicator : Drawable() {
         this.anchor = anchor
         this.container = container
         memberIds = stack.members.copyOf()
-        lastLook = Float.NaN
+        seen.fill(Float.NaN)
         count = stack.members.size
         shown = stack.shown
         progress = 0f
@@ -258,14 +255,26 @@ internal class StackIndicator : Drawable() {
         canvas.drawRoundRect(pill, dot / 2, dot / 2, paint)
     }
 
-    /** A number that changes when anything [draw] reads off the views changes; read once per frame. */
-    private fun look(): Float {
-        val anchor = anchor ?: return 0f
-        val page = page ?: return 0f
-        val container = container ?: return 0f
+    /** Whether anything [draw] reads off the views has changed since the last frame; nothing is allocated. */
+    private fun changed(): Boolean {
+        val anchor = anchor ?: return false
+        val page = page ?: return false
+        val container = container ?: return false
         val content = (anchor as? ViewGroup)?.let { if (it.childCount == 0) null else it.getChildAt(0) }
-        return page.scaleX + 3f * page.alpha + 5f * container.scaleX + 7f * container.alpha + 11f * anchor.scaleX +
-            13f * anchor.alpha + 17f * (content?.scaleX ?: -1f) + 19f * (content?.alpha ?: -1f)
+        var moved = see(0, page.scaleX)
+        moved = see(1, page.alpha) || moved
+        moved = see(2, container.scaleX) || moved
+        moved = see(3, container.alpha) || moved
+        moved = see(4, anchor.scaleX) || moved
+        moved = see(5, anchor.alpha) || moved
+        moved = see(6, content?.scaleX ?: -1f) || moved
+        return see(7, content?.alpha ?: -1f) || moved
+    }
+
+    private fun see(at: Int, value: Float): Boolean {
+        if (seen[at] == value) return false
+        seen[at] = value
+        return true
     }
 
     override fun setAlpha(alpha: Int) = Unit
@@ -286,6 +295,9 @@ internal class StackIndicator : Drawable() {
         const val DIM_ALPHA = 140
         const val MODE_ALWAYS = 1
         const val MODE_SWIPING = 2
+
+        /** How many view values [changed] follows. */
+        const val LOOKS = 8
 
     }
 }
