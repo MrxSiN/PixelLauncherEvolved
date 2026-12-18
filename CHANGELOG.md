@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Widget stacks: a stack could vanish after a swipe.** A widget the stack had hidden was left
+  transparent, and the launcher can hand that same view to the next home screen bind (a Mode switch),
+  where it stayed invisible. Every hidden widget is now put back as the launcher left it before a bind
+  and whenever it leaves the stack's keeping, a stack's widget on show is never left transparent, and
+  a swipe writes nothing unless the incoming widget is really on the page (the leaving one goes back).
+- **Widget stacks: the dots could show before the widget** after a Mode switch. They now wait for the
+  widget's content and fade with it.
+- **Smart rotate widgets did nothing on a stack with no times set** (Edit stack → a widget → Show at).
+  With no time set anywhere in a stack, its widgets now take turns through the day in order (two
+  widgets: the first from 5:00 to 16:59, the second from 17:00 to 4:59). A time you set still wins.
+- **A widget dragged from the widget picker could not be dropped on a widget to stack it.** It is now
+  added as the picker's own Add would (bound and set up by its app) and joins the stack at its size.
+
 ## 0.1.9
 
 ### Fixed

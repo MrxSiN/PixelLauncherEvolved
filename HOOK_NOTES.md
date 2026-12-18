@@ -3149,6 +3149,33 @@ ModelWriter.modifyItemInDatabase(ItemInfo, int, int, int, int, int, int)   sets 
 - Auto-rotate; a resize that checks every member: the stack's span is the member on show's, and a
   member shown after a resize takes that span (and is told it, `WidgetSizeHandler.updateSizeRanges`).
 
+### Fixes (December 18, 2026, read from the DEX of the installed launcher, run on the Pixel 8 Pro)
+
+```
+DropTarget$DragObject.dragInfo                      PendingAddWidgetInfo for a widget dragged from the picker
+Workspace.acceptDrop(DragObject)                    forced true while a widget is armed over a stack
+Launcher.addToWorkspace(ItemInfo, boolean, Consumer) -> LauncherAccessibilityDelegate.addToWorkspace
+LauncherAccessibilityDelegate.findSpaceOnWorkspace(ItemInfo, int[])
+WorkspaceLayoutManager.EXTRA_EMPTY_SCREEN_IDS       IntSet
+```
+
+- The widget picker is its own activity (`QuickstepWidgetPickerActivity`) and drags through system
+  drag and drop (`BaseItemDragListener`, `WidgetPickerDragItemListener`), which presets
+  `deferDragViewCleanupPostAnimation`. `DragController.endDrag` skips `callOnDragEnd` while it is set,
+  so a drop that runs no animation must clear it, or the launcher stays in the drag (seen: stuck on
+  Cancel until restart).
+- `addToWorkspace` adds only when its own `goToState(NORMAL)` animation succeeds; starting another
+  state change cancels it and nothing is added.
+- Right after the drag the drag's extra empty page is still there; `findSpaceOnWorkspace` picks it and
+  `ItemInfo.onAddToDatabase` throws `Screen id should not be extra empty screen: -201` on the loader
+  thread, which kills the launcher (seen once, layout unharmed). The add now waits until the space it
+  would use is not in `EXTRA_EMPTY_SCREEN_IDS` (100 ms steps, 3 s at most).
+- Device: a contact widget dragged from the picker onto the Tasks stack joined it at 4x3 on a hidden
+  page (`50,63,64`); removed again with Edit stack → Remove widget. Smart rotate with no times set
+  moved the Calendar stack to Tasks at 19:09 (evening). Seven sideways swipes kept the stored state
+  and the screen in step. Not run: the early-dots case (no Mode page switch could be triggered from
+  adb) and a reproduction of the vanishing stack (fixed from the code path, not from a repro).
+
 ### Dropping a widget on a widget (added October 23, 2026)
 
 ```
