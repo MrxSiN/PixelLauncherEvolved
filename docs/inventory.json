@@ -534,6 +534,7 @@
     "com.android.launcher3.ModelCallbacks",
     "com.android.launcher3.Workspace",
     "com.android.launcher3.WorkspaceLayoutManager",
+    "com.android.launcher3.accessibility.LauncherAccessibilityDelegate",
     "com.android.launcher3.allapps.ActivityAllAppsContainerView",
     "com.android.launcher3.allapps.AllAppsStore",
     "com.android.launcher3.allapps.AppInfoComparator",
@@ -624,6 +625,7 @@
     "com.android.launcher3.widget.LauncherAppWidgetHostView",
     "com.android.launcher3.widget.LauncherAppWidgetProviderInfo",
     "com.android.launcher3.widget.LauncherWidgetHolder",
+    "com.android.launcher3.widget.PendingAddWidgetInfo",
     "com.android.launcher3.widget.resize.ResizeManager",
     "com.android.launcher3.widget.resize.ResizeManager\\$ResizeConstraints",
     "com.android.launcher3.widget.util.WidgetSizeHandler",
@@ -1924,9 +1926,15 @@
   },
   "feature/stacks/StackActions.kt": {
    "host_classes": [
+    "com.android.launcher3.WorkspaceLayoutManager",
+    "com.android.launcher3.accessibility.LauncherAccessibilityDelegate",
+    "com.android.launcher3.model.data.ItemInfo",
     "com.android.launcher3.popup.WorkspaceLongPressOptions"
    ],
    "host_members": [
+    "addToWorkspace",
+    "contains",
+    "getAccessibilityDelegate",
     "getActivityComponent",
     "getItemDeleteHandler",
     "getScreenIdForPageIndex",
@@ -1966,12 +1974,13 @@
     "com.android.launcher3.dragndrop.DragOptions",
     "com.android.launcher3.dragndrop.DragView",
     "com.android.launcher3.statemanager.BaseState",
-    "com.android.launcher3.statemanager.StateManager"
+    "com.android.launcher3.statemanager.StateManager",
+    "com.android.launcher3.widget.PendingAddWidgetInfo"
    ],
    "host_members": [
     "getDragLayer"
    ],
-   "hooks": 4,
+   "hooks": 5,
    "threads": 0,
    "root": false,
    "binder": [],

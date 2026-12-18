@@ -97,7 +97,7 @@ internal class StackActions(
     private fun addWhenSettled(launcher: Any, pending: Any, target: View, attempt: Int) {
         val itemInfo = Host.clsOrThrow(classLoader, ITEM_INFO)
         val delegate = Reflect.method(launcher.javaClass, "getAccessibilityDelegate")?.invoke(launcher) ?: error("no accessibility delegate")
-        val findSpace = Reflect.method(delegate.javaClass, "findSpaceOnWorkspace", itemInfo, IntArray::class.java) ?: error("no findSpaceOnWorkspace")
+        val findSpace = Reflect.method(Host.clsOrThrow(classLoader, A11Y_DELEGATE), "findSpaceOnWorkspace", itemInfo, IntArray::class.java) ?: error("no findSpaceOnWorkspace")
         val extra = Reflect.declaredField(Host.clsOrThrow(classLoader, LAYOUT_MANAGER), "EXTRA_EMPTY_SCREEN_IDS").get(null) ?: error("no extra page ids")
         val contains = Reflect.method(extra.javaClass, "contains", Int::class.javaPrimitiveType!!) ?: error("no IntSet.contains")
         val screen = findSpace.invoke(delegate, pending, IntArray(2)) as Int
@@ -304,6 +304,7 @@ internal class StackActions(
     private companion object {
         const val PICKER_OWNER = "com.android.launcher3.popup.WorkspaceLongPressOptions"
         const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
+        const val A11Y_DELEGATE = "com.android.launcher3.accessibility.LauncherAccessibilityDelegate"
         const val LAYOUT_MANAGER = "com.android.launcher3.WorkspaceLayoutManager"
         const val SETTLE_MS = 100L
         const val SETTLE_TRIES = 30
