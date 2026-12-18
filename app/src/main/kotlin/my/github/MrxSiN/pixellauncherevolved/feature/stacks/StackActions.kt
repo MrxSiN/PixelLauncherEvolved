@@ -27,6 +27,7 @@ import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
  *   ItemDeleteHandler.completeDelete(ItemInfo, String)       the delete is final (its undo has gone)
  * WorkspaceLongPressOptions.openWidgetPicker(Context)        the launcher's own widget picker
  * Launcher.addToWorkspace(ItemInfo, boolean, Consumer)      the picker's own Add, for a widget dropped from it
+ * Launcher.getAccessibilityDelegate().findSpaceOnWorkspace(ItemInfo, int[]); WorkspaceLayoutManager.EXTRA_EMPTY_SCREEN_IDS
  * Launcher.completeAddAppWidget(int appWidgetId, ItemInfo, AppWidgetHostView, ...)   a picked widget is on a page
  * Workspace.getWidgetForAppWidgetId(int), getScreenIdForPageIndex(int); CellLayout.mCountX, mCountY
  * ```
@@ -82,17 +83,39 @@ internal class StackActions(
      * Adds [pending], a widget dragged from the picker and dropped on [target], the way the
      * picker's own Add does (`Launcher.addToWorkspace`: bound, set up by its app, placed where
      * there is room); once on a page it joins [target]'s stack ([onWidgetAdded]).
+     *
+     * Not while the drag's extra empty page is still there: the add would choose it, and the
+     * launcher refuses to store an item on it (`ItemInfo.onAddToDatabase` throws, and the
+     * launcher dies). The page goes a moment after the drag ends, so the add waits for that,
+     * looking again every [SETTLE_MS] for at most [SETTLE_TRIES] times, and else gives up.
      */
     fun addInto(launcher: Any, pending: Any, target: View) {
-        val add = addToWorkspace ?: Reflect.method(
-            launcher.javaClass, "addToWorkspace",
-            Host.clsOrThrow(classLoader, ITEM_INFO), Boolean::class.javaPrimitiveType!!, Consumer::class.java,
-        )?.also { addToWorkspace = it } ?: error("no addToWorkspace")
         expect(target)
-        add.invoke(launcher, pending, false, Consumer<Any?> { })
+        addWhenSettled(launcher, pending, target, 0)
     }
 
-    private var addToWorkspace: java.lang.reflect.Method? = null
+    private fun addWhenSettled(launcher: Any, pending: Any, target: View, attempt: Int) {
+        val itemInfo = Host.clsOrThrow(classLoader, ITEM_INFO)
+        val delegate = Reflect.method(launcher.javaClass, "getAccessibilityDelegate")?.invoke(launcher) ?: error("no accessibility delegate")
+        val findSpace = Reflect.method(delegate.javaClass, "findSpaceOnWorkspace", itemInfo, IntArray::class.java) ?: error("no findSpaceOnWorkspace")
+        val extra = Reflect.declaredField(Host.clsOrThrow(classLoader, LAYOUT_MANAGER), "EXTRA_EMPTY_SCREEN_IDS").get(null) ?: error("no extra page ids")
+        val contains = Reflect.method(extra.javaClass, "contains", Int::class.javaPrimitiveType!!) ?: error("no IntSet.contains")
+        val screen = findSpace.invoke(delegate, pending, IntArray(2)) as Int
+        if (contains.invoke(extra, screen) == true) {
+            if (attempt >= SETTLE_TRIES) {
+                pendingTarget = 0
+                error("the drag's extra page did not go")
+            }
+            target.postDelayed({
+                runCatching { addWhenSettled(launcher, pending, target, attempt + 1) }
+                    .onFailure { logger.warn("Widget stacks: the picked widget could not be added to the stack", it) }
+            }, SETTLE_MS)
+            return
+        }
+        val add = Reflect.method(launcher.javaClass, "addToWorkspace", itemInfo, Boolean::class.javaPrimitiveType!!, Consumer::class.java)
+            ?: error("no addToWorkspace")
+        add.invoke(launcher, pending, false, Consumer<Any?> { })
+    }
 
     /** The next widget the launcher adds joins [target]'s stack, for a while. */
     private fun expect(target: View) {
@@ -281,6 +304,9 @@ internal class StackActions(
     private companion object {
         const val PICKER_OWNER = "com.android.launcher3.popup.WorkspaceLongPressOptions"
         const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
+        const val LAYOUT_MANAGER = "com.android.launcher3.WorkspaceLayoutManager"
+        const val SETTLE_MS = 100L
+        const val SETTLE_TRIES = 30
         const val PICK_WINDOW_MS = 10 * 60 * 1000L
         const val REASON = "pixel_launcher_evolved_widget_stack"
     }

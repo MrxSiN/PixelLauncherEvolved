@@ -162,7 +162,11 @@ internal class StackDrop(
     fun drop(workspace: Any, drag: Any): Boolean {
         val under = target ?: return false.also { release(haptic = false) }
         val picked = picked(drag)
-        if (picked != null) return dropPicked(picked, under)
+        if (picked != null) return dropPicked(picked, under).also { taken ->
+            // The picker's drag waits for a drop animation to end it (`DragController.endDrag` skips
+            // `callOnDragEnd` while this is set); this drop runs none, so the drag ends at once.
+            if (taken) deferCleanup.setBoolean(drag, false)
+        }
         val dragged = dragInfo.get(workspace)?.let(cellOf::get) as? View ?: return false.also { release(haptic = false) }
         val launcher = host.launcher(under) ?: return false
         return runCatching {
@@ -192,16 +196,15 @@ internal class StackDrop(
     /** A widget from the picker, dropped on [under]: the launcher adds it, then it joins [under]'s stack. */
     private fun dropPicked(picked: Any, under: View): Boolean {
         val launcher = host.launcher(under) ?: return false.also { release(haptic = false) }
-        return runCatching {
-            actions.addInto(launcher, picked, under)
-            under.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-            release(haptic = false)
-            stateManagerOf.get(launcher)?.let { goToState.invoke(it, normal) }
-            true
-        }.onFailure {
-            logger.warn("Widget stacks: the picked widget could not be added to the stack; the launcher drops it instead", it)
-            release(haptic = false)
-        }.getOrDefault(false)
+        under.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        release(haptic = false)
+        // After the drag has ended. The add takes the home screen out of the drag state itself and
+        // adds only once that finishes, so nothing here may start another state change.
+        under.post {
+            runCatching { actions.addInto(launcher, picked, under) }
+                .onFailure { logger.warn("Widget stacks: the picked widget could not be added to the stack", it) }
+        }
+        return true
     }
 
     /** The widget dragged from the picker, or null for any other drag. */

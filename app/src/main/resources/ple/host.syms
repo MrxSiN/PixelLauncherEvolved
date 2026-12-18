@@ -36,6 +36,7 @@ S	com.android.launcher3.QuickstepTransitionManager
 S	com.android.launcher3.ShortcutAndWidgetContainer
 S	com.android.launcher3.Workspace
 S	com.android.launcher3.WorkspaceLayoutManager
+S	com.android.launcher3.accessibility.LauncherAccessibilityDelegate
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView$AdapterHolder
 S	com.android.launcher3.allapps.AllAppsStore
@@ -221,6 +222,7 @@ N	Custom
 N	DEPRECATION
 N	DragLayer
 N	EEEMMMd
+N	EXTRA_EMPTY_SCREEN_IDS
 N	FEATURE_CALENDAR
 N	FEATURE_FLASHLIGHT
 N	FEATURE_UNDEFINED
@@ -416,6 +418,7 @@ N	computeSectionName
 N	config_wallpaperMaxScale
 N	container
 N	containerFromContext
+N	contains
 N	contentDescription
 N	context
 N	contextual_mode
@@ -480,6 +483,7 @@ N	feature_
 N	features_failed
 N	filter
 N	findSpaceForItem
+N	findSpaceOnWorkspace
 N	finish
 N	fixedSize
 N	float
@@ -513,6 +517,7 @@ N	fromProviderInfo
 N	fullTablet
 N	gadget_setup_text
 N	get
+N	getAccessibilityDelegate
 N	getActivityComponent
 N	getAppWidgetHolder
 N	getAppsView
