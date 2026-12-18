@@ -161,6 +161,7 @@ S	com.android.launcher3.views.Snackbar
 S	com.android.launcher3.widget.LauncherAppWidgetHostView
 S	com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 S	com.android.launcher3.widget.LauncherWidgetHolder
+S	com.android.launcher3.widget.PendingAddWidgetInfo
 S	com.android.launcher3.widget.resize.ResizeManager
 S	com.android.launcher3.widget.resize.ResizeManager$ResizeConstraints
 S	com.android.launcher3.widget.util.WidgetSizeHandler
@@ -262,6 +263,7 @@ N	Weekends
 N	Workspace
 N	_by_
 N	_placeholder
+N	acceptDrop
 N	access
 N	accounts
 N	action_buttons
@@ -277,6 +279,7 @@ N	addAppsWithSections
 N	addInScreen
 N	addOnChangeListener
 N	addPreference
+N	addToWorkspace
 N	addViewToCellLayout
 N	advanced
 N	afternoon
@@ -455,6 +458,7 @@ N	dock_removal_note
 N	doubleTapToSleep
 N	downloading_icon
 N	dragComplete
+N	dragInfo
 N	dragView
 N	drag_handle
 N	drawable
@@ -679,6 +683,7 @@ N	idp_grid_name
 N	ids
 N	image
 N	inflateItem
+N	info
 N	init
 N	initCustomizationOptionEntries
 N	initDeviceProfile

@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 
+import java.util.function.Consumer
+
 import my.github.MrxSiN.pixellauncherevolved.core.Host
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
@@ -24,6 +26,7 @@ import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
  *   ItemDeleteHandler.removeItem(ItemInfo, boolean deleteFromDb, String reason)
  *   ItemDeleteHandler.completeDelete(ItemInfo, String)       the delete is final (its undo has gone)
  * WorkspaceLongPressOptions.openWidgetPicker(Context)        the launcher's own widget picker
+ * Launcher.addToWorkspace(ItemInfo, boolean, Consumer)      the picker's own Add, for a widget dropped from it
  * Launcher.completeAddAppWidget(int appWidgetId, ItemInfo, AppWidgetHostView, ...)   a picked widget is on a page
  * Workspace.getWidgetForAppWidgetId(int), getScreenIdForPageIndex(int); CellLayout.mCountX, mCountY
  * ```
@@ -68,12 +71,33 @@ internal class StackActions(
 
     /** Opens the launcher's own widget picker; the widget picked there joins [target]'s stack. */
     fun pickInto(launcher: Any, target: View) {
-        pendingTarget = host.id.getInt(target.tag)
-        pendingUntil = SystemClock.uptimeMillis() + PICK_WINDOW_MS
+        expect(target)
         val options = Host.clsOrThrow(classLoader, PICKER_OWNER)
         Reflect.declaredMethod(options, "openWidgetPicker", android.content.Context::class.java)
             .apply { isAccessible = true }
             .invoke(null, launcher)
+    }
+
+    /**
+     * Adds [pending], a widget dragged from the picker and dropped on [target], the way the
+     * picker's own Add does (`Launcher.addToWorkspace`: bound, set up by its app, placed where
+     * there is room); once on a page it joins [target]'s stack ([onWidgetAdded]).
+     */
+    fun addInto(launcher: Any, pending: Any, target: View) {
+        val add = addToWorkspace ?: Reflect.method(
+            launcher.javaClass, "addToWorkspace",
+            Host.clsOrThrow(classLoader, ITEM_INFO), Boolean::class.javaPrimitiveType!!, Consumer::class.java,
+        )?.also { addToWorkspace = it } ?: error("no addToWorkspace")
+        expect(target)
+        add.invoke(launcher, pending, false, Consumer<Any?> { })
+    }
+
+    private var addToWorkspace: java.lang.reflect.Method? = null
+
+    /** The next widget the launcher adds joins [target]'s stack, for a while. */
+    private fun expect(target: View) {
+        pendingTarget = host.id.getInt(target.tag)
+        pendingUntil = SystemClock.uptimeMillis() + PICK_WINDOW_MS
     }
 
     /**
@@ -256,6 +280,7 @@ internal class StackActions(
 
     private companion object {
         const val PICKER_OWNER = "com.android.launcher3.popup.WorkspaceLongPressOptions"
+        const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
         const val PICK_WINDOW_MS = 10 * 60 * 1000L
         const val REASON = "pixel_launcher_evolved_widget_stack"
     }

@@ -291,7 +291,7 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
             if (swipe.isBusy(anchor)) continue
             val since = WidgetStacks.sinceChosen(stack)
             var target = -1
-            if (WidgetStacks.smartRotate && since > CHOSEN_GRACE_MS) target = stack.slots.indexOf(slot)
+            if (WidgetStacks.smartRotate && since > CHOSEN_GRACE_MS) target = stack.rotateTo(slot)
             if (target < 0 && !WidgetStacks.remember && since > RECENT_MS) target = 0
             if (target >= 0 && target != stack.shown) swipe.fadeTo(anchor, target)
         }

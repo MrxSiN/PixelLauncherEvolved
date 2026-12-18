@@ -43,6 +43,19 @@ internal class StackGraph(val stacks: List<Stack>) {
             return Stack(order, order.indexOf(shownId), parts.toIntArray())
         }
 
+        /**
+         * The member Smart rotate brings forward in part of the day [slot]: the one set for it,
+         * or -1. With no part of the day set anywhere in the stack, the day is shared out in
+         * order instead: two widgets take morning and afternoon, then evening and night.
+         */
+        fun rotateTo(slot: Int): Int {
+            if (slot !in Slot.MORNING..Slot.NIGHT) return -1
+            val set = slots.indexOf(slot)
+            if (set >= 0 || slots.any { it != Slot.NONE }) return set
+            val shared = minOf(members.size, Slot.NIGHT)
+            return (slot - Slot.MORNING) * shared / Slot.NIGHT
+        }
+
         fun withSlot(index: Int, slot: Int) = Stack(members, shown, slots.copyOf().also { it[index] = slot })
 
         fun without(id: Int): Stack? {

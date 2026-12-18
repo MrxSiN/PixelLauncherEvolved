@@ -26,6 +26,8 @@ import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
  *
  * ```
  * Workspace.onDragOver(DragObject)    mDragTargetLayout, mDragInfo (CellInfo.cell = the view being dragged)
+ *   DragObject.dragInfo               a PendingAddWidgetInfo for a widget dragged from the picker
+ * Workspace.acceptDrop(DragObject)    true while a widget is held over one it stacks with
  *   DragObject.getVisualCenter(float[]) + mapPointFromDropLayout(CellLayout, float[])   cell layout coordinates
  *   setDragMode(int)                  0 cancels reorder and folder creation
  *   setCurrentDropLayout(CellLayout)  null reverts the layout's temporary reorder and drop outline
@@ -43,14 +45,16 @@ import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
  * reordering in the same way (an inset let the reorder push the widget away while
  * the drag crossed its edge, measured on the device), and the widget
  * under it shrinks a little inside a drop frame ([DropFrame]) to show it will take the drop. Moving off it hands
- * the drag back to the launcher, which reorders as before. Only widgets already
- * on the home screen: one from the widget picker drops as it always has, and so
- * does a widget that is itself a stack.
+ * the drag back to the launcher, which reorders as before. A widget that is itself
+ * a stack drops as it always has.
  *
  * On the drop the drag view flies into the widget under it, the dragged widget
  * joins that widget's stack at its size ([StackDialogs.stack]), and the home
- * screen leaves the drag state as after any drop. A widget whose app does not go
- * as small as the one under it is not offered the stack, and moves as usual.
+ * screen leaves the drag state as after any drop. A widget dragged from the
+ * widget picker does not exist yet: dropped on a widget, the launcher adds it as
+ * the picker's own Add would ([StackActions.addInto]), and it joins the stack once
+ * it is on a page. A widget whose app does not go as small as the one under it is
+ * not offered the stack, and moves as usual.
  *
  * The drag-over check runs on every drag move: one cached switch read, field
  * reads, two reflective calls on kept argument arrays ([Invoke.with]) and index
@@ -69,6 +73,8 @@ internal class StackDrop(
     private val visualCenter: Method,
     private val mapPoint: Method,
     private val dragComplete: Field,
+    private val dragItemOf: Field,
+    private val pendingWidget: Class<*>,
     private val dragViewOf: Field,
     private val deferCleanup: Field,
     private val detachContent: Method,
@@ -99,9 +105,11 @@ internal class StackDrop(
      */
     fun over(workspace: Any, drag: Any): Boolean {
         if (!WidgetStacks.on) return release(haptic = false)
-        val dragged = dragInfo.get(workspace)?.let(cellOf::get) as? View ?: return release(haptic = true)
-        val item = dragged.tag
-        if (!host.isWidget(item) || WidgetStacks.graph.stackOf(host.id.getInt(item)) != null) return release(haptic = true)
+        // From the picker: a widget with no view or item id yet. From the home screen: the view dragged.
+        val picked = picked(drag)
+        val dragged = if (picked != null) null else dragInfo.get(workspace)?.let(cellOf::get) as? View ?: return release(haptic = true)
+        val item = picked ?: dragged?.tag
+        if (dragged != null && (!host.isWidget(item) || WidgetStacks.graph.stackOf(host.id.getInt(item)) != null)) return release(haptic = true)
 
         val cells = layout ?: dragTargetLayout.get(workspace) as? ViewGroup ?: return release(haptic = true)
         // getVisualCenter fills and returns [point]; the argument arrays are kept, not made per move.
@@ -111,7 +119,8 @@ internal class StackDrop(
         mapArgs[0] = null
         val under = widgetAt(cells, point[0], point[1], dragged) ?: return release(haptic = true)
         val full = WidgetStacks.graph.stackOf(host.id.getInt(under.tag))?.isFull == true
-        if (full || !host.fits(dragged, under.tag)) {
+        val fits = if (dragged != null) host.fits(dragged, under.tag) else host.fitsItem(item!!, under.tag)
+        if (full || !fits) {
             release(haptic = false)
             if (refused !== under) {
                 refused = under
@@ -146,9 +155,14 @@ internal class StackDrop(
         if ((target != null || candidate != null) && !dragComplete.getBoolean(drag)) release(haptic = false)
     }
 
+    /** From `acceptDrop`: a widget held over one it stacks with is taken, though no cell is free under it. */
+    fun armed(): Boolean = target != null
+
     /** From `onDrop`; true when the drop made a stack and the launcher's own drop must not run. */
     fun drop(workspace: Any, drag: Any): Boolean {
         val under = target ?: return false.also { release(haptic = false) }
+        val picked = picked(drag)
+        if (picked != null) return dropPicked(picked, under)
         val dragged = dragInfo.get(workspace)?.let(cellOf::get) as? View ?: return false.also { release(haptic = false) }
         val launcher = host.launcher(under) ?: return false
         return runCatching {
@@ -174,6 +188,24 @@ internal class StackDrop(
             forget()
         }.getOrDefault(false)
     }
+
+    /** A widget from the picker, dropped on [under]: the launcher adds it, then it joins [under]'s stack. */
+    private fun dropPicked(picked: Any, under: View): Boolean {
+        val launcher = host.launcher(under) ?: return false.also { release(haptic = false) }
+        return runCatching {
+            actions.addInto(launcher, picked, under)
+            under.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            release(haptic = false)
+            stateManagerOf.get(launcher)?.let { goToState.invoke(it, normal) }
+            true
+        }.onFailure {
+            logger.warn("Widget stacks: the picked widget could not be added to the stack; the launcher drops it instead", it)
+            release(haptic = false)
+        }.getOrDefault(false)
+    }
+
+    /** The widget dragged from the picker, or null for any other drag. */
+    private fun picked(drag: Any): Any? = dragItemOf.get(drag)?.takeIf(pendingWidget::isInstance)
 
     /** From `onDragEnd`: nothing stays shrunk or framed once a drag is over, however it ended. */
     fun end() {
@@ -218,7 +250,7 @@ internal class StackDrop(
     }
 
     /** The home screen widget other than [dragged] that holds the cell layout point (x, y). */
-    private fun widgetAt(cells: ViewGroup, x: Float, y: Float, dragged: View): View? {
+    private fun widgetAt(cells: ViewGroup, x: Float, y: Float, dragged: View?): View? {
         val items = shortcutsAndWidgets.get(cells) as? ViewGroup ?: return null
         val px = x - items.left
         val py = y - items.top
@@ -266,6 +298,8 @@ internal class StackDrop(
                 visualCenter = method(dragObject, "getVisualCenter", FloatArray::class.java),
                 mapPoint = method(workspace, "mapPointFromDropLayout", cellLayout, FloatArray::class.java),
                 dragComplete = Reflect.declaredField(dragObject, "dragComplete"),
+                dragItemOf = Reflect.declaredField(dragObject, "dragInfo"),
+                pendingWidget = cls("com.android.launcher3.widget.PendingAddWidgetInfo"),
                 dragViewOf = Reflect.declaredField(dragObject, "dragView"),
                 deferCleanup = Reflect.declaredField(dragObject, "deferDragViewCleanupPostAnimation"),
                 detachContent = method(dragView, "detachContentView", Boolean::class.javaPrimitiveType!!),
@@ -283,6 +317,12 @@ internal class StackDrop(
                     .getOrDefault(false)
                 if (consumed) null else chain.proceed()
             }
+            // Optional: without it a picked widget over a full page is refused as before.
+            runCatching {
+                context.xposed.hook(method(workspace, "acceptDrop", dragObject)).intercept { chain ->
+                    if (drop.armed()) true else chain.proceed()
+                }
+            }.onFailure { context.logger.warn("Widget stacks: a drop on a full page cannot be taken", it) }
             context.xposed.hook(method(workspace, "onDragExit", dragObject)).intercept { chain ->
                 runCatching { drop.exit(chain.getArg(0)) }
                 chain.proceed()

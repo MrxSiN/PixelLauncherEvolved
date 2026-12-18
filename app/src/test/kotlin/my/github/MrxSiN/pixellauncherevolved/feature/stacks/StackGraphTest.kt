@@ -102,6 +102,20 @@ class StackGraphTest {
         assertEquals(StackGraph.Slot.NIGHT, StackGraph.Slot.at(22))
     }
     @Test
+    fun `smart rotate uses the set part of the day, else shares the day out`() {
+        val S = StackGraph.Slot
+        val two = StackGraph.Stack(intArrayOf(1, 2), 0)
+        assertEquals(listOf(0, 0, 1, 1), (S.MORNING..S.NIGHT).map(two::rotateTo))
+        val three = StackGraph.Stack(intArrayOf(1, 2, 3), 0)
+        assertEquals(listOf(0, 0, 1, 2), (S.MORNING..S.NIGHT).map(three::rotateTo))
+        val six = StackGraph.Stack(intArrayOf(1, 2, 3, 4, 5, 6), 0)
+        assertEquals(listOf(0, 1, 2, 3), (S.MORNING..S.NIGHT).map(six::rotateTo))
+        val set = three.withSlot(2, S.EVENING)
+        assertEquals(listOf(-1, -1, 2, -1), (S.MORNING..S.NIGHT).map(set::rotateTo))
+        assertEquals(-1, two.rotateTo(S.NONE))
+    }
+
+    @Test
     fun `sameAs agrees with comparing the stored text`() {
         val texts = listOf(
             "", "2;0:1@0,2@0", "2;1:1@0,2@0", "2;0:1@0,2@1", "2;0:2@0,1@0", "2;0:1@0,2@0,3@0",
