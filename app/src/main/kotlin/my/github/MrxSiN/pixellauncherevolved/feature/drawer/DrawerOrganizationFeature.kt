@@ -18,7 +18,10 @@ import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.AppDrawerList
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.EffectiveHiddenApps
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HideAppsSelection
+import my.github.MrxSiN.pixellauncherevolved.feature.settings.PageHost
+import my.github.MrxSiN.pixellauncherevolved.focus.FocusMode
 import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
+import my.github.MrxSiN.pixellauncherevolved.focus.SharedPreferencesFocusStore
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
 import my.github.MrxSiN.pixellauncherevolved.hook.LauncherFeature
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
@@ -40,6 +43,7 @@ internal object OrganizedList {
  * AlphabeticalAppsList.addAppsWithSections(int, List)   the personal list is given its order and folders
  *   AdapterHolder.setup(View, Predicate)                tells the personal list from the work list
  * View.performClick / performLongClick                  a folder's row opens its panel
+ * chip tap / long-press                                 the list slides to the chip ([DrawerListTransition]); its settings open
  * FloatingHeaderView ...                                the chip row, see [DrawerHeaderHooks]
  * ActivityAllAppsContainerView.setSearchResults         see [DrawerSearchHook]
  * Launcher.onResume                                     a change made in settings is applied
@@ -144,13 +148,25 @@ class DrawerOrganizationFeature : LauncherFeature {
             if (headerInstalled) main.post { headers.refreshAll() }
         }
 
-        fun select(id: String) {
+        val transition = DrawerListTransition()
+
+        /** Picks the chip [id]; [animate] slides the list over to it, as for a tap on the chip row. */
+        fun select(id: String, animate: Boolean) {
             if (model.selected == id) return
+            val chips = model.chips
+            val from = chips.indexOfFirst { it.id == model.selected }
+            val to = chips.indexOfFirst { it.id == id }
             model.selected = id
             if (headerInstalled) headers.refreshAll()
-            runCatching { AppDrawerList.rebuild() }.onFailure { context.logger.warn("App drawer: the list could not be built again for a chip", it) }
+            val direction = if (animate && from >= 0 && to >= 0) Integer.signum(to - from) else 0
+            transition.run(direction) {
+                runCatching { AppDrawerList.rebuild() }.onFailure { context.logger.warn("App drawer: the list could not be built again for a chip", it) }
+            }
         }
-        model.onPick = ::select
+        model.onPick = { id -> select(id, animate = true) }
+        model.onEdit = { chip, view ->
+            runCatching { openEditor(context, chip, view) }.onFailure { context.logger.warn("App drawer: a chip's settings could not be opened", it) }
+        }
 
         /** The personal list as the person organized it, or null to leave the launcher's own. [flat]: its order is not A to Z. */
         class Plan(val list: List<Any>, val flat: Boolean)
@@ -214,7 +230,10 @@ class DrawerOrganizationFeature : LauncherFeature {
 
         context.xposed.hook(setup).intercept { chain ->
             runCatching {
-                if ((holderType.get(chain.thisObject) as Number).toInt() == MAIN_HOLDER) holderList.get(chain.thisObject)?.let(personal::add)
+                if ((holderType.get(chain.thisObject) as Number).toInt() == MAIN_HOLDER) {
+                    holderList.get(chain.thisObject)?.let(personal::add)
+                    (chain.getArg(0) as? View)?.let(transition::attach)
+                }
             }
             chain.proceed()
         }
@@ -302,12 +321,38 @@ class DrawerOrganizationFeature : LauncherFeature {
                 chain.proceed().also {
                     if (chain.getArg(0) !== allApps) {
                         panel.dismiss()
-                        if (model.selected != DrawerTabs.ALL) select(DrawerTabs.ALL)
+                        if (model.selected != DrawerTabs.ALL) select(DrawerTabs.ALL, animate = false)
                     }
                 }
             }
         } else {
             context.logger.warn("App drawer: leaving the drawer cannot be noticed; a chosen tab stays chosen")
+        }
+    }
+
+    /**
+     * Opens what [chip] shows for editing, over the drawer, from the chip's [view]: a tab's own page, or
+     * Organize apps for All and the smart categories, which are edited there. The organization edited is
+     * the one the drawer shows: a Mode's own while it applies, else everywhere's.
+     */
+    private fun openEditor(context: FeatureContext, chip: DrawerChip, view: View) {
+        val strings = context.moduleResources ?: return
+        val preferences = LauncherSettings.preferences(context.appContext)
+        val mode = ModeOverrides.drawerOrganizationMode?.takeIf { !modeStore.read(it).isEmpty }
+        val tab = chip.tab
+        if (tab != null) {
+            PageHost.open(view.context, tab.name) { screen ->
+                DrawerApps.load(screen, context.logger) { apps ->
+                    runCatching { DrawerGroupScreen(DrawerUi(screen, strings), DrawerEditor(preferences, mode), apps, isFolder = false, id = tab.id) {}.show() }
+                        .onFailure { context.logger.warn("App drawer: a tab's page could not be opened", it) }
+                }
+            }
+            return
+        }
+        val modes = mode?.let { listOf(FocusMode(it, SharedPreferencesFocusStore(preferences).nameOf(it).orEmpty(), isActive = true)) }.orEmpty()
+        PageHost.open(view.context, strings.getString(R.string.drawer_org_title)) { screen ->
+            runCatching { DrawerOrganizeScreen(DrawerUi(screen, strings), preferences, modes, context.logger, initialMode = mode).show() }
+                .onFailure { context.logger.warn("App drawer: Organize apps could not be opened", it) }
         }
     }
 

@@ -540,6 +540,7 @@
     "com.android.launcher3.Workspace",
     "com.android.launcher3.WorkspaceLayoutManager",
     "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.AllAppsRecyclerView",
     "com.android.launcher3.allapps.AllAppsStore",
     "com.android.launcher3.allapps.AlphabeticalAppsList",
     "com.android.launcher3.allapps.AppInfoComparator",
@@ -902,6 +903,18 @@
    "binder": [],
    "preferences": false
   },
+  "feature/drawer/DrawerListTransition.kt": {
+   "host_classes": [],
+   "host_members": [
+    "scrollToPosition",
+    "scrollToTop"
+   ],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": false
+  },
   "feature/drawer/DrawerOrganization.kt": {
    "host_classes": [],
    "host_members": [],
@@ -934,7 +947,7 @@
    "threads": 0,
    "root": false,
    "binder": [],
-   "preferences": false
+   "preferences": true
   },
   "feature/drawer/DrawerOrganizeScreen.kt": {
    "host_classes": [],

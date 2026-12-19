@@ -294,7 +294,8 @@ object LauncherContracts {
         optional("com.android.launcher3.compat.AlphabeticIndexCompat", method("computeSectionName", "java.lang.CharSequence"), DRAWER_ORGANIZATION),
         optional(ITEM_INFO_WITH_ICON_VIEW, method("applyFromApplicationInfo", APP_INFO), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.touch.ItemClickHandler", Member.Field("INSTANCE"), DRAWER_ORGANIZATION),
-        // The chip row in the header.
+        // The chip row in the header; a chip change puts the personal list back at its top.
+        optional("com.android.launcher3.allapps.AllAppsRecyclerView", method("scrollToTop"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.FloatingHeaderView", method("updateExpectedHeight"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.FloatingHeaderView", method("applyVerticalMove"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.FloatingHeaderView", method("setActiveRV", INT), DRAWER_ORGANIZATION),

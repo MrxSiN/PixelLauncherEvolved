@@ -33,18 +33,20 @@ import my.github.MrxSiN.pixellauncherevolved.focus.FocusMode
  * Folders, tabs and the app pickers are Settings screens of their own, opened over this one.
  *
  * @param modes the device's Modes, or empty when they cannot be read: then only everywhere is offered.
+ * @param initialMode the Mode, one of [modes], whose organization the page opens on; null for everywhere.
  */
 internal class DrawerOrganizeScreen(
     private val ui: DrawerUi,
     private val preferences: SharedPreferences,
     private val modes: List<FocusMode>,
     private val logger: Logger,
+    initialMode: String? = null,
 ) {
 
     private val context = ui.context
     private lateinit var root: LinearLayout
     private var apps: List<DrawerApp>? = null
-    private var modeId: String? = null
+    private var modeId: String? = initialMode
 
     fun show() {
         root = LinearLayout(context).apply {

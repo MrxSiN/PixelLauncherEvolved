@@ -31,12 +31,16 @@ internal class DrawerChipModel {
     /** Told on the main thread when a person picks a chip. */
     var onPick: (String) -> Unit = {}
 
+    /** Told on the main thread when a person long-presses a chip, from the chip's own view, to edit what it shows. */
+    var onEdit: (DrawerChip, View) -> Unit = { _, _ -> }
+
     /** Told when [chips] or the choice changed, so the bars can follow. */
     var onChanged: () -> Unit = {}
 }
 
 /**
- * The row of chips in the drawer's header: All, then the tabs. One chip is selected.
+ * The row of chips in the drawer's header: All, then the tabs. One chip is selected, and scrolled into
+ * view when it changes. A long-press edits what a chip shows ([DrawerChipModel.onEdit]).
  *
  * Plain views in the launcher's own colours (Material 3 filter chips, drawn by hand because the
  * launcher ships no chip widget), a fixed [HEIGHT_DP] tall so the header can reserve its room.
@@ -72,11 +76,26 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
                 marginEnd = dp(GAP_DP)
             })
         }
+        val moved = chosen != null && chosen != selected
         shown = chips
         chosen = selected
+        var picked: View? = null
         for (i in 0 until row.childCount) {
             val view = row.getChildAt(i) as TextView
-            style(view, chips[i].id == selected)
+            val on = chips[i].id == selected
+            style(view, on)
+            if (on) picked = view
+        }
+        if (moved) picked?.let { chip -> post { reveal(chip) } }
+    }
+
+    /** Scrolls the row, smoothly, just far enough that [chip] is wholly in view. */
+    private fun reveal(chip: View) {
+        val left = chip.left - paddingLeft
+        val right = chip.right + paddingRight - width
+        when {
+            left < scrollX -> smoothScrollTo(left, 0)
+            right > scrollX -> smoothScrollTo(right, 0)
         }
     }
 
@@ -89,6 +108,10 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
         setPadding(inner, 0, inner, 0)
         isClickable = true
         setOnClickListener { model.onPick(chip.id) }
+        setOnLongClickListener { view ->
+            model.onEdit(chip, view)
+            true
+        }
     }
 
     private fun style(view: TextView, selected: Boolean) {

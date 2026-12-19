@@ -38,6 +38,7 @@ S	com.android.launcher3.Workspace
 S	com.android.launcher3.WorkspaceLayoutManager
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView$AdapterHolder
+S	com.android.launcher3.allapps.AllAppsRecyclerView
 S	com.android.launcher3.allapps.AllAppsStore
 S	com.android.launcher3.allapps.AlphabeticalAppsList
 S	com.android.launcher3.allapps.AppInfoComparator
@@ -1058,6 +1059,8 @@ N	safe_mode
 N	safe_mode_crashes
 N	safe_mode_disabled
 N	screenId
+N	scrollToPosition
+N	scrollToTop
 N	searchBarOpensAppSearch
 N	sectionName
 N	selftest

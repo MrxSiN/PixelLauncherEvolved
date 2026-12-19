@@ -3448,6 +3448,13 @@ written. It is read back on the next start, so a restart keeps the clock.
 - Chips: a `DrawerChipBar` added to `FloatingHeaderView`; `updateExpectedHeight` grows
   `mMaxTranslation` by the bar's height, `applyVerticalMove` moves it with `mTranslationY`,
   `setActiveRV` shows it on the personal page only.
+- Chip change: `AdapterHolder.setup`'s first argument is the personal `AllAppsRecyclerView`. The
+  launcher diffs a rebuilt list against the old one and keeps the old first row in view, so after a
+  short tab, All opened far down; `scrollToTop` (fallback `scrollToPosition(0)`) puts it back. A tap
+  slides the list out toward the chip (90 ms) and the new list in (220 ms) through the view's own
+  `alpha` and `translationX`; the drawer closing, animations off or a hidden list change it at once and
+  reset both. A long-press opens a tab's page, or Organize apps for All and categories, through
+  `PageHost`, on the Mode's own organization while one applies.
 - Search: `ActivityAllAppsContainerView.setSearchResults` gets the matched group's apps first, as the
   drawer's own `AdapterItem`s from `AllAppsStore.mApps`.
 - Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All
