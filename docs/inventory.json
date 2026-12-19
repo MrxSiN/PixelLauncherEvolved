@@ -952,6 +952,7 @@
     "com.android.launcher3.allapps.AlphabeticalAppsList",
     "com.android.launcher3.allapps.AppInfoComparator",
     "com.android.launcher3.icons.BitmapInfo",
+    "com.android.launcher3.icons.IconShape",
     "com.android.launcher3.model.data.AppInfo",
     "com.android.launcher3.model.data.ItemInfo",
     "com.android.launcher3.model.data.ItemInfoWithIcon",
