@@ -56,11 +56,14 @@ object DrawerArrangement {
                 val members = inside[folder.id] ?: continue
                 val ordered = members.sortedBy { folder.apps.indexOf(packageOf(it)) }
                 val row = DrawerRow(folderRow(folder, ordered), folder, ordered)
-                var at = rows.size
-                for (i in rows.indices) {
-                    if (alphabetical.compare(row.item, rows[i].item) < 0) { at = i; break }
+                // The rows are in alphabetical order: the first row after the folder's name, found by halving.
+                var low = 0
+                var high = rows.size
+                while (low < high) {
+                    val middle = (low + high) ushr 1
+                    if (alphabetical.compare(row.item, rows[middle].item) < 0) high = middle else low = middle + 1
                 }
-                rows.add(at, row)
+                rows.add(low, row)
             }
         } else {
             shown.mapTo(rows) { DrawerRow(it, null, emptyList()) }
@@ -74,16 +77,32 @@ object DrawerArrangement {
 
         return when (sort) {
             DrawerSort.ALPHABETICAL -> rows
-            DrawerSort.INSTALLED -> rows.sortedByDescending(::installed)
-            DrawerSort.USAGE -> rows.sortedByDescending(::used)
+            DrawerSort.INSTALLED -> sortedByKey(rows, NEWEST_FIRST, ::installed)
+            DrawerSort.USAGE -> sortedByKey(rows, NEWEST_FIRST, ::used)
             DrawerSort.MANUAL -> {
                 val place = HashMap<String, Int>(org.order.size * 2)
                 org.order.forEachIndexed { index, key -> place.putIfAbsent(key, index) }
-                rows.sortedBy { row ->
-                    place[row.folder?.let { DrawerOrganization.folderKey(it.id) } ?: packageOf(row.item)] ?: Int.MAX_VALUE
+                sortedByKey(rows, LOWEST_FIRST) { row ->
+                    (place[row.folder?.let { DrawerOrganization.folderKey(it.id) } ?: packageOf(row.item)] ?: Int.MAX_VALUE).toLong()
                 }
             }
         }
+    }
+
+    /** A row and its sort key, worked out once rather than at every comparison. */
+    private class Keyed<T>(val row: DrawerRow<T>, val key: Long)
+
+    private val NEWEST_FIRST = Comparator<Keyed<*>> { a, b -> b.key.compareTo(a.key) }
+    private val LOWEST_FIRST = Comparator<Keyed<*>> { a, b -> a.key.compareTo(b.key) }
+
+    /** [rows] by [key], stable, so rows that tie keep their order. */
+    private fun <T> sortedByKey(rows: List<DrawerRow<T>>, order: Comparator<Keyed<*>>, key: (DrawerRow<T>) -> Long): List<DrawerRow<T>> {
+        val keyed = ArrayList<Keyed<T>>(rows.size)
+        for (row in rows) keyed += Keyed(row, key(row))
+        keyed.sortWith(order)
+        val out = ArrayList<DrawerRow<T>>(keyed.size)
+        for (k in keyed) out += k.row
+        return out
     }
 }
 

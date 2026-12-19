@@ -163,8 +163,12 @@ class DrawerOrganizationFeature : LauncherFeature {
                 return null
             }
             val shown = stock.filter { it != null }
+            // Each app's package read once per build, not at every comparison and test below.
+            val packages = IdentityHashMap<Any, String>(shown.size * 2)
+            for (app in shown) packages[app] = packageOf(app)
+            fun cachedPackage(app: Any): String = packages[app] ?: (component.get(app) as ComponentName).packageName
             val wantsInstalled = org.sort == DrawerSort.INSTALLED || org.smartCategories
-            if (wantsInstalled) stats.ensureInstalled(shown.map(::packageOf))
+            if (wantsInstalled) stats.ensureInstalled(shown.map(::cachedPackage))
             var sort = org.sort
             if (sort == DrawerSort.USAGE) {
                 stats.ensureUsage()
@@ -172,13 +176,13 @@ class DrawerOrganizationFeature : LauncherFeature {
             }
 
             val data = if (org.smartCategories) categories else DrawerCategoryData.NONE
-            val present = DrawerTabs.categoriesPresent(shown, ::packageOf, stats::categoryOf, org, data)
+            val present = DrawerTabs.categoriesPresent(shown, ::cachedPackage, stats::categoryOf, org, data)
             val chips = DrawerTabs.chips(org, present)
             publishChips(chips)
             val chip = DrawerTabs.find(chips, model.selected)
             if (chip == null && model.selected != DrawerTabs.ALL) model.selected = DrawerTabs.ALL
             val include: ((Any) -> Boolean)? = chip?.let { picked ->
-                { app -> DrawerTabs.includes(picked, packageOf(app), stats.categoryOf(packageOf(app)), org, data) }
+                { app -> DrawerTabs.includes(picked, cachedPackage(app), stats.categoryOf(cachedPackage(app)), org, data) }
             }
             if (sort == DrawerSort.ALPHABETICAL && org.folders.isEmpty() && include == null) return null
 
@@ -194,7 +198,7 @@ class DrawerOrganizationFeature : LauncherFeature {
             rows?.beginBuild()
             val arranged = DrawerArrangement.arrange(
                 stock = shown,
-                packageOf = ::packageOf,
+                packageOf = ::cachedPackage,
                 org = org,
                 sort = sort,
                 include = include,
