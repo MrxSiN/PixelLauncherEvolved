@@ -3455,6 +3455,13 @@ written. It is read back on the next start, so a restart keeps the clock.
   `alpha` and `translationX`; the drawer closing, animations off or a hidden list change it at once and
   reset both. A long-press opens a tab's page, or Organize apps for All and categories, through
   `PageHost`, on the Mode's own organization while one applies.
+  Device (EXECUTED 2026-12-19, Pixel 8 Pro `CP4A.261205.008.B2`, the owner's organization with smart
+  categories): Games, Finance, Social and Productivity each then All open All at its first row; a
+  screen recording of Social shows the list fading out by about 90 ms and the new one in, settled by
+  about 270 ms, the chip row still; a long-press on Social opens Organize apps and Back returns to the
+  drawer on All; on a temporary tab added to a copy of the owner's settings, a long-press opens the
+  tab's page and an app removed there is gone from the tab once back in the drawer. The owner's
+  settings file was restored byte for byte.
 - Search: `ActivityAllAppsContainerView.setSearchResults` gets the matched group's apps first, as the
   drawer's own `AdapterItem`s from `AllAppsStore.mApps`.
 - Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All
