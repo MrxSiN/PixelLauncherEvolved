@@ -323,6 +323,11 @@
    "compatibility": "DOCK"
   },
   {
+   "id": "app_drawer_organization",
+   "file": "feature/drawer/DrawerOrganizationFeature.kt",
+   "compatibility": "DRAWER_ORGANIZATION"
+  },
+  {
    "id": "focus_home_screens",
    "file": "feature/focus/FocusHomeFeature.kt",
    "compatibility": "FOCUS_HOME_SCREENS"
@@ -535,9 +540,12 @@
     "com.android.launcher3.Workspace",
     "com.android.launcher3.WorkspaceLayoutManager",
     "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.AllAppsRecyclerView",
     "com.android.launcher3.allapps.AllAppsStore",
+    "com.android.launcher3.allapps.AlphabeticalAppsList",
     "com.android.launcher3.allapps.AppInfoComparator",
     "com.android.launcher3.allapps.BaseAllAppsAdapter\\$AdapterItem",
+    "com.android.launcher3.allapps.FloatingHeaderView",
     "com.android.launcher3.allapps.SearchUiManager",
     "com.android.launcher3.celllayout.CellLayoutLayoutParams",
     "com.android.launcher3.compat.AlphabeticIndexCompat",
@@ -562,6 +570,7 @@
     "com.android.launcher3.folder.FolderIcon",
     "com.android.launcher3.icons.BaseIconFactory",
     "com.android.launcher3.icons.BitmapInfo",
+    "com.android.launcher3.icons.BitmapInfo\\$Companion",
     "com.android.launcher3.icons.IconProvider",
     "com.android.launcher3.icons.IconShape",
     "com.android.launcher3.icons.LauncherIcons\\$Companion",
@@ -607,6 +616,7 @@
     "com.android.launcher3.taskbar.LauncherTaskbarUIController",
     "com.android.launcher3.taskbar.TaskbarStashController",
     "com.android.launcher3.taskbar.TaskbarView",
+    "com.android.launcher3.touch.ItemClickHandler",
     "com.android.launcher3.touch.WorkspaceTouchListener",
     "com.android.launcher3.uioverrides.QuickstepLauncher",
     "com.android.launcher3.util.ContentProviderProxy",
@@ -817,6 +827,185 @@
    "threads": 0,
    "root": false,
    "binder": [],
+   "preferences": false
+  },
+  "feature/drawer/DrawerApps.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 2,
+   "root": false,
+   "binder": [],
+   "preferences": false
+  },
+  "feature/drawer/DrawerBackup.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerChipActions.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerChipMenu.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/drawer/DrawerEditor.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerFolderPanel.kt": {
+   "host_classes": [
+    "com.android.launcher3.BubbleTextView",
+    "com.android.launcher3.icons.BitmapInfo",
+    "com.android.launcher3.model.data.AppInfo",
+    "com.android.launcher3.model.data.ItemInfo",
+    "com.android.launcher3.model.data.ItemInfoWithIcon",
+    "com.android.launcher3.touch.ItemClickHandler"
+   ],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/drawer/DrawerFolderRows.kt": {
+   "host_classes": [
+    "com.android.launcher3.compat.AlphabeticIndexCompat",
+    "com.android.launcher3.icons.BitmapInfo",
+    "com.android.launcher3.model.data.AppInfo",
+    "com.android.launcher3.model.data.ItemInfo",
+    "com.android.launcher3.model.data.ItemInfoWithIcon"
+   ],
+   "host_members": [
+    "appTitle",
+    "runtimeStatusFlags"
+   ],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": false
+  },
+  "feature/drawer/DrawerHeaderHooks.kt": {
+   "host_classes": [
+    "com.android.launcher3.allapps.FloatingHeaderView"
+   ],
+   "host_members": [],
+   "hooks": 3,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": false
+  },
+  "feature/drawer/DrawerListTransition.kt": {
+   "host_classes": [],
+   "host_members": [
+    "scrollToPosition",
+    "scrollToTop"
+   ],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": false
+  },
+  "feature/drawer/DrawerOrganization.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerOrganizationFeature.kt": {
+   "host_classes": [
+    "com.android.launcher3.Launcher",
+    "com.android.launcher3.LauncherState",
+    "com.android.launcher3.allapps.ActivityAllAppsContainerView\\$AdapterHolder",
+    "com.android.launcher3.allapps.AlphabeticalAppsList",
+    "com.android.launcher3.allapps.AppInfoComparator",
+    "com.android.launcher3.icons.BitmapInfo",
+    "com.android.launcher3.icons.IconShape",
+    "com.android.launcher3.model.data.AppInfo",
+    "com.android.launcher3.model.data.ItemInfo",
+    "com.android.launcher3.model.data.ItemInfoWithIcon",
+    "com.android.launcher3.statemanager.BaseState",
+    "com.android.launcher3.uioverrides.QuickstepLauncher"
+   ],
+   "host_members": [
+    "onResume",
+    "onStateSetEnd",
+    "performClick",
+    "performLongClick",
+    "setup"
+   ],
+   "hooks": 6,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerOrganizeScreen.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerSearchHook.kt": {
+   "host_classes": [
+    "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.AllAppsStore",
+    "com.android.launcher3.allapps.BaseAllAppsAdapter\\$AdapterItem",
+    "com.android.launcher3.allapps.SearchUiManager",
+    "com.android.launcher3.model.data.AppInfo",
+    "com.android.launcher3.model.data.ItemInfo"
+   ],
+   "host_members": [],
+   "hooks": 1,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": false
+  },
+  "feature/drawer/DrawerStats.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 2,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
    "preferences": false
   },
   "feature/focus/FocusHomeFeature.kt": {

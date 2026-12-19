@@ -6,6 +6,13 @@ import my.github.MrxSiN.pixellauncherevolved.catalog.IntSetting
 import my.github.MrxSiN.pixellauncherevolved.catalog.LayoutMode
 import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HiddenAppsStore
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerBackup
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerFolder
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganization
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizationStore
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizations
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerSort
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerTab
 import my.github.MrxSiN.pixellauncherevolved.feature.search.WebSearchAppStore
 import my.github.MrxSiN.pixellauncherevolved.icons.FakePreferences
 import my.github.MrxSiN.pixellauncherevolved.icons.IconOverride
@@ -114,6 +121,92 @@ class SettingsBackupTest {
 
         assertTrue(icons.generation() > before)
         assertEquals("com.example.pack", icons.pack())
+    }
+
+    private val drawerTweaks = TweakStores(settings, hidden, web, icons, overrides, drawer = DrawerBackup(preferences))
+    private val drawerStore = DrawerOrganizationStore(preferences)
+
+    private val everywhere = DrawerOrganization(
+        sort = DrawerSort.MANUAL,
+        folders = listOf(DrawerFolder("f1", "Work", listOf("com.a", "com.b"), 0xFF336699.toInt()), DrawerFolder("f2", "Dynamic", listOf("com.c"))),
+        tabs = listOf(DrawerTab("t1", "Daily", listOf("com.a"))),
+        smartCategories = true,
+        order = listOf("folder:f1", "com.d"),
+        categoryOverrides = mapOf("com.e" to "finance", "com.f" to DrawerOrganization.NO_CATEGORY),
+    )
+    private val gaming = DrawerOrganization(folders = listOf(DrawerFolder("f1", "Play", listOf("com.g"))))
+
+    @Test
+    fun `drawer organizations survive being written and read back, a Mode's own empty one included`() {
+        drawerStore.write(everywhere)
+        drawerStore.write(gaming, "mode1")
+        preferences.edit().putString(DrawerOrganizationStore.keyOf("mode2"), "{\"version\":1}").apply()
+        val before = drawerTweaks.snapshot()
+
+        val after = SettingsBackupFormat.read(SettingsBackupFormat.write(before))
+
+        assertEquals(before, after)
+        assertEquals(everywhere, after.drawerOrganization.everywhere)
+        assertEquals(mapOf("mode1" to gaming, "mode2" to DrawerOrganization.NONE), after.drawerOrganization.modes)
+    }
+
+    @Test
+    fun `the file keeps drawer organizations under one optional name`() {
+        drawerStore.write(everywhere)
+
+        val text = SettingsBackupFormat.write(drawerTweaks.snapshot())
+
+        assertTrue(text.contains("\"drawerOrganization\""))
+        assertTrue(text.contains("\"everywhere\""))
+        assertTrue(text.contains("\"modes\""))
+        assertTrue(text.contains("\"version\": 1"))
+    }
+
+    @Test
+    fun `a file from before drawer organizations still imports and has none`() {
+        val older = org.json.JSONObject(SettingsBackupFormat.write(SettingsSnapshot.DEFAULTS)).apply { remove("drawerOrganization") }
+        val snapshot = SettingsBackupFormat.read(older.toString())
+
+        assertEquals(DrawerOrganizations(), snapshot.drawerOrganization)
+        assertEquals(DrawerOrganizations(), SettingsBackupFormat.read("""{"version": 1, "hideWebSearch": true}""").drawerOrganization)
+    }
+
+    @Test
+    fun `a drawer part that is malformed keeps what is readable`() {
+        val snapshot = SettingsBackupFormat.read(
+            """{"version": 1, "drawerOrganization": {"everywhere": "no", "modes": {"a": 5, "": {"version": 1}, "b": {"version": 9}, "c": {"version": 1, "sort": "usage"}}}}""",
+        )
+
+        assertEquals(DrawerOrganization.NONE, snapshot.drawerOrganization.everywhere)
+        assertEquals(setOf("c"), snapshot.drawerOrganization.modes.keys)
+        assertEquals(DrawerSort.USAGE, snapshot.drawerOrganization.modes.getValue("c").sort)
+    }
+
+    @Test
+    fun `restoring replaces the organizations that are stored`() {
+        drawerStore.write(gaming)
+        drawerStore.write(gaming, "old")
+        drawerStore.write(gaming, "kept")
+
+        drawerTweaks.restore(
+            SettingsSnapshot.DEFAULTS.copy(drawerOrganization = DrawerOrganizations(everywhere, mapOf("kept" to everywhere, "empty" to DrawerOrganization.NONE))),
+        )
+
+        assertEquals(everywhere, drawerStore.read())
+        assertEquals(setOf("kept", "empty"), drawerStore.modes().keys)
+        assertEquals(everywhere, drawerStore.modes().getValue("kept"))
+        assertEquals(DrawerOrganization.NONE, drawerStore.modes().getValue("empty"))
+    }
+
+    @Test
+    fun `reset takes every drawer organization away`() {
+        drawerStore.write(everywhere)
+        drawerStore.write(gaming, "mode1")
+
+        drawerTweaks.reset()
+
+        assertEquals(DrawerOrganizations(), drawerTweaks.snapshot().drawerOrganization)
+        assertEquals(SettingsSnapshot.DEFAULTS, drawerTweaks.snapshot())
     }
 
     @Test(expected = BackupException::class)

@@ -117,7 +117,7 @@ internal object SettingsPages {
         titleRes = R.string.settings_page_app_drawer,
         summaryRes = R.string.settings_page_app_drawer_summary,
         groups = listOf(
-            SettingsGroup(R.string.settings_group_apps, listOf(GridRows.appsColumns, HiddenAppsRow, PageLinkRow(APP_LABELS))),
+            SettingsGroup(R.string.settings_group_apps, listOf(GridRows.appsColumns, HiddenAppsRow, OrganizeAppsRow, PageLinkRow(APP_LABELS))),
             SettingsGroup(
                 R.string.settings_group_search_results,
                 listOf(

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Organize apps: the screen that arranges All apps, per Mode or everywhere. -->
+<resources>
+    <string name="drawer_org_title">Organize apps</string>
+    <string name="drawer_org_summary">Folders, tabs, sorting and categories for All apps</string>
+    <string name="drawer_org_description">Arrange All apps with folders, tabs of your own, smart categories and a sort order. Changes apply as you make them.</string>
+    <string name="drawer_org_loading">Loading apps…</string>
+
+    <!-- Which organization is being edited -->
+    <string name="drawer_org_scope_heading">Applies to</string>
+    <string name="drawer_org_scope_title">Organization for</string>
+    <string name="drawer_org_scope_everywhere">Everywhere</string>
+    <string name="drawer_org_scope_mode_separate">%1$s (separate)</string>
+    <string name="drawer_org_mode_follows">This Mode uses the organization for Everywhere. Give it one of its own to change how All apps looks while this Mode is on.</string>
+    <string name="drawer_org_mode_separate">Use a separate organization for this Mode</string>
+    <string name="drawer_org_mode_separate_summary">Starts as a copy of Everywhere</string>
+    <string name="drawer_org_mode_remove">Remove this Mode\'s organization</string>
+    <string name="drawer_org_mode_remove_summary">Go back to using Everywhere</string>
+    <string name="drawer_org_mode_remove_title">Remove organization?</string>
+    <string name="drawer_org_mode_remove_message">%1$s goes back to the organization for Everywhere. Its folders, tabs and order are deleted.</string>
+    <string name="drawer_org_mode_remove_confirm">Remove</string>
+
+    <!-- Sort -->
+    <string name="drawer_org_sort_heading">Sort</string>
+    <string name="drawer_org_sort_alpha">Alphabetical</string>
+    <string name="drawer_org_sort_installed">Installation date</string>
+    <string name="drawer_org_sort_usage">Most used</string>
+    <string name="drawer_org_sort_manual">Manual</string>
+    <string name="drawer_org_sort_manual_summary">Put apps and folders in your own order</string>
+
+    <!-- Smart categories -->
+    <string name="drawer_org_categories_heading">Smart categories</string>
+    <string name="drawer_org_categories_title">Smart categories</string>
+    <string name="drawer_org_categories_summary">Group apps into Games, Finance, Social, Shopping and Productivity</string>
+    <string name="drawer_org_category_change_title">Change an app\'s category</string>
+    <string name="drawer_org_category_change_none">Every app follows its own category</string>
+    <plurals name="drawer_org_category_change_summary">
+        <item quantity="one">%1$d app set by you</item>
+        <item quantity="other">%1$d apps set by you</item>
+    </plurals>
+    <string name="drawer_org_category_pick_title">Choose an app</string>
+    <string name="drawer_org_category_pick_description">Tap an app to put it in a category of your choice, or in none.</string>
+    <string name="drawer_org_category_games">Games</string>
+    <string name="drawer_org_category_finance">Finance</string>
+    <string name="drawer_org_category_social">Social</string>
+    <string name="drawer_org_category_shopping">Shopping</string>
+    <string name="drawer_org_category_productivity">Productivity</string>
+    <string name="drawer_org_category_none">None</string>
+    <string name="drawer_org_category_automatic">Automatic</string>
+
+    <!-- Folders and tabs -->
+    <string name="drawer_org_folders_heading">Folders</string>
+    <string name="drawer_org_folder_new">New folder</string>
+    <string name="drawer_org_folder_new_summary">Group apps in All apps</string>
+    <string name="drawer_org_folder_default_name">Folder</string>
+    <string name="drawer_org_folder_limit">You can have up to %1$d folders</string>
+    <string name="drawer_org_tabs_heading">Tabs</string>
+    <string name="drawer_org_tab_new">New tab</string>
+    <string name="drawer_org_tab_new_summary">A tab of your own with the apps you choose</string>
+    <string name="drawer_org_tab_default_name">Tab</string>
+    <string name="drawer_org_tab_limit">You can have up to %1$d tabs</string>
+    <string name="drawer_org_apps_none">No apps</string>
+    <plurals name="drawer_org_apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+
+    <!-- Naming -->
+    <string name="drawer_org_name_title">Name</string>
+    <string name="drawer_org_name_new_folder">New folder</string>
+    <string name="drawer_org_name_new_tab">New tab</string>
+    <string name="drawer_org_name_rename_folder">Rename folder</string>
+    <string name="drawer_org_name_rename_tab">Rename tab</string>
+    <string name="drawer_org_name_create">Create</string>
+    <string name="drawer_org_name_save">Save</string>
+
+    <!-- One folder or tab -->
+    <string name="drawer_org_group_description_folder">An app is in one folder at a time. Adding an app here takes it out of its other folder.</string>
+    <string name="drawer_org_group_description_tab">A tab shows the apps you choose. An app can be on more than one tab.</string>
+    <string name="drawer_org_group_appearance">Colour</string>
+    <string name="drawer_org_color_title">Folder colour</string>
+    <string name="drawer_org_color_dynamic">Dynamic colour</string>
+    <string name="drawer_org_color_red">Red</string>
+    <string name="drawer_org_color_orange">Orange</string>
+    <string name="drawer_org_color_yellow">Yellow</string>
+    <string name="drawer_org_color_green">Green</string>
+    <string name="drawer_org_color_blue">Blue</string>
+    <string name="drawer_org_color_purple">Purple</string>
+    <string name="drawer_org_color_pink">Pink</string>
+    <string name="drawer_org_color_grey">Grey</string>
+    <string name="drawer_org_color_selected">%1$s, selected</string>
+    <string name="drawer_org_group_choose_apps">Choose apps</string>
+    <string name="drawer_org_group_apps_folder">Apps in this folder</string>
+    <string name="drawer_org_group_apps_tab">Apps on this tab</string>
+    <string name="drawer_org_group_no_apps">No apps yet. Choose some above.</string>
+    <string name="drawer_org_remove_app">Remove %1$s</string>
+    <string name="drawer_org_remove">Remove</string>
+    <string name="drawer_org_delete_folder">Delete folder</string>
+    <string name="drawer_org_delete_folder_summary">Its apps stay in All apps</string>
+    <string name="drawer_org_delete_tab">Delete tab</string>
+    <string name="drawer_org_delete_tab_summary">Its apps stay in All apps</string>
+    <string name="drawer_org_delete_title">Delete %1$s?</string>
+    <string name="drawer_org_delete_message">It is deleted. Its apps stay in All apps.</string>
+    <string name="drawer_org_delete_confirm">Delete</string>
+
+    <!-- Picking apps -->
+    <string name="drawer_org_pick_folder_title">Apps in %1$s</string>
+    <string name="drawer_org_pick_description_folder">Tick the apps to put in this folder.</string>
+    <string name="drawer_org_pick_description_tab">Tick the apps to show on this tab.</string>
+    <string name="drawer_org_pick_in_folder">In folder %1$s, moves here</string>
+    <string name="drawer_org_pick_search_hint">Search apps</string>
+    <string name="drawer_org_pick_no_match">No app matches</string>
+
+    <!-- Manual order -->
+    <string name="drawer_org_order_heading">Order</string>
+    <string name="drawer_org_order_hint">Hold the handle and drag. Drop an app on another app to make a folder, or on a folder to add it.</string>
+    <string name="drawer_org_order_up">Move up</string>
+    <string name="drawer_org_order_down">Move down</string>
+    <string name="drawer_org_order_handle">Reorder</string>
+</resources>

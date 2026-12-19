@@ -11,6 +11,7 @@ import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.BU
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.DOCK
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.DOCK_ICONS
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.DOUBLE_TAP_TO_SLEEP
+import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.DRAWER_ORGANIZATION
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.AT_A_GLANCE
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.FOCUS_HOME_SCREENS
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.FULL_TABLET_LAYOUT
@@ -46,6 +47,7 @@ enum class CompatibilityFeature(@param:StringRes val titleRes: Int) {
     HIDDEN_APPS(R.string.feature_hidden_apps_title),
     ICON_PACK(R.string.settings_page_icons),
     APP_LABELS(R.string.settings_page_app_labels),
+    DRAWER_ORGANIZATION(R.string.feature_drawer_organization_title),
     APP_DRAWER_SEARCH(R.string.settings_group_search_results),
     OVERVIEW_ACTIONS(R.string.settings_group_overview_actions),
     BUBBLE_LAUNCHER(R.string.compatibility_bubble_launcher),
@@ -272,6 +274,37 @@ object LauncherContracts {
         contract("$ALL_APPS_VIEW\$AdapterHolder", method("setup", VIEW, "java.util.function.Predicate"), HIDDEN_APPS),
         contract(ITEM_INFO, method("getTargetPackage"), HIDDEN_APPS),
         contract("com.android.launcher3.BubbleTextView", method("onDraw", "android.graphics.Canvas"), HIDDEN_APPS),
+
+        // App drawer organization: sort, folders, tabs and categories in the personal list.
+        contract("com.android.launcher3.allapps.AlphabeticalAppsList", method("addAppsWithSections", INT, "java.util.List"), DRAWER_ORGANIZATION),
+        contract("com.android.launcher3.allapps.AlphabeticalAppsList", Member.Field("mApps"), DRAWER_ORGANIZATION),
+        contract("$ALL_APPS_VIEW\$AdapterHolder", method("setup", VIEW, "java.util.function.Predicate"), DRAWER_ORGANIZATION),
+        contract("$ALL_APPS_VIEW\$AdapterHolder", Member.Field("mType"), DRAWER_ORGANIZATION),
+        contract("$ALL_APPS_VIEW\$AdapterHolder", Member.Field("mAppsList"), DRAWER_ORGANIZATION),
+        contract(APP_INFO, Member.Field("componentName"), DRAWER_ORGANIZATION),
+        // A to Z ties and the fast scroller's single letter for an order that is not A to Z.
+        optional("com.android.launcher3.allapps.AlphabeticalAppsList", Member.Field("mAppNameComparator"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.AlphabeticalAppsList", Member.Field("mFastScrollerSections"), DRAWER_ORGANIZATION),
+        // Folder rows and the folder panel.
+        optional(APP_INFO, Member.Field("sectionName"), DRAWER_ORGANIZATION),
+        optional(ITEM_INFO_WITH_ICON, Member.Field("bitmap"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.icons.BitmapInfo", Member.Field("icon"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.icons.BitmapInfo", Member.Field("Companion"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.icons.BitmapInfo\$Companion", method("fromBitmap", "android.graphics.Bitmap"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.compat.AlphabeticIndexCompat", method("computeSectionName", "java.lang.CharSequence"), DRAWER_ORGANIZATION),
+        optional(ITEM_INFO_WITH_ICON_VIEW, method("applyFromApplicationInfo", APP_INFO), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.touch.ItemClickHandler", Member.Field("INSTANCE"), DRAWER_ORGANIZATION),
+        // The chip row in the header; a chip change puts the personal list back at its top.
+        optional("com.android.launcher3.allapps.AllAppsRecyclerView", method("scrollToTop"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", method("updateExpectedHeight"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", method("applyVerticalMove"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", method("setActiveRV", INT), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", method("onHeightUpdated"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mMaxTranslation"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mTranslationY"), DRAWER_ORGANIZATION),
+        // Search by folder or tab name.
+        optional(ALL_APPS_VIEW, method("setSearchResults", "java.util.ArrayList", BOOLEAN), DRAWER_ORGANIZATION),
+        optional(QUICKSTEP_LAUNCHER, method("onStateSetEnd", BASE_STATE), DRAWER_ORGANIZATION),
 
         // Icon packs
         contract(ICON_PROVIDER, method("getIcon", PACKAGE_ITEM_INFO, APPLICATION_INFO, INT), ICON_PACK),

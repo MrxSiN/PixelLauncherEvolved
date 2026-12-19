@@ -7,6 +7,7 @@ import android.net.Uri
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.SharedPreferencesHiddenAppsStore
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerBackup
 import my.github.MrxSiN.pixellauncherevolved.feature.search.SharedPreferencesWebSearchAppStore
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.DockIconsRow
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveDialog
@@ -15,6 +16,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.settings.RowScope
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.SettingsKeys
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.SettingsRow
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.activityOrNull
+import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
 import my.github.MrxSiN.pixellauncherevolved.icons.IconSourceSettings
 import my.github.MrxSiN.pixellauncherevolved.icons.IconOverrideStore
 import my.github.MrxSiN.pixellauncherevolved.labels.AppLabelStore
@@ -42,6 +44,7 @@ internal object BackupRows : SettingsRow {
             iconOverrides = IconOverrideStore(LauncherSettings.preferences(scope.context)),
             appLabels = AppLabelStore(LauncherSettings.preferences(scope.context)),
             glance = GlancePrefs(LauncherSettings.preferences(scope.context)),
+            drawer = DrawerBackup(LauncherSettings.preferences(scope.context)),
             kindOf = profiles::kindOf,
             idOf = profiles::idOf,
         )
@@ -118,6 +121,8 @@ internal object BackupRows : SettingsRow {
             )
             confirm(scope, activity, R.string.backup_import_confirm_title, R.string.backup_import_confirm_message, R.string.backup_import_confirm, preview) {
                 tweaks.restore(snapshot.copy(dockIcons = DockIconsRow.fitted(snapshot.dockIcons), grid = GridRows.fitted(snapshot.grid, scope)))
+                // Which Mode's drawer organization wins is worked out from what is stored.
+                ModeOverrides.recompute(LauncherSettings.preferences(scope.context))
                 offerRestart(scope, activity, R.string.backup_imported)
             }
         }
@@ -126,6 +131,7 @@ internal object BackupRows : SettingsRow {
     private fun reset(activity: Activity, scope: RowScope, tweaks: TweakStores) {
         confirm(scope, activity, R.string.backup_reset_confirm_title, R.string.backup_reset_confirm_message, R.string.backup_reset_confirm) {
             tweaks.reset()
+            ModeOverrides.recompute(LauncherSettings.preferences(scope.context))
             offerRestart(scope, activity, R.string.backup_reset_done)
         }
     }
@@ -170,6 +176,10 @@ internal object BackupRows : SettingsRow {
     private const val MIME_JSON = "application/json"
     private const val FILE_NAME = "pixel-launcher-evolved-settings.json"
 
-    /** A settings file is a few hundred bytes; anything this large is not one. */
-    private const val MAX_BYTES = 64 * 1024
+    /**
+     * A settings file is a few kilobytes, but the drawer organizations name apps by package: up to
+     * [my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizationFormat.MAX_APPS] per
+     * list, for everywhere and for every Mode. Anything larger than this is not a settings file.
+     */
+    private const val MAX_BYTES = 1024 * 1024
 }
