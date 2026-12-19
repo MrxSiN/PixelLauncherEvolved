@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Organize apps** (App drawer → Organize apps). The personal All apps list can be sorted A to Z
+  (as before), by install date, by recent use (14 days; A to Z where the launcher may not read use)
+  or by hand. **Folders** take their apps' places as one entry with a 2x2 preview on the folder's
+  colour or a backdrop from the wallpaper's palette; a tap opens a panel whose apps start exactly as
+  from the drawer. **Tabs** and **smart categories** show as chips under the drawer's header and
+  filter the list; leaving the drawer goes back to All. Typing a folder's or tab's name in search
+  puts its apps first. One organization everywhere, and one per Mode. Hidden apps stay hidden; while
+  apps are picked for hiding the list is stock. Backups carry it (optional `drawerOrganization`
+  key; a backup without it imports as before).
+
 ## 0.1.9
 
 ### Fixed

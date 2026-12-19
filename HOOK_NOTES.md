@@ -3430,3 +3430,26 @@ Settings' own sub-page close is a ~120 ms shared-axis move.
 Hide after stores each source's start as `glance_seen_<id>` = `<wall-clock ms>:<fingerprint hash>`,
 written only when the start changes or clears, never per list; only a hash of the shown text is
 written. It is read back on the next start, so a restart keeps the clock.
+
+## App drawer organization (Android 17 `CP4A.261205.008.B2`, launcher 907, read from the DEX December 19, 2026)
+
+- `AlphabeticalAppsList.addAppsWithSections(int, List)`: the personal list (holder `mType` 0; the
+  field is a `byte` on this build, read as a `Number`) is handed an arranged copy for that one call;
+  `mApps` is never changed. `ModeDrawerSectionFeature` accepts that copy (`OrganizedList.owns`).
+- A folder's row is `new AppInfo(AppInfo)` of its first app with the folder's title, a module
+  component, the launcher's own section letter (`AlphabeticIndexCompat.computeSectionName`) and a
+  preview bitmap from `BitmapInfo.Companion.fromBitmap`. On this build R8 made `fromBitmap` static
+  and never sets `BitmapInfo.Companion` (it reads null), so the call has no receiver; earlier builds
+  take the companion instance. The launcher's icons are hardware bitmaps: the preview copies them to
+  software once, since a software canvas cannot draw them.
+- The folder panel inflates the launcher's `all_apps_icon`, binds with
+  `BubbleTextView.applyFromApplicationInfo` and clicks through `ItemClickHandler.INSTANCE`. The view
+  takes all the height offered, so each cell is sized from its bound icon and two label lines.
+- Chips: a `DrawerChipBar` added to `FloatingHeaderView`; `updateExpectedHeight` grows
+  `mMaxTranslation` by the bar's height, `applyVerticalMove` moves it with `mTranslationY`,
+  `setActiveRV` shows it on the personal page only.
+- Search: `ActivityAllAppsContainerView.setSearchResults` gets the matched group's apps first, as the
+  drawer's own `AdapterItem`s from `AllAppsStore.mApps`.
+- Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All
+  and dismisses a folder panel.
+

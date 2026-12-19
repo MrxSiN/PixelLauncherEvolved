@@ -823,3 +823,30 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Path:** `feature/layout/DeviceProfiles.kt`.
 - **Mechanism:** `Invoke.noArgs` (one shared empty array) instead of Kotlin's `method.invoke(x)`,
   which allocates an empty varargs array per call. Runs per device profile build with the dock hidden.
+
+## 48. App drawer organization keeps its work off the bind and frame paths — ACCEPTED (not measured)
+
+- **Path:** `feature/drawer/` (`DrawerOrganizationFeature`, `DrawerStats`, `DrawerHeaderHooks`,
+  `DrawerFolderRows`).
+- **Mechanism:** the organization is applied once per list build (`addAppsWithSections`), never per
+  bind: no bind hook is added. The stored JSON is parsed only when its text changes
+  (`DrawerOrganizationStore`). Install times, categories and usage are read on a worker thread
+  (`ple-drawer-stats`); a build that lacks them goes on with the launcher's order and is built again
+  when the read lands, so no Binder call (`getInstalledPackages`, `queryAndAggregateUsageStats`)
+  runs on the UI thread. Usage is read again only after 10 minutes and a resume. The chip row's
+  per-scroll-frame hook (`FloatingHeaderView.applyVerticalMove`) reads a remembered bar instead of
+  `findViewWithTag`. Folder previews are drawn once per folder content and reused across builds.
+- **Review findings fixed before the device run:** the first draft read install times and usage on
+  the UI thread and searched the header's view tree on every scroll frame.
+- **Correctness:** unit tests (`DrawerArrangementTest`, `DrawerOrganizationTest`,
+  `DrawerOrganizationEditsTest`); device pass below.
+- **Measured:** NOT RUN (no per-call probe yet). `View.performClick`/`performLongClick` are hooked
+  for folder taps: one volatile read per click while no folder exists.
+- **Device (EXECUTED 2026-12-19, Pixel 8 Pro `CP4A.261205.008.B2`, launcher 907):** install-date
+  sort; Social folder on the dynamic backdrop and Travel on its own colour; folder panel opens and
+  launches WhatsApp through the launcher; AI tab and Finance category filter; drawer reopens on All;
+  "trav" finds the Travel folder's four apps first; a per-Mode organization (usage sort, one tab)
+  took over with Do Not Disturb on and went away with it off. Launcher DB untouched; the owner's
+  prefs restored byte-identical. Backup export/import without the key: unit tests only, NOT RUN on
+  the device.
+

@@ -8,6 +8,7 @@ import java.lang.reflect.Method
 
 import my.github.MrxSiN.pixellauncherevolved.core.Invoke
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.OrganizedList
 import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
 import my.github.MrxSiN.pixellauncherevolved.hook.LauncherFeature
@@ -67,8 +68,10 @@ class ModeDrawerSectionFeature : LauncherFeature {
                 shown = false
                 return@intercept chain.proceed()
             }
-            // While apps are being ticked every app has to be in its own place, once.
-            if (HideAppsSelection.isSelecting || chain.getArg(1) !== apps.get(chain.thisObject)) {
+            // While apps are being ticked every app has to be in its own place, once. The drawer
+            // organization may have handed in its own arrangement of the personal list.
+            val source = chain.getArg(1)
+            if (HideAppsSelection.isSelecting || (source !== apps.get(chain.thisObject) && !OrganizedList.owns(source as? List<*>))) {
                 return@intercept chain.proceed()
             }
             val added = runCatching {

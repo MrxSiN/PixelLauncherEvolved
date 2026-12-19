@@ -8,6 +8,8 @@ import my.github.MrxSiN.pixellauncherevolved.catalog.IntSetting
 import my.github.MrxSiN.pixellauncherevolved.catalog.LayoutMode
 import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HiddenAppsStore
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerBackup
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizations
 import my.github.MrxSiN.pixellauncherevolved.feature.search.WebSearchAppStore
 import my.github.MrxSiN.pixellauncherevolved.icons.IconOverride
 import my.github.MrxSiN.pixellauncherevolved.icons.IconOverrideStore
@@ -22,7 +24,9 @@ import my.github.MrxSiN.pixellauncherevolved.settings.SettingsStore
  *
  * Only what means the same on another phone is here. Which pages a Mode shows
  * and the order of the pages are not: both are kept by screen id and Mode id,
- * which belong to this launcher database and this device's Modes.
+ * which belong to this launcher database and this device's Modes. A Mode's drawer
+ * organization is kept by Mode id too, but it is only text that applies once a
+ * Mode of that id is on, so it travels and is inert where there is none.
  */
 data class SettingsSnapshot(
     /** The catalogue's switches, by stored value — a hide setting stored as hidden. */
@@ -59,6 +63,8 @@ data class SettingsSnapshot(
     val stackIndicator: Int = Settings.WIDGET_STACKS_INDICATOR.default,
     /** At a Glance content: sources on, when each shows, their order, by source id. */
     val glance: GlanceChoices = GlanceChoices(),
+    /** How All apps is organized, everywhere and for each Mode that has its own; absent from files before it. */
+    val drawerOrganization: DrawerOrganizations = DrawerOrganizations(),
 ) {
     companion object {
         /** What a fresh install has. */
@@ -88,6 +94,7 @@ class TweakStores(
     private val iconOverrides: IconOverrideStore,
     private val appLabels: AppLabelStore? = null,
     private val glance: GlancePrefs? = null,
+    private val drawer: DrawerBackup? = null,
     /** This device's profile kind for a user id, and its user id for a kind; null where it has none. */
     private val kindOf: (Int) -> ProfileKind? = { if (it == 0) ProfileKind.PERSONAL else null },
     private val idOf: (ProfileKind) -> Int? = { if (it == ProfileKind.PERSONAL) 0 else null },
@@ -109,6 +116,7 @@ class TweakStores(
             kindOf(label.userId)?.let { PortableAppLabel(it.portable, label) }
         },
         glance = glance?.choices() ?: GlanceChoices(),
+        drawerOrganization = drawer?.snapshot() ?: DrawerOrganizations(),
     )
 
     /** Replaces every tweak with [snapshot]'s. */
@@ -131,6 +139,7 @@ class TweakStores(
             },
         )
         glance?.replace(snapshot.glance)
+        drawer?.restore(snapshot.drawerOrganization)
         // The generation is not part of a snapshot: it is how the launcher's own
         // stored icons are keyed, and it only ever goes up.
         icons.bump()

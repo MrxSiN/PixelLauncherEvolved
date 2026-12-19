@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What the compatibility page calls the app drawer organization (sorting, folders, tabs). -->
+    <string name="feature_drawer_organization_title">App drawer organization</string>
+
+    <!-- The chip that shows every app, and the smart categories that follow a person's own tabs. -->
+    <string name="drawer_hooks_tab_all">All</string>
+    <string name="drawer_hooks_category_games">Games</string>
+    <string name="drawer_hooks_category_finance">Finance</string>
+    <string name="drawer_hooks_category_social">Social</string>
+    <string name="drawer_hooks_category_shopping">Shopping</string>
+    <string name="drawer_hooks_category_productivity">Productivity</string>
+
+    <!-- What a screen reader says for a folder in the app drawer: %1$s its name, %2$d how many apps it holds. -->
+    <plurals name="drawer_hooks_folder_description">
+        <item quantity="one">%1$s, folder, %2$d app</item>
+        <item quantity="other">%1$s, folder, %2$d apps</item>
+    </plurals>
+</resources>

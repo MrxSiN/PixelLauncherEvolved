@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -17,6 +18,10 @@ import kotlin.math.roundToInt
  * and follows the finger, the rows it passes slide out of its way with a tick, and letting go drops
  * it into the gap. [onMove] hears each finished move (from, to). TalkBack offers Move up and Move
  * down on every row instead.
+ *
+ * With [canMerge], a row held over the middle of another row that it may merge into stops pushing
+ * that row aside and lifts it instead; letting go there is [onMerge] (from, target) rather than a
+ * move, and the list is left as it was for the caller to draw again.
  */
 @SuppressLint("ViewConstructor")
 internal class DragList(
@@ -24,6 +29,8 @@ internal class DragList(
     rows: List<View>,
     private val upLabel: CharSequence,
     private val downLabel: CharSequence,
+    private val canMerge: ((from: Int, target: Int) -> Boolean)? = null,
+    private val onMerge: ((from: Int, target: Int) -> Unit)? = null,
     private val onMove: (from: Int, to: Int) -> Unit,
 ) : LinearLayout(context) {
 
@@ -32,6 +39,7 @@ internal class DragList(
     private var dragging: View? = null
     private var from = -1
     private var to = -1
+    private var merging = -1
     private var downY = 0f
     private val upAction = AccessibilityNodeInfo.AccessibilityAction(View.generateViewId(), upLabel)
     private val downAction = AccessibilityNodeInfo.AccessibilityAction(View.generateViewId(), downLabel)
@@ -52,7 +60,9 @@ internal class DragList(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> begin(row, event.rawY)
                 MotionEvent.ACTION_MOVE -> move(event.rawY)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drop()
+                MotionEvent.ACTION_UP -> drop()
+                // A gesture the system took away drops the row where it is and merges nothing.
+                MotionEvent.ACTION_CANCEL -> drop(merge = false)
             }
             true
         }
@@ -103,7 +113,13 @@ internal class DragList(
         val slot = (row.height + gap).toFloat().takeIf { it > 0f } ?: return
         val dy = (y - downY).coerceIn(-from * slot, (items.lastIndex - from) * slot)
         row.translationY = dy
-        val next = (from + (dy / slot).roundToInt()).coerceIn(0, items.lastIndex)
+        val offset = dy / slot
+        val over = (from + offset.roundToInt()).coerceIn(0, items.lastIndex)
+        // Over the middle of a row that can be merged into: that row stays where it is, as the
+        // slot the held row has not passed yet.
+        val target = if (over != from && abs(offset - (over - from)) <= MERGE_BAND && canMerge?.invoke(from, over) == true) over else -1
+        highlight(target)
+        val next = if (target < 0) over else if (over > from) over - 1 else over + 1
         if (next == to) return
         to = next
         row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -118,16 +134,39 @@ internal class DragList(
         }
     }
 
-    private fun drop() {
+    /** Lifts the row [target] is held over, and settles the one it was held over before. */
+    private fun highlight(target: Int) {
+        if (target == merging) return
+        items.getOrNull(merging)?.animate()?.scaleX(1f)?.scaleY(1f)?.translationZ(0f)?.setDuration(GlanceMotion.SHORT)?.start()
+        merging = target
+        items.getOrNull(target)?.let { row ->
+            row.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            row.animate().scaleX(MERGE_SCALE).scaleY(MERGE_SCALE).translationZ(context.dpOf(4f).toFloat()).setDuration(GlanceMotion.SHORT).start()
+        }
+    }
+
+    private fun drop(merge: Boolean = true) {
         val row = dragging ?: return
+        if (!merge) highlight(-1)
         val slot = (row.height + gap).toFloat()
         val start = from
         val end = to
+        val mergeTarget = merging
+        merging = -1
         row.animate().translationY((end - start) * slot).translationZ(0f).scaleX(1f).scaleY(1f)
             .setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.SPRING)
             .withEndAction {
                 dragging = null
-                if (start != end) commit(start, end) else lay()
+                if (mergeTarget >= 0) {
+                    for (other in items) {
+                        other.animate().cancel()
+                        other.scaleX = 1f
+                        other.scaleY = 1f
+                        other.translationZ = 0f
+                    }
+                    lay()
+                    onMerge?.invoke(start, mergeTarget)
+                } else if (start != end) commit(start, end) else lay()
             }.start()
         row.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
     }
@@ -140,6 +179,10 @@ internal class DragList(
     }
 
     companion object {
+        /** How near the middle of a row, in rows, a held row is to merge into it. */
+        private const val MERGE_BAND = 0.25f
+        private const val MERGE_SCALE = 1.04f
+
         /** The tag of the view inside a row that starts a drag. */
         const val HANDLE = "drag_handle"
     }
