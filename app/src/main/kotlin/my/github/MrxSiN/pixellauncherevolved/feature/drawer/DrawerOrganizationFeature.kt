@@ -169,9 +169,9 @@ class DrawerOrganizationFeature : LauncherFeature {
             }
         }
         model.onPick = { id -> select(id, animate = true) }
-        val icons = ChipIcons(context)
-        // Without the module's own resources there is nothing to label a menu with: a long-press then does nothing.
-        val actions = strings?.let { moduleStrings -> DrawerChipActions(
+        // Made on the first long-press, not while the hooks go in. Without the module's own resources there is
+        // nothing to label a menu with: a long-press then does nothing.
+        val actions by lazy(LazyThreadSafetyMode.NONE) { strings?.let { moduleStrings -> DrawerChipActions(
             strings = moduleStrings,
             logger = context.logger,
             preferences = preferences,
@@ -186,7 +186,7 @@ class DrawerOrganizationFeature : LauncherFeature {
                     lastShown.filter { app -> packageOf(app).let { DrawerTabs.includes(chip, it, stats.categoryOf(it), org, data) } }
                 }
             },
-            iconOf = icons::of,
+            iconOf = ChipIcons(context)::of,
             select = ::select,
             rebuild = { fade ->
                 transition.run(0, animate = fade) {
@@ -194,7 +194,7 @@ class DrawerOrganizationFeature : LauncherFeature {
                 }
             },
             openOrganize = { view -> openOrganize(context, view) },
-        ) }
+        ) } }
         model.onEdit = { chip, view ->
             runCatching { actions?.open(chip, view) }.onFailure { context.logger.warn("App drawer: a chip's menu could not be opened", it) }
         }

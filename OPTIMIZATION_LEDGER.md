@@ -885,3 +885,28 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Remaining:** about 2.1 ms over stock per organized build, on the build path only (app installs,
   updates and suspends, and a resume after the organization changed); nothing per bind or frame.
 
+
+## 50. Drawer chips and drawer search: colours looked up once, no set per keystroke, menu made on first use — ACCEPTED (work removed; timing NOT RUN)
+
+- **Hypothesis:** a chip tap restyled every chip by resolving four colours by name
+  (`getIdentifier`) and building a new `GradientDrawable` for each; every search keystroke trimmed
+  and lowered the query once per folder and tab, and made a `LinkedHashSet` even when no name
+  matched; the chip menu's helpers were built while the hooks went in.
+- **Path:** `feature/drawer/DrawerChipBar.kt` (`style`), `feature/drawer/DrawerArrangement.kt`
+  (`DrawerSearch.packagesMatching`, `nameMatches`), `feature/drawer/DrawerOrganizationFeature.kt`
+  (the chip menu's `DrawerChipActions` and `ChipIcons`).
+- **Mechanism:** the four colours resolved once per bar, lazily on its first refresh; each chip keeps
+  the `GradientDrawable` made with it and is recoloured only when its state flips; the query is
+  normalised once per keystroke and the set made on the first match; `DrawerChipActions` (and its
+  icon lookup) made on the first long-press (`lazy(NONE)`, main thread only).
+- **Correctness:** `DrawerArrangementTest` (name search included) passes unchanged; same lowercasing
+  (`Locale.ROOT`) and trimming as before. A chip's look is unchanged: same colour names, radius
+  and 1 dp outline; the selected state clears the stroke (width 0, transparent: not drawn).
+- **Final DEX (release, R8):** `DrawerSearch.packagesMatching` is inlined into the search hook; its
+  `LinkedHashSet` allocations sit only on the matched-name branches. `DrawerChipBar.style` no longer
+  allocates a drawable once the chip has one.
+- **Device (EXECUTED 2026-12-19, Pixel 8 Pro `CP4A.261205.008.B2`, the owner's organization):**
+  chips render as before (selected filled, others outlined) through All → Social → Games → All; the
+  selection follows each tap. Owner prefs unchanged (md5 `c57ca263…`), 40 home items.
+- **Measured:** NOT RUN. These are per-tap and per-keystroke paths, not frame paths; no probe build
+  was made for them. No speed claim is made beyond the work removed, which is confirmed in the DEX.

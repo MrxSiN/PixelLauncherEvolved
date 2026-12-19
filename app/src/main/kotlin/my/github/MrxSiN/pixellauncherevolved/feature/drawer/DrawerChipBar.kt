@@ -135,19 +135,36 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
         }
     }
 
-    private fun style(view: TextView, selected: Boolean) {
-        view.isSelected = selected
-        view.setTextColor(
-            if (selected) palette.color("materialColorOnSecondaryContainer", Color.WHITE) else palette.color("materialColorOnSurface", Color.WHITE),
+    /**
+     * The chip colours, looked up by name once per bar on its first refresh rather than at every choice:
+     * text on and off, fill on, outline off. A bar lives in one activity, whose theme it keeps.
+     */
+    private val colors: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+        intArrayOf(
+            palette.color("materialColorOnSecondaryContainer", Color.WHITE),
+            palette.color("materialColorOnSurface", Color.WHITE),
+            palette.color("materialColorSecondaryContainer", 0xFF4A4458.toInt()),
+            palette.color("materialColorOutlineVariant", 0x55FFFFFF),
         )
-        view.background = GradientDrawable().apply {
-            cornerRadius = dp(CHIP_DP) / 2f
-            if (selected) {
-                setColor(palette.color("materialColorSecondaryContainer", 0xFF4A4458.toInt()))
-            } else {
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(1), palette.color("materialColorOutlineVariant", 0x55FFFFFF))
-            }
+    }
+
+    /** Styles a chip on or off; its own background, made with it, is recoloured rather than replaced. */
+    private fun style(view: TextView, selected: Boolean) {
+        val background = view.background as? GradientDrawable
+        if (background != null && view.isSelected == selected) return
+        val shape = background ?: GradientDrawable().also {
+            it.cornerRadius = dp(CHIP_DP) / 2f
+            view.background = it
+        }
+        val colors = colors
+        view.isSelected = selected
+        view.setTextColor(if (selected) colors[0] else colors[1])
+        if (selected) {
+            shape.setColor(colors[2])
+            shape.setStroke(0, Color.TRANSPARENT)
+        } else {
+            shape.setColor(Color.TRANSPARENT)
+            shape.setStroke(dp(1), colors[3])
         }
     }
 

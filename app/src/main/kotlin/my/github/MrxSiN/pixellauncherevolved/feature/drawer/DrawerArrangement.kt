@@ -166,8 +166,13 @@ object DrawerTabs {
 object DrawerSearch {
 
     /** Whether [query] is the start of [name], or of one of its words, ignoring case. */
-    fun nameMatches(query: String, name: String): Boolean {
-        val typed = query.trim().lowercase(Locale.ROOT)
+    fun nameMatches(query: String, name: String): Boolean = typedMatches(typedOf(query), name)
+
+    /** [query] as [typedMatches] compares it: trimmed, in lower case. */
+    private fun typedOf(query: String): String = query.trim().lowercase(Locale.ROOT)
+
+    /** As [nameMatches], [typed] already through [typedOf]. */
+    private fun typedMatches(typed: String, name: String): Boolean {
         if (typed.isEmpty()) return false
         val lower = name.lowercase(Locale.ROOT)
         if (lower.startsWith(typed)) return true
@@ -183,9 +188,15 @@ object DrawerSearch {
     /** The packages of every folder and tab whose name matches [query]. */
     fun packagesMatching(query: String, org: DrawerOrganization): Set<String> {
         if (query.isBlank()) return emptySet()
-        val found = LinkedHashSet<String>()
-        for (folder in org.folders) if (nameMatches(query, folder.name)) found.addAll(folder.apps)
-        for (tab in org.tabs) if (nameMatches(query, tab.name)) found.addAll(tab.apps)
-        return found
+        // Every keystroke: the query is trimmed and lowered once, and no set is made until a name matches.
+        val typed = typedOf(query)
+        var found: LinkedHashSet<String>? = null
+        for (folder in org.folders) {
+            if (typedMatches(typed, folder.name)) (found ?: LinkedHashSet<String>().also { found = it }).addAll(folder.apps)
+        }
+        for (tab in org.tabs) {
+            if (typedMatches(typed, tab.name)) (found ?: LinkedHashSet<String>().also { found = it }).addAll(tab.apps)
+        }
+        return found ?: emptySet()
     }
 }
