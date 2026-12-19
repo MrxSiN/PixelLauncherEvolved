@@ -3462,6 +3462,24 @@ written. It is read back on the next start, so a restart keeps the clock.
   drawer on All; on a temporary tab added to a copy of the owner's settings, a long-press opens the
   tab's page and an app removed there is gone from the tab once back in the drawer. The owner's
   settings file was restored byte for byte.
+- Chip menu (replaces the long-press opening a page straight away): a `PopupWindow` in the launcher's
+  activity, its card grown out of the chip on Material 3's emphasized curve, the drawer dimmed and,
+  where `WindowManager.isCrossWindowBlurEnabled`, blurred (`FLAG_BLUR_BEHIND`). Every close (outside
+  tap, Back, an action) plays the way out first; `ACTION_OUTSIDE` is caught so a tap outside does not
+  close it at once. Its header fans up to four of the chip's apps, counted from the list the launcher
+  last gave the plan. The stored `ItemInfoWithIcon.bitmap` has no icon shape: the launcher applies it
+  as it draws, so a raw bitmap shows square edges inside its margin. The icons are drawn through
+  `BitmapInfo.newIcon(Context, 0, null)` (contract already listed), in the home screen's shape.
+  All: sort (applies at once, list fades across), New tab (name, then its app picker), Organize apps.
+  A tab: Rename, Choose apps, Move left/right (the menu redraws in place, the chips glide; chip views
+  are kept by id), Delete on a second tap. A category: change an app's category, turn smart
+  categories off on a second tap, Organize apps. Deleting the chip shown puts the drawer on All.
+  Device (EXECUTED 2026-12-19, Pixel 8 Pro, a copy of the owner's settings with one temporary tab):
+  each menu opens under its chip with blur; Newest re-sorted the list behind; Delete asked for a
+  second tap; New tab made "Tab" and opened its picker; Move left put it before Test and the menu
+  offered Move right; deleting it removed the chip and selected All. Installs after the first did
+  not reach the running launcher until it was restarted (after Vector's update notice); icons
+  checked after that restart. The owner's settings file was restored byte for byte; 40 home items.
 - Search: `ActivityAllAppsContainerView.setSearchResults` gets the matched group's apps first, as the
   drawer's own `AdapterItem`s from `AllAppsStore.mApps`.
 - Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All

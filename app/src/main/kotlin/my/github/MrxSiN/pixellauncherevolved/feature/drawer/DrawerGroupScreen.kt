@@ -1,6 +1,7 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.drawer
 
 import android.app.Dialog
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -141,26 +142,7 @@ internal class DrawerGroupScreen(
     }
 
     private fun chooseApps(groupName: String) {
-        val org = editor.current()
-        val selected = members.filterTo(LinkedHashSet()) { it in installed }
-        PageHost.open(context, ui.string(R.string.drawer_org_pick_folder_title, groupName)) { screen ->
-            val pickerUi = DrawerUi(screen, ui.strings)
-            DrawerAppPickerScreen(
-                pickerUi,
-                apps,
-                title = ui.string(R.string.drawer_org_pick_folder_title, groupName),
-                description = ui.string(if (isFolder) R.string.drawer_org_pick_description_folder else R.string.drawer_org_pick_description_tab),
-                selected = selected,
-                // An app in another folder moves here when ticked: say so.
-                summaryOf = { app ->
-                    org.folderOf(app.packageName)?.takeIf { isFolder && it.id != id }?.let { pickerUi.string(R.string.drawer_org_pick_in_folder, it.name) }
-                },
-                onDone = { chosen ->
-                    editor.update { if (isFolder) DrawerOrganizationEdits.setFolderApps(it, id, chosen, installed) else DrawerOrganizationEdits.setTabApps(it, id, chosen, installed) }
-                    render()
-                },
-            ).show()
-        }
+        DrawerGroupPicker.open(context, ui, editor, apps, isFolder, id, groupName) { render() }
     }
 
     private fun confirmDelete(groupName: String) {
@@ -229,5 +211,35 @@ internal class DrawerGroupScreen(
 
     private companion object {
         const val PREVIEW_DP = 96f
+    }
+}
+
+/** The page where a folder's or tab's apps are chosen, from its own page or from a tab chip's menu. */
+internal object DrawerGroupPicker {
+
+    /** Opens it over [from] for the group [id] named [groupName]; [onDone] runs once the choice is stored. */
+    fun open(from: Context, ui: DrawerUi, editor: DrawerEditor, apps: List<DrawerApp>, isFolder: Boolean, id: String, groupName: String, onDone: () -> Unit) {
+        val org = editor.current()
+        val installed = apps.mapTo(HashSet()) { it.packageName }
+        val members = (if (isFolder) org.folders.firstOrNull { it.id == id }?.apps else org.tabs.firstOrNull { it.id == id }?.apps).orEmpty()
+        val selected = members.filterTo(LinkedHashSet()) { it in installed }
+        PageHost.open(from, ui.string(R.string.drawer_org_pick_folder_title, groupName)) { screen ->
+            val pickerUi = DrawerUi(screen, ui.strings)
+            DrawerAppPickerScreen(
+                pickerUi,
+                apps,
+                title = ui.string(R.string.drawer_org_pick_folder_title, groupName),
+                description = ui.string(if (isFolder) R.string.drawer_org_pick_description_folder else R.string.drawer_org_pick_description_tab),
+                selected = selected,
+                // An app in another folder moves here when ticked: say so.
+                summaryOf = { app ->
+                    org.folderOf(app.packageName)?.takeIf { isFolder && it.id != id }?.let { pickerUi.string(R.string.drawer_org_pick_in_folder, it.name) }
+                },
+                onDone = { chosen ->
+                    editor.update { if (isFolder) DrawerOrganizationEdits.setFolderApps(it, id, chosen, installed) else DrawerOrganizationEdits.setTabApps(it, id, chosen, installed) }
+                    onDone()
+                },
+            ).show()
+        }
     }
 }

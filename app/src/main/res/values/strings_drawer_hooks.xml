@@ -16,4 +16,31 @@
         <item quantity="one">%1$s, folder, %2$d app</item>
         <item quantity="other">%1$s, folder, %2$d apps</item>
     </plurals>
+
+    <!-- The menu a long-press on a drawer chip opens. Its header: what kind of chip it is, and how many apps it shows. -->
+    <string name="drawer_menu_kind_all">Every app</string>
+    <string name="drawer_menu_kind_tab">Your tab</string>
+    <string name="drawer_menu_kind_category">Smart category</string>
+    <!-- %1$s the kind above, %2$s the app count below. -->
+    <string name="drawer_menu_subtitle">%1$s · %2$s</string>
+    <plurals name="drawer_menu_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <!-- The sort buttons on the All chip's menu: short, four share one row. -->
+    <string name="drawer_menu_sort">Sort</string>
+    <string name="drawer_menu_sort_alpha">A–Z</string>
+    <string name="drawer_menu_sort_installed">Newest</string>
+    <string name="drawer_menu_sort_usage">Most used</string>
+    <string name="drawer_menu_sort_manual">Manual</string>
+    <string name="drawer_menu_new_tab">New tab</string>
+    <string name="drawer_menu_rename">Rename</string>
+    <string name="drawer_menu_choose_apps">Choose apps</string>
+    <string name="drawer_menu_move">Move</string>
+    <string name="drawer_menu_move_left">Move left</string>
+    <string name="drawer_menu_move_right">Move right</string>
+    <string name="drawer_menu_delete_tab">Delete tab</string>
+    <string name="drawer_menu_categories_off">Turn off smart categories</string>
+    <!-- What a destructive row says after its first tap. -->
+    <string name="drawer_menu_confirm">Tap again to confirm</string>
 </resources>

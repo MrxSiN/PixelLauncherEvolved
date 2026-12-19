@@ -3,10 +3,14 @@ package my.github.MrxSiN.pixellauncherevolved.feature.drawer
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -52,6 +56,9 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
     private var shown: List<DrawerChip>? = null
     private var chosen: String? = null
 
+    /** Each chip's view by its id, kept across refreshes so a chip moved, added or removed glides into place. */
+    private val views = HashMap<String, TextView>()
+
     init {
         tag = TAG
         isHorizontalScrollBarEnabled = false
@@ -71,10 +78,18 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
         val selected = model.selected
         if (shown === chips && chosen == selected) return
         if (shown !== chips) {
+            if (isLaidOut && isShown && row.childCount > 0) {
+                TransitionManager.beginDelayedTransition(row, AutoTransition().setDuration(REORDER_MS).setInterpolator(EMPHASIZED))
+            }
             row.removeAllViews()
-            for (chip in chips) row.addView(chipView(chip), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(CHIP_DP)).apply {
-                marginEnd = dp(GAP_DP)
-            })
+            val ids = HashSet<String>(chips.size * 2)
+            for (chip in chips) {
+                ids += chip.id
+                val view = views.getOrPut(chip.id) { chipView(chip.id) }
+                view.text = model.label(chip)
+                row.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(CHIP_DP)).apply { marginEnd = dp(GAP_DP) })
+            }
+            views.keys.retainAll(ids)
         }
         val moved = chosen != null && chosen != selected
         shown = chips
@@ -99,16 +114,22 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
         }
     }
 
-    private fun chipView(chip: DrawerChip): TextView = TextView(context).apply {
-        text = model.label(chip)
+    /** A chip's view; its taps act on the chip with [id] as the model holds it then, not as it was when made. */
+    private fun chipView(id: String): TextView = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP)
         gravity = Gravity.CENTER
         maxLines = 1
         val inner = dp(INNER_DP)
         setPadding(inner, 0, inner, 0)
         isClickable = true
-        setOnClickListener { model.onPick(chip.id) }
+        setOnClickListener { model.onPick(id) }
         setOnLongClickListener { view ->
+            val chip = model.chips.firstOrNull { it.id == id } ?: return@setOnLongClickListener false
+            // A squeeze and a spring back, as the menu grows out of it.
+            view.animate().cancel()
+            view.animate().scaleX(PRESSED).scaleY(PRESSED).setDuration(SQUEEZE_MS).withEndAction {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(SPRING_MS).setInterpolator(OvershootInterpolator(SPRING)).start()
+            }.start()
             model.onEdit(chip, view)
             true
         }
@@ -144,6 +165,12 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
         private const val SIDE_DP = 16
         private const val INNER_DP = 14
         private const val TEXT_SP = 14f
+        private const val REORDER_MS = 260L
+        private const val SQUEEZE_MS = 90L
+        private const val SPRING_MS = 320L
+        private const val PRESSED = 0.9f
+        private const val SPRING = 3f
+        private val EMPHASIZED = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
         /** Finds the bar a header already carries. */
         fun of(header: ViewGroup): DrawerChipBar? = header.findViewWithTag<View>(TAG) as? DrawerChipBar

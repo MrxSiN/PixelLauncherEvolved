@@ -10,7 +10,9 @@
   colour or a backdrop from the wallpaper's palette; a tap opens a panel whose apps start exactly as
   from the drawer. **Tabs** and **smart categories** show as chips under the drawer's header and
   filter the list, sliding over toward the chip picked and starting from the top; a long-press opens
-  a tab's settings, or Organize apps for All and categories; leaving the drawer goes back to All. Typing a folder's or tab's name in search
+  a menu that grows out of the chip over a blurred drawer: the sort for All, a new tab, renaming,
+  choosing apps for, moving and deleting a tab, changing an app's category or turning smart
+  categories off, and Organize apps; leaving the drawer goes back to All. Typing a folder's or tab's name in search
   puts its apps first. One organization everywhere, and one per Mode. Hidden apps stay hidden; while
   apps are picked for hiding the list is stock. Backups carry it (optional `drawerOrganization`
   key; a backup without it imports as before).

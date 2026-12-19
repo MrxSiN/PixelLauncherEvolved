@@ -154,4 +154,13 @@ class DrawerOrganizationEditsTest {
 
         assertEquals(listOf("com.d", "com.a", "com.b", "com.c"), edits.withOrder(org, items).order)
     }
+
+    @Test
+    fun `a tab moves along the row and stops at either end`() {
+        val org = DrawerOrganization(tabs = listOf(DrawerTab("a", "A", emptyList()), DrawerTab("b", "B", emptyList()), DrawerTab("c", "C", emptyList())))
+        assertEquals(listOf("b", "a", "c"), DrawerOrganizationEdits.moveTab(org, "a", 1).tabs.map { it.id })
+        assertEquals(listOf("c", "a", "b"), DrawerOrganizationEdits.moveTab(org, "c", -5).tabs.map { it.id })
+        assertSame(org, DrawerOrganizationEdits.moveTab(org, "c", 1))
+        assertSame(org, DrawerOrganizationEdits.moveTab(org, "gone", 1))
+    }
 }

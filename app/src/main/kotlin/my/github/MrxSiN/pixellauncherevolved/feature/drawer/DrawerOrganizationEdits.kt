@@ -119,6 +119,17 @@ object DrawerOrganizationEdits {
     fun deleteTab(org: DrawerOrganization, id: String): DrawerOrganization =
         if (org.tabs.none { it.id == id }) org else org.copy(tabs = org.tabs.filterNot { it.id == id })
 
+    /** Moves the tab [id] [by] places along the chip row, stopping at either end; unchanged when it cannot move. */
+    fun moveTab(org: DrawerOrganization, id: String, by: Int): DrawerOrganization {
+        val from = org.tabs.indexOfFirst { it.id == id }
+        if (from < 0) return org
+        val to = (from + by).coerceIn(0, org.tabs.lastIndex)
+        if (to == from) return org
+        val tabs = org.tabs.toMutableList()
+        tabs.add(to, tabs.removeAt(from))
+        return org.copy(tabs = tabs)
+    }
+
     /** As [setFolderApps], except that a tab is a filter over the drawer: an app may be on several tabs. */
     fun setTabApps(org: DrawerOrganization, id: String, apps: Collection<String>, installed: Set<String>?): DrawerOrganization =
         mapTab(org, id) { tab ->

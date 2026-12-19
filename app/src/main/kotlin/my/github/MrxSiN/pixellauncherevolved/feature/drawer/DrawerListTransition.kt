@@ -30,10 +30,13 @@ internal class DrawerListTransition {
         list = WeakReference(view)
     }
 
-    /** Runs [change]; [direction] is where the chip picked lies from the one before, -1 left, 1 right, 0 none. */
-    fun run(direction: Int, change: () -> Unit) {
+    /**
+     * Runs [change]; [direction] is where the chip picked lies from the one before, -1 left, 1 right, or 0 to
+     * fade across in place, as for a new sort; [animate] false changes it at once.
+     */
+    fun run(direction: Int, animate: Boolean = direction != 0, change: () -> Unit) {
         val view = list.get()
-        if (view == null || direction == 0 || !view.isShown || !ValueAnimator.areAnimatorsEnabled()) {
+        if (view == null || !animate || !view.isShown || !ValueAnimator.areAnimatorsEnabled()) {
             if (view != null) settle(view)
             change()
             view?.let(::scrollToTop)

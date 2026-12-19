@@ -847,6 +847,26 @@
    "binder": [],
    "preferences": true
   },
+  "feature/drawer/DrawerChipActions.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/drawer/DrawerChipMenu.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
   "feature/drawer/DrawerEditor.kt": {
    "host_classes": [],
    "host_members": [],
@@ -931,8 +951,10 @@
     "com.android.launcher3.allapps.ActivityAllAppsContainerView\\$AdapterHolder",
     "com.android.launcher3.allapps.AlphabeticalAppsList",
     "com.android.launcher3.allapps.AppInfoComparator",
+    "com.android.launcher3.icons.BitmapInfo",
     "com.android.launcher3.model.data.AppInfo",
     "com.android.launcher3.model.data.ItemInfo",
+    "com.android.launcher3.model.data.ItemInfoWithIcon",
     "com.android.launcher3.statemanager.BaseState",
     "com.android.launcher3.uioverrides.QuickstepLauncher"
    ],

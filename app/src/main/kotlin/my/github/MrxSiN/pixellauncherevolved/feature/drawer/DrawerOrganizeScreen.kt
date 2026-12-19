@@ -1,5 +1,6 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.drawer
 
+import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.view.Gravity
@@ -175,55 +176,10 @@ internal class DrawerOrganizeScreen(
             rows += ui.row(
                 ui.string(R.string.drawer_org_category_change_title),
                 if (set == 0) ui.string(R.string.drawer_org_category_change_none) else ui.strings.getQuantityString(R.plurals.drawer_org_category_change_summary, set, set),
-            ) { pickCategoryApp(editor, apps) }
+            ) { DrawerCategoryPicker.open(context, ui, editor, apps) { render() } }
         }
         root.addView(ui.card(rows))
     }
-
-    private fun pickCategoryApp(editor: DrawerEditor, apps: List<DrawerApp>) {
-        PageHost.open(context, ui.string(R.string.drawer_org_category_pick_title)) { screen ->
-            val pickerUi = DrawerUi(screen, ui.strings)
-            lateinit var picker: DrawerAppPickerScreen
-            picker = DrawerAppPickerScreen(
-                pickerUi,
-                apps,
-                title = pickerUi.string(R.string.drawer_org_category_pick_title),
-                description = pickerUi.string(R.string.drawer_org_category_pick_description),
-                summaryOf = { app -> editor.current().categoryOverrides[app.packageName]?.let { categoryName(pickerUi, it) } },
-                onPick = { app -> chooseCategory(pickerUi, editor, app) { picker.refresh() } },
-                onDone = { render() },
-            )
-            picker.show()
-        }
-    }
-
-    private fun chooseCategory(pickerUi: DrawerUi, editor: DrawerEditor, app: DrawerApp, then: () -> Unit) {
-        val choices = listOf<Pair<String?, CharSequence>>(null to categoryName(pickerUi, null)) +
-            (DrawerOrganization.NO_CATEGORY to categoryName(pickerUi, DrawerOrganization.NO_CATEGORY)) +
-            DrawerCategory.entries.map { it.key to categoryName(pickerUi, it.key) }
-        FocusPagesDialog.choose(
-            pickerUi.context,
-            pickerUi.strings,
-            app.label,
-            choices,
-            editor.current().categoryOverrides[app.packageName],
-        ) { value, _ ->
-            editor.update { DrawerOrganizationEdits.setCategory(it, app.packageName, value) }
-            then()
-        }
-    }
-
-    private fun categoryName(ui: DrawerUi, key: String?): String = ui.string(
-        when (key) {
-            null -> R.string.drawer_org_category_automatic
-            DrawerOrganization.NO_CATEGORY -> R.string.drawer_org_category_none
-            DrawerCategory.GAMES.key -> R.string.drawer_org_category_games
-            DrawerCategory.FINANCE.key -> R.string.drawer_org_category_finance
-            DrawerCategory.SOCIAL.key -> R.string.drawer_org_category_social
-            DrawerCategory.SHOPPING.key -> R.string.drawer_org_category_shopping
-            else -> R.string.drawer_org_category_productivity
-        },
-    )
 
     // ---- Folders and tabs --------------------------------------------------------------------
 
@@ -355,4 +311,55 @@ internal class DrawerOrganizeScreen(
             contentDescription = name
         }
     }
+}
+
+/** The page where each app's smart category is chosen, from Organize apps or from a category chip's menu. */
+internal object DrawerCategoryPicker {
+
+    /** Opens the page where each app's smart category is chosen, over [from]; [onDone] runs when it closes. */
+    fun open(from: Context, ui: DrawerUi, editor: DrawerEditor, apps: List<DrawerApp>, onDone: () -> Unit) {
+        PageHost.open(from, ui.string(R.string.drawer_org_category_pick_title)) { screen ->
+            val pickerUi = DrawerUi(screen, ui.strings)
+            lateinit var picker: DrawerAppPickerScreen
+            picker = DrawerAppPickerScreen(
+                pickerUi,
+                apps,
+                title = pickerUi.string(R.string.drawer_org_category_pick_title),
+                description = pickerUi.string(R.string.drawer_org_category_pick_description),
+                summaryOf = { app -> editor.current().categoryOverrides[app.packageName]?.let { categoryName(pickerUi, it) } },
+                onPick = { app -> chooseCategory(pickerUi, editor, app) { picker.refresh() } },
+                onDone = { onDone() },
+            )
+            picker.show()
+        }
+    }
+
+    private fun chooseCategory(pickerUi: DrawerUi, editor: DrawerEditor, app: DrawerApp, then: () -> Unit) {
+        val choices = listOf<Pair<String?, CharSequence>>(null to categoryName(pickerUi, null)) +
+            (DrawerOrganization.NO_CATEGORY to categoryName(pickerUi, DrawerOrganization.NO_CATEGORY)) +
+            DrawerCategory.entries.map { it.key to categoryName(pickerUi, it.key) }
+        FocusPagesDialog.choose(
+            pickerUi.context,
+            pickerUi.strings,
+            app.label,
+            choices,
+            editor.current().categoryOverrides[app.packageName],
+        ) { value, _ ->
+            editor.update { DrawerOrganizationEdits.setCategory(it, app.packageName, value) }
+            then()
+        }
+    }
+
+    /** A category's name, [key] null for automatic. */
+    fun categoryName(ui: DrawerUi, key: String?): String = ui.string(
+        when (key) {
+            null -> R.string.drawer_org_category_automatic
+            DrawerOrganization.NO_CATEGORY -> R.string.drawer_org_category_none
+            DrawerCategory.GAMES.key -> R.string.drawer_org_category_games
+            DrawerCategory.FINANCE.key -> R.string.drawer_org_category_finance
+            DrawerCategory.SOCIAL.key -> R.string.drawer_org_category_social
+            DrawerCategory.SHOPPING.key -> R.string.drawer_org_category_shopping
+            else -> R.string.drawer_org_category_productivity
+        },
+    )
 }

@@ -1,7 +1,9 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.drawer
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.res.Resources
+import android.graphics.drawable.Drawable
 import android.view.View
 
 import java.lang.reflect.Constructor
@@ -150,6 +152,9 @@ class DrawerOrganizationFeature : LauncherFeature {
 
         val transition = DrawerListTransition()
 
+        /** The personal list's apps as the launcher last gave them, A to Z, for a chip menu's header. */
+        var lastShown: List<Any> = emptyList()
+
         /** Picks the chip [id]; [animate] slides the list over to it, as for a tap on the chip row. */
         fun select(id: String, animate: Boolean) {
             if (model.selected == id) return
@@ -164,8 +169,34 @@ class DrawerOrganizationFeature : LauncherFeature {
             }
         }
         model.onPick = { id -> select(id, animate = true) }
+        val icons = ChipIcons(context)
+        // Without the module's own resources there is nothing to label a menu with: a long-press then does nothing.
+        val actions = strings?.let { moduleStrings -> DrawerChipActions(
+            strings = moduleStrings,
+            logger = context.logger,
+            preferences = preferences,
+            model = model,
+            organization = ::organization,
+            ownMode = ::ownMode,
+            membersOf = { chip, org ->
+                if (chip.isAll) {
+                    lastShown
+                } else {
+                    val data = if (org.smartCategories) categories else DrawerCategoryData.NONE
+                    lastShown.filter { app -> packageOf(app).let { DrawerTabs.includes(chip, it, stats.categoryOf(it), org, data) } }
+                }
+            },
+            iconOf = icons::of,
+            select = ::select,
+            rebuild = { fade ->
+                transition.run(0, animate = fade) {
+                    runCatching { AppDrawerList.rebuild() }.onFailure { context.logger.warn("App drawer: the list could not be organized again", it) }
+                }
+            },
+            openOrganize = { view -> openOrganize(context, view) },
+        ) }
         model.onEdit = { chip, view ->
-            runCatching { openEditor(context, chip, view) }.onFailure { context.logger.warn("App drawer: a chip's settings could not be opened", it) }
+            runCatching { actions?.open(chip, view) }.onFailure { context.logger.warn("App drawer: a chip's menu could not be opened", it) }
         }
 
         /** The personal list as the person organized it, or null to leave the launcher's own. [flat]: its order is not A to Z. */
@@ -179,6 +210,7 @@ class DrawerOrganizationFeature : LauncherFeature {
                 return null
             }
             val shown = stock.filter { it != null }
+            lastShown = shown
             // Each app's package read once per build, not at every comparison and test below.
             val packages = IdentityHashMap<Any, String>(shown.size * 2)
             for (app in shown) packages[app] = packageOf(app)
@@ -330,29 +362,38 @@ class DrawerOrganizationFeature : LauncherFeature {
         }
     }
 
-    /**
-     * Opens what [chip] shows for editing, over the drawer, from the chip's [view]: a tab's own page, or
-     * Organize apps for All and the smart categories, which are edited there. The organization edited is
-     * the one the drawer shows: a Mode's own while it applies, else everywhere's.
-     */
-    private fun openEditor(context: FeatureContext, chip: DrawerChip, view: View) {
+    /** The Mode whose own organization the drawer shows now, or null for everywhere's. */
+    private fun ownMode(): String? = ModeOverrides.drawerOrganizationMode?.takeIf { !modeStore.read(it).isEmpty }
+
+    /** Opens Organize apps over the drawer from [view], on the organization the drawer shows. */
+    private fun openOrganize(context: FeatureContext, view: View) {
         val strings = context.moduleResources ?: return
         val preferences = LauncherSettings.preferences(context.appContext)
-        val mode = ModeOverrides.drawerOrganizationMode?.takeIf { !modeStore.read(it).isEmpty }
-        val tab = chip.tab
-        if (tab != null) {
-            PageHost.open(view.context, tab.name) { screen ->
-                DrawerApps.load(screen, context.logger) { apps ->
-                    runCatching { DrawerGroupScreen(DrawerUi(screen, strings), DrawerEditor(preferences, mode), apps, isFolder = false, id = tab.id) {}.show() }
-                        .onFailure { context.logger.warn("App drawer: a tab's page could not be opened", it) }
-                }
-            }
-            return
-        }
+        val mode = ownMode()
         val modes = mode?.let { listOf(FocusMode(it, SharedPreferencesFocusStore(preferences).nameOf(it).orEmpty(), isActive = true)) }.orEmpty()
         PageHost.open(view.context, strings.getString(R.string.drawer_org_title)) { screen ->
             runCatching { DrawerOrganizeScreen(DrawerUi(screen, strings), preferences, modes, context.logger, initialMode = mode).show() }
                 .onFailure { context.logger.warn("App drawer: Organize apps could not be opened", it) }
+        }
+    }
+
+    /**
+     * An app's icon as the drawer draws it, from the launcher's own entry: `ItemInfoWithIcon.bitmap` drawn
+     * through `BitmapInfo.newIcon(Context, 0, null)`, which applies the home screen's icon shape (the stored
+     * bitmap has none); null where it cannot be. Read when a chip's menu opens, never on a frame.
+     */
+    private class ChipIcons(private val context: FeatureContext) {
+        private val members: Pair<Field, Method>? by lazy {
+            runCatching {
+                val shape = requireNotNull(context.findClass(ICON_SHAPE))
+                Reflect.declaredField(requireNotNull(context.findClass(ITEM_INFO_WITH_ICON)), "bitmap") to
+                    requireNotNull(Reflect.method(requireNotNull(context.findClass(BITMAP_INFO)), "newIcon", Context::class.java, Int::class.javaPrimitiveType!!, shape))
+            }.onFailure { context.logger.warn("App drawer: a chip menu shows no app icons", it) }.getOrNull()
+        }
+
+        fun of(app: Any): Drawable? {
+            val (bitmap, newIcon) = members ?: return null
+            return runCatching { bitmap.get(app)?.let { newIcon.invoke(it, context.appContext, 0, null) } as? Drawable }.getOrNull()
         }
     }
 
@@ -372,6 +413,9 @@ class DrawerOrganizationFeature : LauncherFeature {
         const val ADAPTER_HOLDER = "com.android.launcher3.allapps.ActivityAllAppsContainerView\$AdapterHolder"
         const val APP_INFO = "com.android.launcher3.model.data.AppInfo"
         const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
+        const val ITEM_INFO_WITH_ICON = "com.android.launcher3.model.data.ItemInfoWithIcon"
+        const val BITMAP_INFO = "com.android.launcher3.icons.BitmapInfo"
+        const val ICON_SHAPE = "com.android.launcher3.icons.IconShape"
         const val APP_INFO_COMPARATOR = "com.android.launcher3.allapps.AppInfoComparator"
         const val LAUNCHER = "com.android.launcher3.Launcher"
         const val QUICKSTEP_LAUNCHER = "com.android.launcher3.uioverrides.QuickstepLauncher"
