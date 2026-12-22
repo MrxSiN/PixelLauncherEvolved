@@ -20,6 +20,7 @@ import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.AppDrawerList
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.EffectiveHiddenApps
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HideAppsSelection
+import my.github.MrxSiN.pixellauncherevolved.feature.labels.DrawerOrder
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.PageHost
 import my.github.MrxSiN.pixellauncherevolved.focus.FocusMode
 import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
@@ -236,6 +237,7 @@ class DrawerOrganizationFeature : LauncherFeature {
 
             val alphabetical: Comparator<Any> = run {
                 val by = ownComparator?.get(self)
+                DrawerOrder.shown?.let { return@run it(self) }
                 if (by != null && compare != null) {
                     Comparator { a, b -> compare.invoke(by, a, b) as Int }
                 } else {

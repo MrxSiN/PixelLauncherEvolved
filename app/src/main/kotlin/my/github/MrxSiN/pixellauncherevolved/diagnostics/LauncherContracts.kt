@@ -381,6 +381,8 @@ object LauncherContracts {
         optional(ITEM_INFO, Member.Field("mComponentName"), APP_LABELS),
         optional(APP_INFO, Member.Field("componentName"), APP_LABELS),
         // Without these a renamed app keeps its own place and letter in the drawer.
+        optional("com.android.launcher3.allapps.AlphabeticalAppsList", method("addAppsWithSections", INT, "java.util.List"), APP_LABELS),
+        optional("com.android.launcher3.allapps.AlphabeticalAppsList", Member.Field("mAppNameComparator"), APP_LABELS),
         optional("com.android.launcher3.allapps.AppInfoComparator", method("compare", APP_INFO, APP_INFO), APP_LABELS),
         optional("com.android.launcher3.allapps.AppInfoComparator", Member.Field("mLabelComparator"), APP_LABELS),
         optional("com.android.launcher3.util.LabelComparator", method("compare", "java.lang.String", "java.lang.String"), APP_LABELS),

@@ -8,7 +8,9 @@ import android.view.View
 
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.util.Locale
 
+import io.github.libxposed.api.XposedInterface
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.core.Invoke
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
@@ -238,7 +240,10 @@ class AppLabelsFeature : LauncherFeature {
      *
      * The order is the launcher's own comparison with the shown name put in
      * for the app's label; two apps that tie on it fall back to the launcher's
-     * whole comparison, so the order stays total. The letter is the launcher's
+     * whole comparison, so the order stays total. The launcher has sorted by the
+     * apps' own labels by then, so only the renamed ones are moved, before the
+     * rows are made: hooking its comparison instead ran this module once per
+     * comparison, more than half of the time a new list took. The letter is the launcher's
      * own index, asked of the shown name, written to the drawer's copy of the
      * app as the launcher writes it, and recomputed by the launcher whenever it
      * rebuilds that copy.
@@ -261,22 +266,42 @@ class AppLabelsFeature : LauncherFeature {
         val sectionOf = Reflect.declaredMethod(indexClass, "computeSectionName", CharSequence::class.java)
         val apps = AppIdentity(context, itemInfo)
 
-        context.xposed.hook(compare).intercept { chain ->
+        val appsList = requireNotNull(context.findClass(APPS_LIST))
+        val listComparator = Reflect.declaredField(appsList, "mAppNameComparator")
+        DrawerOrder.shown = { list ->
+            val own = listComparator.get(list)
+            val byLabel = ownComparator.get(own)
+            val labels = AppLabels.current().takeIf { it.hasNames() && !AppLabels.homeOnly() } ?: AppLabels.NONE
+            // The launcher files Simplified Chinese by letter first, then by label.
+            val byLetter = context.appContext.resources.configuration.locales[0] == Locale.SIMPLIFIED_CHINESE
+            Comparator { a, b ->
+                val letters = if (byLetter) {
+                    compareLabels.invoke(byLabel, sectionName.get(a) as? String ?: "", sectionName.get(b) as? String ?: "") as Int
+                } else {
+                    0
+                }
+                if (letters != 0) return@Comparator letters
+                val order = compareLabels.invoke(
+                    byLabel,
+                    apps.nameOf(labels, a) ?: ownLabel(a, title, appTitle),
+                    apps.nameOf(labels, b) ?: ownLabel(b, title, appTitle),
+                ) as Int
+                if (order != 0) order else compare.invoke(own, a, b) as Int
+            }
+        }
+
+        // Ahead of the drawer's organization, which reads the list this puts in order.
+        val addApps = Reflect.declaredMethod(appsList, "addAppsWithSections", Int::class.javaPrimitiveType!!, List::class.java)
+        context.xposed.hook(addApps).setPriority(XposedInterface.PRIORITY_HIGHEST).intercept { chain ->
             val labels = AppLabels.current()
-            if (!labels.hasNames() || AppLabels.homeOnly()) return@intercept chain.proceed()
-
-            val a = chain.getArg(0)
-            val b = chain.getArg(1)
-            val nameA = apps.nameOf(labels, a)
-            val nameB = apps.nameOf(labels, b)
-            if (nameA == null && nameB == null) return@intercept chain.proceed()
-
-            val order = compareLabels.invoke(
-                ownComparator.get(chain.thisObject),
-                nameA ?: ownLabel(a, title, appTitle),
-                nameB ?: ownLabel(b, title, appTitle),
-            ) as Int
-            if (order != 0) order else chain.proceed()
+            if (labels.hasNames() && !AppLabels.homeOnly()) {
+                runCatching {
+                    @Suppress("UNCHECKED_CAST")
+                    val list = chain.getArg(1) as MutableList<Any>
+                    DrawerOrder.move(list, DrawerOrder.shown!!(chain.thisObject!!)) { apps.nameOf(labels, it) != null }
+                }.onFailure { context.logger.warn("App labels: a renamed app keeps its own place in the drawer", it) }
+            }
+            chain.proceed()
         }
 
         var index: Any? = null
@@ -327,6 +352,7 @@ class AppLabelsFeature : LauncherFeature {
         const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
         const val ITEM_INFO_WITH_ICON = "com.android.launcher3.model.data.ItemInfoWithIcon"
         const val APP_INFO = "com.android.launcher3.model.data.AppInfo"
+        const val APPS_LIST = "com.android.launcher3.allapps.AlphabeticalAppsList"
         const val APP_INFO_COMPARATOR = "com.android.launcher3.allapps.AppInfoComparator"
         const val LABEL_COMPARATOR = "com.android.launcher3.util.LabelComparator"
         const val APPS_LIST_DATA = "com.android.launcher3.model.data.AppsListData"
