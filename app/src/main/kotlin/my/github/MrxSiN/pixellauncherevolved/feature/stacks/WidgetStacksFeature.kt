@@ -36,7 +36,7 @@ import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
  * StringContainer$ResourceString.getText(Composer)                     the menu draws only launcher strings
  * LauncherAppWidgetHostView.onInitializeAccessibilityNodeInfo; View.performAccessibilityAction
  * Launcher.onResume                                                    home is back: Smart rotate, Remember
- * Launcher.completeAddAppWidget(int, ItemInfo, AppWidgetHostView, ...) a widget from the picker is on a page
+ * Launcher.completeAddAppWidget(int, ItemInfo, AppWidgetHostView, ..., needsConfigure, ...) a widget from the picker is on a page
  * ItemDeleteHandler.completeDelete(ItemInfo, String)                   a delete is final
  * ResizeManager.beginResizeSession / runAtomicResizeSession / finish   resizing a stack
  * ```
@@ -305,8 +305,10 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
             val result = chain.proceed()
             val launcher = chain.thisObject
             val appWidgetId = chain.getArg(0) as Int
+            // The fifth argument: the widget goes on the page as a placeholder, its setup screen next.
+            val configuring = chain.getArg(4) as Boolean
             main.post {
-                runCatching { actions.onWidgetAdded(launcher, appWidgetId) }
+                runCatching { actions.onWidgetAdded(launcher, appWidgetId, configuring) }
                     .onFailure { context.logger.warn("Widget stacks: the picked widget could not join the stack", it) }
             }
             result
