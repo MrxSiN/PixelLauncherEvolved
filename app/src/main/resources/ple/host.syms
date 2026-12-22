@@ -18,6 +18,7 @@ S	com.android.launcher3.CellLayout
 S	com.android.launcher3.CheckLongPressHelper
 S	com.android.launcher3.DeviceProfile
 S	com.android.launcher3.DeviceProfile$Builder
+S	com.android.launcher3.DragSource
 S	com.android.launcher3.DropTarget$DragObject
 S	com.android.launcher3.DropTargetBar
 S	com.android.launcher3.ExtendedEditText
@@ -33,6 +34,7 @@ S	com.android.launcher3.LauncherState
 S	com.android.launcher3.ModelCallbacks
 S	com.android.launcher3.ProxyPrefs
 S	com.android.launcher3.QuickstepTransitionManager
+S	com.android.launcher3.SecondaryDropTarget
 S	com.android.launcher3.ShortcutAndWidgetContainer
 S	com.android.launcher3.Workspace
 S	com.android.launcher3.WorkspaceLayoutManager
@@ -70,11 +72,15 @@ S	com.android.launcher3.deviceprofile.parser.DisplayOption
 S	com.android.launcher3.deviceprofile.parser.DisplayOptionSpec
 S	com.android.launcher3.deviceprofile.parser.GridOption
 S	com.android.launcher3.display.LauncherDisplayInfo
+S	com.android.launcher3.dragndrop.DragController
 S	com.android.launcher3.dragndrop.DragLayer
 S	com.android.launcher3.dragndrop.DragOptions
+S	com.android.launcher3.dragndrop.DragOptions$PreDragCondition
 S	com.android.launcher3.dragndrop.DragView
+S	com.android.launcher3.dragndrop.DraggableView
 S	com.android.launcher3.dragndrop.ItemDeleteHandler
 S	com.android.launcher3.dragndrop.ResizeParams
+S	com.android.launcher3.folder.Folder
 S	com.android.launcher3.folder.FolderIcon
 S	com.android.launcher3.graphics.LauncherCustomizationProvider
 S	com.android.launcher3.icons.BaseIconFactory
@@ -147,6 +153,7 @@ S	com.android.launcher3.taskbar.TaskbarView
 S	com.android.launcher3.taskbar.TaskbarViewController
 S	com.android.launcher3.touch.AbstractStateChangeTouchController
 S	com.android.launcher3.touch.ItemClickHandler
+S	com.android.launcher3.touch.ItemLongClickListener
 S	com.android.launcher3.touch.WorkspaceTouchListener
 S	com.android.launcher3.uioverrides.QuickstepLauncher
 S	com.android.launcher3.util.ComponentKey
@@ -163,6 +170,7 @@ S	com.android.launcher3.util.RunnableList
 S	com.android.launcher3.util.WindowBounds
 S	com.android.launcher3.views.AbstractSlideInView
 S	com.android.launcher3.views.ActivityContext
+S	com.android.launcher3.views.BaseDragLayer
 S	com.android.launcher3.views.PredictedAppIcon
 S	com.android.launcher3.views.Snackbar
 S	com.android.launcher3.widget.LauncherAppWidgetHostView
@@ -290,7 +298,10 @@ N	active
 N	activityContext
 N	add
 N	addAppsWithSections
+N	addFolderContent
 N	addInScreen
+N	addInScreenFromBind
+N	addItemToDatabase
 N	addOnChangeListener
 N	addPreference
 N	addToWorkspace
@@ -389,7 +400,9 @@ N	calendar
 N	calendar_next
 N	calendars
 N	call
+N	callOnDragEnd
 N	canMigrate
+N	canStartAllAppsItemDrag
 N	canStartHomeSafely
 N	cards
 N	categories
@@ -588,6 +601,7 @@ N	getBottomMargin
 N	getChipWidth
 N	getCollapsedBackgroundLtrBounds
 N	getCurrentList
+N	getCurrentPage
 N	getDatabasePath
 N	getDepth
 N	getDeviceProfile
@@ -616,6 +630,8 @@ N	getRecentsView
 N	getResultType
 N	getRunningTaskView
 N	getScreenIdForPageIndex
+N	getScreenWithId
+N	getSourceVisualDragBounds
 N	getSplitPositionOption
 N	getStateForApp
 N	getStateManager
@@ -630,9 +646,11 @@ N	getThumbnailBounds
 N	getValues
 N	getViewLifecycleOwner
 N	getViewRootImpl
+N	getViewType
 N	getVisualCenter
 N	getWidgetForAppWidgetId
 N	getWorkspaceScrimColor
+N	getWorkspaceVisualDragBounds
 N	get_preview_bitmap
 N	glance
 N	glanceAllScreens
@@ -844,12 +862,14 @@ N	mDeviceProfile
 N	mDeviceProperties
 N	mDisplay
 N	mDp
+N	mDragController
 N	mDragInfo
 N	mDragTargetLayout
 N	mEnabled
 N	mFastScrollerSections
 N	mFloatingRowsCollapsed
 N	mFloatingRowsHeight
+N	mFolder
 N	mFolderItems
 N	mFolderProfile
 N	mGridSizeString
@@ -876,6 +896,8 @@ N	mLongPressState
 N	mMaxBlurRadius
 N	mMaxTranslation
 N	mModel
+N	mModelWriter
+N	mMotionDown
 N	mNormalizedIconSize
 N	mOnChangeListener
 N	mOnClickListener
@@ -899,6 +921,7 @@ N	mTaskSize
 N	mTaskbarDividerContainer
 N	mTaskbarLauncherStateController
 N	mTaskbarView
+N	mTouchDispatchState
 N	mTranslationY
 N	mType
 N	mViewRoot
@@ -908,6 +931,7 @@ N	mWorkspace
 N	mWorkspaceProfile
 N	ma
 N	main
+N	makeWorkspaceItem
 N	manual
 N	mapPointFromDropLayout
 N	mapTypeIndex
@@ -1014,6 +1038,7 @@ N	onNewIntent
 N	onNotificationPosted
 N	onNotificationRemoved
 N	onPause
+N	onPreDragEnd
 N	onProgressUpdated
 N	onResume
 N	onSmartspaceTargetsUpdated
@@ -1103,10 +1128,14 @@ N	ple_layout
 N	ple_previews
 N	ple_rename
 N	ple_select
+N	ple_select_draggable
+N	ple_select_predrag
 N	ple_widget_stack
 N	popupAction
+N	preDragCondition
 N	precipitation_probability
 N	prefix
+N	prepareDrawDragView
 N	preview_count
 N	private
 N	productivity
@@ -1179,6 +1208,7 @@ N	setValuesInternal
 N	settings
 N	setup
 N	shopping
+N	shouldStartDrag
 N	show
 N	showAppBubble
 N	showAsGrid
@@ -1203,6 +1233,7 @@ N	spanY
 N	stagePosition
 N	startActivitySafely
 N	startConfigActivity
+N	startDrag
 N	startHome
 N	startPadding
 N	statusBarDoubleTapToSleep
@@ -1216,6 +1247,7 @@ N	su
 N	submitList
 N	sun
 N	supportedProfiles
+N	supportsDrop
 N	t1
 N	tab_list
 N	tablet_mode

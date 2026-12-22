@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Drag selected apps to the Home screen**, and selection mode now moves: the bar springs in, rings
+  spread from the first pick, the picked icons pile up in the bar and the count rolls. Long-press a
+  picked app (or the pile) and drag: the one under your finger lands where you drop it, the others
+  take the free spaces after it, or join the same folder. Cancel or drop on Remove and nothing is
+  added. Animations are skipped when animations are off.
 - **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
   plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
   line you choose: power into the battery and Android's full-by estimate, current and voltage,
@@ -76,6 +81,8 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **Switching drawer categories dropped frames** when apps are renamed. The new names are now sorted
+  in once per list, and building the list and laying it out no longer share a frame.
 - **App drawer chips glitched with search.** The chip row added its height to the drawer even while
   searching, so results moved down and jumped back to the top, the header came back over them, and
   without a work profile the chips stayed fully visible over the results. The row now takes no room

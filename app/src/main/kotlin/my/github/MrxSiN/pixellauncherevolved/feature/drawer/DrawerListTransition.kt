@@ -25,6 +25,9 @@ internal class DrawerListTransition {
     private var top: Method? = null
     private var topLooked = false
 
+    /** The change waiting for the frame it does not have to share ([run]). */
+    private var waiting: Runnable? = null
+
     /** The personal list's view, the launcher's `AllAppsRecyclerView`, as it sets it up; its `scrollToTop` puts it back at the top. */
     fun attach(view: View) {
         list = WeakReference(view)
@@ -36,6 +39,8 @@ internal class DrawerListTransition {
      */
     fun run(direction: Int, animate: Boolean = direction != 0, change: () -> Unit) {
         val view = list.get()
+        waiting?.let { view?.removeCallbacks(it) }
+        waiting = null
         if (view == null || !animate || !view.isShown || !ValueAnimator.areAnimatorsEnabled()) {
             if (view != null) settle(view)
             change()
@@ -45,10 +50,14 @@ internal class DrawerListTransition {
         val shift = SHIFT_DP * view.resources.displayMetrics.density * direction
         view.animate().cancel()
         view.animate().alpha(0f).translationX(-shift).setDuration(OUT_MS).setInterpolator(OUT).withEndAction {
-            change()
-            scrollToTop(view)
-            view.translationX = shift
-            view.animate().alpha(1f).translationX(0f).setDuration(IN_MS).setInterpolator(IN).start()
+            // Out of this frame, so building the list and laying its icons out fall in two.
+            waiting = Runnable {
+                waiting = null
+                change()
+                scrollToTop(view)
+                view.translationX = shift
+                view.animate().alpha(1f).translationX(0f).setDuration(IN_MS).setInterpolator(IN).start()
+            }.also { view.post(it) }
         }.start()
     }
 

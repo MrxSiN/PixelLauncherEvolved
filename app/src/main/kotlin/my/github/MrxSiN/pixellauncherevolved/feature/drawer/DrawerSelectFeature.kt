@@ -10,6 +10,7 @@ import android.content.pm.LauncherApps
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -22,9 +23,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
-import android.window.OnBackInvokedCallback
+import android.window.BackEvent
+import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedDispatcher
 
 import java.lang.ref.WeakReference
@@ -50,12 +54,13 @@ import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 import my.github.MrxSiN.pixellauncherevolved.settings.SettingsSource
 
 /**
- * Selects several apps in the drawer and acts on them together.
+ * Selects several apps in the drawer, acts on them together, and drags them home
+ * ([DrawerSelectDrag]). The marks are [DrawerSelectMarks], the bar [DrawerSelectBar].
  *
  * ```
  * PopupContainerWithArrow.showComposePopup(int, List)   a drawer app's menu gets a Select row
  * BubbleTextView.onDraw(Canvas)                         selecting: the tick ([AppIconCheckmark])
- * View.performClick / performLongClick                  selecting: a tap picks instead of opening
+ * View.performClick / performLongClick                  selecting: a tap picks, a long press lifts to drag
  * View.onInitializeAccessibilityNodeInfo                selecting: the icon says whether it is picked
  * QuickstepLauncher.onStateSetEnd                       leaving the drawer ends it
  * Launcher.onResume / onNewIntent                       the next uninstall dialog; Home stops the rest
@@ -84,8 +89,8 @@ class DrawerSelectFeature : LauncherFeature {
 private class Selecting(private val context: FeatureContext, private val strings: Resources) {
 
     /** Selection mode while it lasts. */
-    private class Mode(val activity: Activity, val bar: DrawerSelectBar, val back: OnBackInvokedCallback) {
-        val apps = AppSelection<UserHandle, ComponentName, Any>()
+    private class Mode(val activity: Activity, val layer: FrameLayout, val bar: DrawerSelectBar, val marks: DrawerSelectMarks, val back: OnBackAnimationCallback) {
+        val apps get() = marks.apps
         var menu: DrawerChipMenu? = null
         var padded: WeakReference<View>? = null
         var padding = 0
@@ -94,6 +99,13 @@ private class Selecting(private val context: FeatureContext, private val strings
     private class Uninstall(val packageName: String, val user: UserHandle)
 
     private var mode: Mode? = null
+
+    /** What the icons draw: the mode's, and after it until they have left. */
+    private var marks: DrawerSelectMarks? = null
+    private var drag: DrawerSelectDrag? = null
+    private lateinit var checkmark: AppIconCheckmark
+    private lateinit var iconClass: Class<*>
+    private lateinit var iconBoundsOf: Method
     private val main = Handler(Looper.getMainLooper())
 
     private val appInfo = requireNotNull(context.findClass(APP_INFO))
@@ -130,26 +142,38 @@ private class Selecting(private val context: FeatureContext, private val strings
         val settled = requireNotNull(
             Reflect.method(context.findClass(QUICKSTEP_LAUNCHER) ?: launcherClass, "onStateSetEnd", requireNotNull(context.findClass(BASE_STATE))),
         )
-        val checkmark = AppIconCheckmark(context.appContext)
+        checkmark = AppIconCheckmark(context.appContext)
+        iconClass = icon
+        iconBoundsOf = iconBounds
         val bounds = Rect()
         val boundsArgument = arrayOf<Any>(bounds)
 
         context.xposed.hook(onDraw).intercept { chain ->
-            chain.proceed().also {
-                val live = mode?.takeIf { it.bar.isAttachedToWindow } ?: return@also
-                val view = chain.thisObject as View
-                val item = appOf(view) ?: return@also
-                runCatching {
-                    Invoke.with(iconBounds, view, boundsArgument)
-                    checkmark.draw(chain.getArg(0) as Canvas, bounds, live.apps.contains(userOf.get(item) as UserHandle, component.get(item) as ComponentName))
+            val shown = marks ?: return@intercept chain.proceed()
+            val view = chain.thisObject as View
+            val canvas = chain.getArg(0) as Canvas
+            var saved = NOT_MARKED
+            if (shown.bar.isAttachedToWindow) {
+                try {
+                    val item = appOf(view)
+                    if (item != null) {
+                        Invoke.with(iconBounds, view, boundsArgument)
+                        saved = shown.before(view, canvas, bounds, userOf.get(item) as UserHandle, component.get(item) as ComponentName)
+                    }
+                } catch (failed: Exception) {
+                    marks = null
+                    context.logger.warn("App drawer: the selection marks could not be drawn", failed)
                 }
             }
+            val result = chain.proceed()
+            if (saved != NOT_MARKED) shown.after(canvas, bounds, saved)
+            result
         }
         context.xposed.hook(performClick).intercept { chain ->
-            if (mode == null || !toggle(chain.thisObject as View, icon)) chain.proceed() else true
+            if (mode == null || !toggle(chain.thisObject as View)) chain.proceed() else true
         }
         context.xposed.hook(performLongClick).intercept { chain ->
-            if (mode == null || !toggle(chain.thisObject as View, icon)) chain.proceed() else true
+            if (mode == null || !hold(chain.thisObject as View)) chain.proceed() else true
         }
         context.xposed.hook(describe).intercept { chain ->
             chain.proceed().also {
@@ -166,7 +190,7 @@ private class Selecting(private val context: FeatureContext, private val strings
             }
         }
         context.xposed.hook(settled).intercept { chain ->
-            chain.proceed().also { if (mode != null && chain.getArg(0) !== allApps) end() }
+            chain.proceed().also { if (mode != null && chain.getArg(0) !== allApps) end(animate = false) }
         }
         context.hookAfter(launcherClass, "onResume") { launcher, _ ->
             if (uninstalls.running && launcher === uninstaller.get()) main.post { uninstalls.next() }
@@ -174,6 +198,9 @@ private class Selecting(private val context: FeatureContext, private val strings
         context.hookAfter(launcherClass, "onNewIntent", Intent::class.java) { _, _ -> stopUninstalls() }
 
         installRow(icon)
+        drag = runCatching { DrawerSelectDrag(context, strings).also { it.install() } }
+            .onFailure { context.logger.warn("App drawer: picked apps cannot be dragged to the home screen in this launcher", it) }
+            .getOrNull()
         context.logger.info("App drawer: several apps can be selected at once")
     }
 
@@ -189,28 +216,107 @@ private class Selecting(private val context: FeatureContext, private val strings
             launcherApps.getLauncherUserInfo(user)?.userType == UserManager.USER_TYPE_PROFILE_PRIVATE
         }.getOrDefault(true)
 
-    /** A tap or long-press while selecting; false when [view] is no drawer app and acts as it always does. */
-    private fun toggle(view: View, icon: Class<*>): Boolean {
+    /** A tap while selecting; false when [view] is no drawer app and acts as it always does. */
+    private fun toggle(view: View): Boolean {
         val live = mode ?: return false
         // The bar goes with its activity; without it there is no way out, so there is no mode.
         if (!live.bar.isAttachedToWindow) {
-            end()
+            end(animate = false)
             return false
         }
-        if (!icon.isInstance(view)) return false
+        if (!iconClass.isInstance(view)) return false
         val item = appOf(view) ?: return false
         return runCatching {
             val user = userOf.get(item) as UserHandle
             // A private space app is left alone: not picked, and not opened by accident either.
             if (!isPrivate(user)) {
-                live.apps.toggle(user, component.get(item) as ComponentName, item)
+                val rect = iconRect(view)
+                val art = (view as TextView).compoundDrawables[1]?.let { with(DrawerSelectMotion) { it.copy() } }
+                val picked = live.marks.toggle(item, user, component.get(item) as ComponentName, art, rect.width())
                 view.invalidate()
                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
-                live.bar.show(live.apps.size)
+                view.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+                showCount(live)
+                if (art != null && live.bar.pile.isLaidOut) {
+                    val pile = pileSlot(live)
+                    DrawerSelectMotion.fly(live.layer, art, if (picked) rect else pile, if (picked) pile else rect, fade = !picked)
+                }
             }
             true
         }.onFailure { context.logger.warn("App drawer: an app could not be selected", it) }.getOrDefault(false)
+    }
+
+    /**
+     * A long press while selecting: picks an app not yet picked, and lifts all picked, to be dragged
+     * if the finger moves. Without a drag (no finger down, or a launcher it cannot be made in) it
+     * picks or drops as a tap does.
+     */
+    private fun hold(view: View): Boolean {
+        val live = mode ?: return false
+        if (!iconClass.isInstance(view)) return false
+        val item = appOf(view) ?: return false
+        return runCatching {
+            val user = userOf.get(item) as UserHandle
+            val name = component.get(item) as ComponentName
+            val was = live.apps.contains(user, name)
+            if (!was && !toggle(view)) return false
+            val pressed = live.marks.picked().firstOrNull { it.user == user && it.component == name }
+            val lifted = pressed != null && lift(live, pressed)
+            if (lifted) view.isPressed = false else if (was) toggle(view)
+            true
+        }.onFailure { context.logger.warn("App drawer: a long press while selecting failed", it) }.getOrDefault(false)
+    }
+
+    private fun lift(live: Mode, dragged: DrawerPick): Boolean {
+        val dragging = drag ?: return false
+        val icons = pickedIcons(live).map { (_, art, rect) -> art to rect }
+        return dragging.lift(live.activity, live.layer, dragged, live.marks.picked(), icons) { end() }
+    }
+
+    private fun showCount(live: Mode) = live.bar.show(live.apps.size, live.marks.picked().takeLast(PILE).mapNotNull { it.icon })
+
+    /** Where [view]'s icon is on screen. */
+    private fun iconRect(view: View): Rect {
+        val rect = Rect()
+        iconBoundsOf.invoke(view, rect)
+        val at = IntArray(2).also(view::getLocationOnScreen)
+        rect.offset(at[0], at[1])
+        return rect
+    }
+
+    /** Where the pile's newest icon rests on screen, the bar in its place. */
+    private fun pileSlot(live: Mode): Rect {
+        val pile = live.bar.pile
+        val at = IntArray(2).also(pile::getLocationOnScreen)
+        val size = pile.height * 4 / 5
+        val left = at[0] + maxOf(0, pile.width - size)
+        val top = at[1] - live.bar.translationY.toInt()
+        return Rect(left, top, left + size, top + size)
+    }
+
+    /** The first view under [root] on screen that [wanted] takes. */
+    private fun findShown(root: View, wanted: (View) -> Boolean): View? {
+        if (!root.isShown) return null
+        if (wanted(root)) return root
+        if (root is ViewGroup) for (i in 0 until root.childCount) findShown(root.getChildAt(i), wanted)?.let { return it }
+        return null
+    }
+
+    /** The picked apps whose icons are on screen: the pick, its icon and where that is. */
+    private fun pickedIcons(live: Mode): List<Triple<DrawerPick, Drawable, Rect>> {
+        val waiting = live.marks.picked().associateByTo(HashMap()) { it.user to it.component }
+        val found = ArrayList<Triple<DrawerPick, Drawable, Rect>>()
+        val visible = Rect()
+        // Never true, so every view is visited.
+        findShown(live.layer) { view ->
+            val item = if (iconClass.isInstance(view) && view.getGlobalVisibleRect(visible)) appOf(view) else null
+            if (item != null) {
+                val pick = waiting.remove(userOf.get(item) as UserHandle to component.get(item) as ComponentName)
+                if (pick?.icon != null) found += Triple(pick, pick.icon, iconRect(view))
+            }
+            false
+        }
+        return found
     }
 
     // ---- The menu row ------------------------------------------------------------------------
@@ -256,7 +362,7 @@ private class Selecting(private val context: FeatureContext, private val strings
                 label,
                 Proxy.newProxyInstance(actionType.classLoader, arrayOf(actionType), action {
                     Reflect.method(popup.javaClass, "close", Boolean::class.javaPrimitiveType!!)?.invoke(popup, true)
-                    runCatching { begin(activity, source, icon) }.onFailure {
+                    runCatching { begin(activity, source) }.onFailure {
                         context.logger.warn("App drawer: apps could not be selected", it)
                         end()
                     }
@@ -287,12 +393,16 @@ private class Selecting(private val context: FeatureContext, private val strings
 
     // ---- The mode ----------------------------------------------------------------------------
 
-    private fun begin(activity: Activity, first: View, icon: Class<*>) {
+    private fun begin(activity: Activity, first: View) {
         stopUninstalls()
         val dragLayer = requireNotNull(Reflect.method(activity.javaClass, "getDragLayer")?.invoke(activity) as? FrameLayout)
         val bar = DrawerSelectBar(dragLayer.context, strings)
-        val back = OnBackInvokedCallback { end() }
-        bar.close(::end)
+        val back = object : OnBackAnimationCallback {
+            override fun onBackProgressed(backEvent: BackEvent) = bar.follow(backEvent.progress)
+            override fun onBackCancelled() = bar.follow(0f)
+            override fun onBackInvoked() = end()
+        }
+        bar.close { end() }
         bar.action(R.string.drawer_select_add_home) { addHome(activity) }
         bar.action(R.string.drawer_select_uninstall) { uninstall(activity) }
         bar.action(R.string.drawer_select_hide) { hide(activity) }
@@ -311,11 +421,17 @@ private class Selecting(private val context: FeatureContext, private val strings
         }
         activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, back)
 
-        val live = Mode(activity, bar, back)
+        val live = Mode(activity, dragLayer, bar, DrawerSelectMarks(checkmark, bar, first), back)
         mode = live
-        bar.show(0)
-        toggle(first, icon)
+        marks = live.marks
+        showCount(live)
+        toggle(first)
         redraw(dragLayer)
+        bar.enter()
+        bar.pile.setOnLongClickListener {
+            val newest = mode?.marks?.picked()?.lastOrNull()
+            mode === live && newest != null && lift(live, newest)
+        }
         bar.post { runCatching { makeRoom(live) } }
     }
 
@@ -329,21 +445,38 @@ private class Selecting(private val context: FeatureContext, private val strings
         list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, list.paddingBottom + live.padding)
     }
 
-    private fun end() {
+    private fun end(animate: Boolean = true) {
         val live = mode ?: return
         mode = null
+        val fast = !animate || !DrawerSelectMotion.animated
         runCatching {
             live.menu?.dismiss()
             live.activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(live.back)
             live.padded?.get()?.let { it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, maxOf(0, it.paddingBottom - live.padding)) }
-            val parent = live.bar.parent as? ViewGroup ?: return
-            parent.removeView(live.bar)
-            redraw(parent)
-        }.onFailure { context.logger.warn("App drawer: selecting could not be ended cleanly", it) }
+            val leaving = live.marks
+            if (fast) {
+                marks = null
+            } else {
+                leaving.leave()
+                main.postDelayed({
+                    if (marks === leaving) {
+                        marks = null
+                        redraw(live.layer)
+                    }
+                }, DrawerSelectMarks.EXIT_MS)
+            }
+            live.bar.leave(!fast) { live.layer.removeView(live.bar) }
+            redraw(live.layer)
+        }.onFailure {
+            marks = null
+            (live.bar.parent as? ViewGroup)?.removeView(live.bar)
+            context.logger.warn("App drawer: selecting could not be ended cleanly", it)
+        }
     }
 
+    /** The icons alone: they are all that carries marks. */
     private fun redraw(view: View) {
-        view.invalidate()
+        if (iconClass.isInstance(view)) view.invalidate()
         if (view is ViewGroup) for (i in 0 until view.childCount) redraw(view.getChildAt(i))
     }
 
@@ -353,7 +486,7 @@ private class Selecting(private val context: FeatureContext, private val strings
 
     /** Ends the mode and runs [act] on what was picked. */
     private fun finish(activity: Activity, act: (List<Any>) -> Unit) {
-        val picked = mode?.apps?.items().orEmpty()
+        val picked = mode?.marks?.picked()?.map { it.app }.orEmpty()
         end()
         if (picked.isEmpty()) return
         runCatching { act(picked) }.onFailure {
@@ -427,13 +560,33 @@ private class Selecting(private val context: FeatureContext, private val strings
         uninstalls.run(removable)
     }
 
-    private fun hide(activity: Activity) = finish(activity) { picked ->
-        val preferences = LauncherSettings.preferences(context.appContext)
-        val store = SharedPreferencesHiddenAppsStore(preferences)
-        val names = picked.mapTo(HashSet()) { (component.get(it) as ComponentName).packageName }
-        store.hide(store.hidden() + names)
-        AppDrawerList.rebuild()
-        say(activity, plural(R.plurals.drawer_select_hidden, names.size))
+    private fun hide(activity: Activity) {
+        mode?.marks?.vanish()
+        finish(activity) { picked ->
+            val store = SharedPreferencesHiddenAppsStore(LauncherSettings.preferences(context.appContext))
+            val names = picked.mapTo(HashSet()) { (component.get(it) as ComponentName).packageName }
+            // Stored at once; only the list's rebuild waits for the icons to shrink away.
+            store.hide(store.hidden() + names)
+            if (DrawerSelectMotion.animated) main.postDelayed(AppDrawerList::rebuild, DrawerSelectMarks.VANISH_MS) else AppDrawerList.rebuild()
+            say(activity, plural(R.plurals.drawer_select_hidden, names.size))
+        }
+    }
+
+    /** Ghosts of the picked icons fly into [target], which gives a small bounce. */
+    private fun flyInto(live: Mode, anchor: View, target: (View) -> View?): () -> Unit {
+        val icons = pickedIcons(live)
+        val into = target(live.layer) ?: anchor
+        val rect = if (iconClass.isInstance(into)) iconRect(into) else Rect().also {
+            val at = IntArray(2).also(into::getLocationOnScreen)
+            val half = minOf(into.width, into.height) / 2
+            it.set(at[0] + into.width / 2 - half, at[1] + into.height / 2 - half, at[0] + into.width / 2 + half, at[1] + into.height / 2 + half)
+        }
+        return {
+            icons.take(FLIGHTS).forEachIndexed { i, (_, art, from) ->
+                DrawerSelectMotion.fly(live.layer, art, from, rect, delay = i * FLIGHT_STAGGER_MS, fade = true)
+            }
+            if (into !== anchor) main.postDelayed({ DrawerSelectMotion.bounce(into) }, DrawerSelectMotion.FLY_MS)
+        }
     }
 
     private fun ownMode(): String? {
@@ -446,8 +599,9 @@ private class Selecting(private val context: FeatureContext, private val strings
         val live = mode ?: return
         val editor = DrawerEditor(LauncherSettings.preferences(context.appContext), ownMode())
         val org = editor.current()
-        fun entry(name: String, change: (DrawerOrganization, List<String>) -> DrawerOrganization) =
+        fun entry(name: String, target: (View) -> View?, change: (DrawerOrganization, List<String>) -> DrawerOrganization) =
             DrawerChipMenu.Action(R.drawable.ic_drawer_menu_add, name, run = {
+                val flight = runCatching { mode?.let { flyInto(it, anchor, target) } }.getOrNull()
                 finish(activity) { picked ->
                     val me = Process.myUserHandle()
                     val names = picked.filter { userOf.get(it) == me }.map { (component.get(it) as ComponentName).packageName }.distinct()
@@ -455,16 +609,22 @@ private class Selecting(private val context: FeatureContext, private val strings
                     if (names.isNotEmpty()) {
                         editor.update { change(it, names) }
                         AppDrawerList.rebuild()
+                        flight?.let { runCatching(it) }
                     }
                 }
             })
         val entries = org.folders.map { folder ->
-            entry(strings.getString(R.string.drawer_select_folder, folder.name)) { now, names ->
+            val row = "drawer.folder.${folder.id}"
+            entry(strings.getString(R.string.drawer_select_folder, folder.name), { layer ->
+                findShown(layer) { appInfo.isInstance(it.tag) && (component.get(it.tag) as ComponentName?)?.className == row }
+            }) { now, names ->
                 val held = now.folders.firstOrNull { it.id == folder.id }?.apps.orEmpty()
                 DrawerOrganizationEdits.setFolderApps(now, folder.id, held + names, installed = null)
             }
         } + org.tabs.map { tab ->
-            entry(strings.getString(R.string.drawer_select_tab, tab.name)) { now, names ->
+            entry(strings.getString(R.string.drawer_select_tab, tab.name), { layer ->
+                (findShown(layer) { it is DrawerChipBar } as DrawerChipBar?)?.chip(tab.id)
+            }) { now, names ->
                 val held = now.tabs.firstOrNull { it.id == tab.id }?.apps.orEmpty()
                 DrawerOrganizationEdits.setTabApps(now, tab.id, held + names, installed = null)
             }
@@ -488,6 +648,12 @@ private class Selecting(private val context: FeatureContext, private val strings
         const val LAYOUT_MANAGER = "com.android.launcher3.WorkspaceLayoutManager"
         const val ALL_APPS = "ALL_APPS"
         const val MARGIN_DP = 12
+        const val NOT_MARKED = -1
+
+        /** Icons shown in the bar's pile, and ghosts flown into a folder or tab. */
+        const val PILE = 4
+        const val FLIGHTS = 8
+        const val FLIGHT_STAGGER_MS = 30L
 
         /** Longest wait for the launcher to say an app is placed (it animates home first). */
         const val ADD_TIMEOUT_MS = 5_000L

@@ -107,11 +107,11 @@ class TaskCardButtonDecorator(
      * differently, or one still being built — leaves the button as opaque as
      * the card itself is.
      */
-    private fun follow(taskView: ViewGroup, button: View) {
-        val chip = chipOf(taskView)
+    private fun follow(taskView: ViewGroup, button: View, chip: View? = chipOf(taskView)) {
         val shown = if (chip == null) 1f else chip.alpha.coerceIn(0f, 1f)
 
-        button.alpha = shown * (1f - (fullscreen[taskView] ?: 0f))
+        // Nothing can show through an alpha of 0, so how far the card has grown is not asked.
+        button.alpha = if (shown == 0f) 0f else shown * (1f - (fullscreen[taskView] ?: 0f))
     }
 
     private fun chipOf(taskView: ViewGroup): View? {
@@ -145,12 +145,20 @@ class TaskCardButtonDecorator(
      * The chip's opacity moves every frame of the Overview transition and no
      * layout accompanies it, so a draw listener is the only thing that sees all
      * of it. It costs one float read per card per frame, and only while the card
-     * is part of the window.
+     * is part of the window: the cards stay in it with Overview closed, so the two
+     * views are looked up once and kept, not searched for on every frame of home
+     * and the drawer.
      */
     private fun watch(taskView: ViewGroup) {
         val watcher = object : ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
+            private var button: View? = null
+            private var chip: View? = null
+
             override fun onPreDraw(): Boolean {
-                findButton(taskView)?.let { if (it.visibility == View.VISIBLE) follow(taskView, it) }
+                val own = button?.takeIf { it.parent === taskView } ?: findButton(taskView)?.also { button = it } ?: return true
+                if (own.visibility != View.VISIBLE) return true
+                if (chip?.isAttachedToWindow != true) chip = chipOf(taskView)
+                follow(taskView, own, chip)
 
                 return true
             }
