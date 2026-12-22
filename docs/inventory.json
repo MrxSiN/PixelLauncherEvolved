@@ -1647,6 +1647,7 @@
   "feature/labels/AppLabelsFeature.kt": {
    "host_classes": [
     "com.android.launcher3.BubbleTextView",
+    "com.android.launcher3.allapps.AlphabeticalAppsList",
     "com.android.launcher3.allapps.AppInfoComparator",
     "com.android.launcher3.compat.AlphabeticIndexCompat",
     "com.android.launcher3.model.data.AppInfo",

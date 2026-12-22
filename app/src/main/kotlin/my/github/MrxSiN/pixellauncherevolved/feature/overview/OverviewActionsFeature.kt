@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 
+import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -106,18 +107,31 @@ class OverviewActionsFeature : LauncherFeature {
         row.addOnAttachStateChangeListener(watcher)
     }
 
+    /** The buttons [walk] met in each row, so a frame that has them does not walk it again. */
+    private val rowButtons = WeakHashMap<ViewGroup, List<WeakReference<View>>>()
+
     /** Hides and restores the row's buttons, answering whether any of them changed. */
     private fun apply(actionsRow: ViewGroup, settings: SettingsSource): Boolean {
         if (screenshotId == UNRESOLVED) screenshotId = idOf(actionsRow, SCREENSHOT_ID)
         if (selectId == UNRESOLVED) selectId = idOf(actionsRow, SELECT_ID)
 
-        return walk(
-            actionsRow,
-            settings[Settings.OVERVIEW_HIDE_SCREENSHOT],
-            settings[Settings.OVERVIEW_HIDE_SELECT],
-            false,
-        )
+        val hideScreenshot = settings[Settings.OVERVIEW_HIDE_SCREENSHOT]
+        val hideSelect = settings[Settings.OVERVIEW_HIDE_SELECT]
+        val known = rowButtons[actionsRow]
+        if (known != null && known.all { it.get()?.isAttachedToWindow == true }) {
+            var changed = false
+            for (button in known) button.get()?.let { changed = walk(it, hideScreenshot, hideSelect, changed) }
+            return changed
+        }
+        met.clear()
+        val changed = walk(actionsRow, hideScreenshot, hideSelect, false)
+        // A row still missing a button is walked again: the launcher may add it later.
+        if (met.size == BUTTONS) rowButtons[actionsRow] = met.map(::WeakReference) else rowButtons.remove(actionsRow)
+        met.clear()
+        return changed
     }
+
+    private val met = ArrayList<View>(BUTTONS)
 
     /** A button's resource id, or 0 when this launcher has none. */
     private fun idOf(row: View, name: String): Int =
@@ -131,6 +145,7 @@ class OverviewActionsFeature : LauncherFeature {
         val id = view.id
         val isScreenshot = screenshotId != 0 && id == screenshotId
         if (isScreenshot || (selectId != 0 && id == selectId)) {
+            met += view
             if (if (isScreenshot) hideScreenshot else hideSelect) {
                 if (view.visibility != View.GONE) {
                     originalVisibility.putIfAbsent(view, view.visibility)
@@ -161,5 +176,8 @@ class OverviewActionsFeature : LauncherFeature {
         const val SCREENSHOT_ID = "action_screenshot"
         const val SELECT_ID = "action_select"
         const val UNRESOLVED = Int.MIN_VALUE
+
+        /** Screenshot and Select. */
+        const val BUTTONS = 2
     }
 }
