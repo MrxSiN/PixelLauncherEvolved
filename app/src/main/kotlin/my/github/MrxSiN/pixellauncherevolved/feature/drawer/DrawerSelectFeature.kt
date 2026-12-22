@@ -474,8 +474,9 @@ private class Selecting(private val context: FeatureContext, private val strings
         }
     }
 
+    /** The icons alone: they are all that carries marks. */
     private fun redraw(view: View) {
-        view.invalidate()
+        if (iconClass.isInstance(view)) view.invalidate()
         if (view is ViewGroup) for (i in 0 until view.childCount) redraw(view.getChildAt(i))
     }
 
