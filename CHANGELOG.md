@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Select several apps** in the app drawer: **Select** in an app's long-press menu, then tap more.
+  A bar at the bottom shows the count and offers Add to home, Uninstall (the system asks for each
+  app; system apps are skipped), Hide apps, Add to folder or tab (when the drawer has any), and Close.
+  Back or leaving the drawer ends it. Private space apps cannot be selected.
 - **Organize apps** (App drawer → Organize apps). The personal All apps list can be sorted A to Z
   (as before), by install date, by recent use (14 days; A to Z where the launcher may not read use)
   or by hand. **Folders** take their apps' places as one entry with a 2x2 preview on the folder's

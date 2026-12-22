@@ -328,6 +328,11 @@
    "compatibility": "DRAWER_ORGANIZATION"
   },
   {
+   "id": "app_drawer_select",
+   "file": "feature/drawer/DrawerSelectFeature.kt",
+   "compatibility": "DRAWER_ORGANIZATION"
+  },
+  {
    "id": "focus_home_screens",
    "file": "feature/focus/FocusHomeFeature.kt",
    "compatibility": "FOCUS_HOME_SCREENS"
@@ -1003,6 +1008,45 @@
    "root": false,
    "binder": [],
    "preferences": false
+  },
+  "feature/drawer/DrawerSelectFeature.kt": {
+   "host_classes": [
+    "com.android.launcher3.BubbleTextView",
+    "com.android.launcher3.Launcher",
+    "com.android.launcher3.LauncherState",
+    "com.android.launcher3.WorkspaceLayoutManager",
+    "com.android.launcher3.accessibility.LauncherAccessibilityDelegate",
+    "com.android.launcher3.model.data.AppInfo",
+    "com.android.launcher3.model.data.ItemInfo",
+    "com.android.launcher3.popup.PopupContainer",
+    "com.android.launcher3.popup.PopupContainerWithArrow",
+    "com.android.launcher3.popup.ui.PopupItem",
+    "com.android.launcher3.popup.ui.StringContainer\\$ResourceString",
+    "com.android.launcher3.statemanager.BaseState",
+    "com.android.launcher3.uioverrides.QuickstepLauncher"
+   ],
+   "host_members": [
+    "addToWorkspace",
+    "close",
+    "contains",
+    "getAccessibilityDelegate",
+    "getActiveRecyclerView",
+    "getAppsView",
+    "getDragLayer",
+    "getIconBounds",
+    "onDraw",
+    "onNewIntent",
+    "onResume",
+    "performClick",
+    "performLongClick"
+   ],
+   "hooks": 9,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": true
   },
   "feature/drawer/DrawerStats.kt": {
    "host_classes": [],

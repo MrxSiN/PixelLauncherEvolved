@@ -315,6 +315,18 @@ object LauncherContracts {
         optional("com.android.launcher3.allapps.SearchTransitionController", method("onProgressUpdated", "float"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.RecyclerViewAnimationController", Member.Field("mAllAppsContainerView"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.ActivityAllAppsContainerView", Member.Field("mHeader"), DRAWER_ORGANIZATION),
+        // Selecting several apps in the drawer
+        optional("com.android.launcher3.BubbleTextView", method("onDraw", "android.graphics.Canvas"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.BubbleTextView", Member.Method("getIconBounds"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.popup.PopupContainerWithArrow", method("showComposePopup", INT, "java.util.List"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.popup.PopupContainer", Member.Field("originalView"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.Launcher", Member.Method("addToWorkspace"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.Launcher", Member.Method("getAccessibilityDelegate"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.Launcher", Member.Method("onNewIntent"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.Launcher", Member.Method("getAppsView"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.ActivityAllAppsContainerView", Member.Method("getActiveRecyclerView"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.accessibility.LauncherAccessibilityDelegate", Member.Method("findSpaceOnWorkspace"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.WorkspaceLayoutManager", Member.Field("EXTRA_EMPTY_SCREEN_IDS"), DRAWER_ORGANIZATION),
         // Search by folder or tab name.
         optional(ALL_APPS_VIEW, method("setSearchResults", "java.util.ArrayList", BOOLEAN), DRAWER_ORGANIZATION),
         optional(QUICKSTEP_LAUNCHER, method("onStateSetEnd", BASE_STATE), DRAWER_ORGANIZATION),

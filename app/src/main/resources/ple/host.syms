@@ -320,6 +320,7 @@ N	app_drawer_search_hide_search_in_apps
 N	app_drawer_search_hide_web
 N	app_drawer_search_results
 N	app_drawer_search_web_app
+N	app_drawer_select
 N	app_icon
 N	app_labels
 N	app_labels_reset
@@ -543,6 +544,7 @@ N	gadget_setup_text
 N	games
 N	get
 N	getAccessibilityDelegate
+N	getActiveRecyclerView
 N	getActivityComponent
 N	getAppWidgetHolder
 N	getAppsView
@@ -948,6 +950,7 @@ N	onLauncherVisibilityChanged
 N	onLayout
 N	onListenerConnected
 N	onListenerDisconnected
+N	onNewIntent
 N	onNotificationPosted
 N	onNotificationRemoved
 N	onPause
@@ -1037,6 +1040,7 @@ N	ple_icons_state
 N	ple_layout
 N	ple_previews
 N	ple_rename
+N	ple_select
 N	ple_widget_stack
 N	popupAction
 N	prefix

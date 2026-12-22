@@ -43,4 +43,35 @@
     <string name="drawer_menu_categories_off">Turn off smart categories</string>
     <!-- What a destructive row says after its first tap. -->
     <string name="drawer_menu_confirm">Tap again to confirm</string>
+
+    <!-- Selecting several apps: the row in an app's long-press menu, the bar, and what it reports. -->
+    <string name="drawer_select_row">Select</string>
+    <string name="drawer_select_close">Close</string>
+    <string name="drawer_select_add_home">Add to home</string>
+    <string name="drawer_select_uninstall">Uninstall</string>
+    <string name="drawer_select_hide">Hide apps</string>
+    <string name="drawer_select_group">Add to folder or tab</string>
+    <string name="drawer_select_folder">Folder: %1$s</string>
+    <string name="drawer_select_tab">Tab: %1$s</string>
+    <string name="drawer_select_selected">Selected</string>
+    <string name="drawer_select_not_selected">Not selected</string>
+    <string name="drawer_select_own_only">Folders and tabs hold personal apps only</string>
+    <string name="drawer_select_failed">That did not work</string>
+    <string name="drawer_select_added_some">Added %1$d of %2$d apps to the home screen</string>
+    <plurals name="drawer_select_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="drawer_select_added">
+        <item quantity="one">Added %d app to the home screen</item>
+        <item quantity="other">Added %d apps to the home screen</item>
+    </plurals>
+    <plurals name="drawer_select_hidden">
+        <item quantity="one">Hid %d app. Show it again from Hide apps in settings</item>
+        <item quantity="other">Hid %d apps. Show them again from Hide apps in settings</item>
+    </plurals>
+    <plurals name="drawer_select_system_skipped">
+        <item quantity="one">%d system app cannot be uninstalled</item>
+        <item quantity="other">%d system apps cannot be uninstalled</item>
+    </plurals>
 </resources>

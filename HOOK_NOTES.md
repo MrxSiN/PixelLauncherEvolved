@@ -3521,3 +3521,16 @@ written. It is read back on the next start, so a restart keeps the clock.
 - Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All
   and dismisses a folder panel.
 
+### Selecting several apps (read from the DEX 2026-12-22, NOT RUN on a device)
+
+- `DrawerSelectFeature`: a Select row in `PopupContainerWithArrow.showComposePopup` for a drawer
+  `AppInfo`; while selecting, `BubbleTextView.onDraw` draws the tick, `View.performClick` and
+  `performLongClick` pick, `onInitializeAccessibilityNodeInfo` says so, `onStateSetEnd` ends it, and
+  a `PRIORITY_OVERLAY` back callback closes it.
+- Add to home: `Launcher.addToWorkspace(AppInfo, false, Consumer)` (the accessibility add; `AppInfo`
+  is a `WorkspaceItemFactory`, so the launcher makes and stores the item). The consumer gets true
+  once the item is bound; it is not called if the move home is cancelled, so each add has a 5 s limit.
+  `findSpaceOnWorkspace` is asked first and an extra empty page is refused (the -201 trap).
+- Uninstall: `ACTION_DELETE` with `EXTRA_USER`, the next one on the launcher's `onResume`;
+  `onNewIntent` (Home) drops the rest.
+
