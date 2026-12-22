@@ -47,6 +47,8 @@ S	com.android.launcher3.allapps.BaseAllAppsAdapter
 S	com.android.launcher3.allapps.BaseAllAppsAdapter$AdapterItem
 S	com.android.launcher3.allapps.BaseAllAppsAdapter$ViewHolder
 S	com.android.launcher3.allapps.FloatingHeaderView
+S	com.android.launcher3.allapps.RecyclerViewAnimationController
+S	com.android.launcher3.allapps.SearchTransitionController
 S	com.android.launcher3.allapps.SearchUiManager
 S	com.android.launcher3.anim.PendingAnimation
 S	com.android.launcher3.appprediction.PredictionRowView
@@ -769,6 +771,7 @@ N	mActivityContext
 N	mAdapter
 N	mAdapterItems
 N	mAllAppsButtonContainer
+N	mAllAppsContainerView
 N	mAllAppsStore
 N	mAppNameComparator
 N	mApps
@@ -793,10 +796,13 @@ N	mDragInfo
 N	mDragTargetLayout
 N	mEnabled
 N	mFastScrollerSections
+N	mFloatingRowsCollapsed
+N	mFloatingRowsHeight
 N	mFolderItems
 N	mFolderProfile
 N	mGridSizeString
 N	mHasPerformedLongPress
+N	mHeader
 N	mHotseat
 N	mHotseatProfile
 N	mIcon
@@ -835,6 +841,7 @@ N	mShortcutsAndWidgets
 N	mStashedHandleHeight
 N	mState
 N	mStateManager
+N	mTabsHidden
 N	mTarget
 N	mTaskSize
 N	mTaskbarDividerContainer
@@ -944,6 +951,7 @@ N	onListenerDisconnected
 N	onNotificationPosted
 N	onNotificationRemoved
 N	onPause
+N	onProgressUpdated
 N	onResume
 N	onSmartspaceTargetsUpdated
 N	onStartTrackingTouch

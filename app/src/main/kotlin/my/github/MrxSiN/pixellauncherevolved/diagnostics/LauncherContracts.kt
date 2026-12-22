@@ -309,6 +309,12 @@ object LauncherContracts {
         optional("com.android.launcher3.allapps.FloatingHeaderView", method("onHeightUpdated"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mMaxTranslation"), DRAWER_ORGANIZATION),
         optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mTranslationY"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mFloatingRowsHeight"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mFloatingRowsCollapsed"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.FloatingHeaderView", Member.Field("mTabsHidden"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.SearchTransitionController", method("onProgressUpdated", "float"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.RecyclerViewAnimationController", Member.Field("mAllAppsContainerView"), DRAWER_ORGANIZATION),
+        optional("com.android.launcher3.allapps.ActivityAllAppsContainerView", Member.Field("mHeader"), DRAWER_ORGANIZATION),
         // Search by folder or tab name.
         optional(ALL_APPS_VIEW, method("setSearchResults", "java.util.ArrayList", BOOLEAN), DRAWER_ORGANIZATION),
         optional(QUICKSTEP_LAUNCHER, method("onStateSetEnd", BASE_STATE), DRAWER_ORGANIZATION),

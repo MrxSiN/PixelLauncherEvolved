@@ -3472,9 +3472,18 @@ written. It is read back on the next start, so a restart keeps the clock.
 - The folder panel inflates the launcher's `all_apps_icon`, binds with
   `BubbleTextView.applyFromApplicationInfo` and clicks through `ItemClickHandler.INSTANCE`. The view
   takes all the height offered, so each cell is sized from its bound icon and two label lines.
-- Chips: a `DrawerChipBar` added to `FloatingHeaderView`; `updateExpectedHeight` grows
-  `mMaxTranslation` by the bar's height, `applyVerticalMove` moves it with `mTranslationY`,
-  `setActiveRV` shows it on the personal page only.
+- Chips: a `DrawerChipBar` added to `FloatingHeaderView`; after `updateExpectedHeight` the bar's
+  height joins `mFloatingRowsHeight`, and `mMaxTranslation` only while `mFloatingRowsCollapsed` is
+  false; `applyVerticalMove` moves it with `mTranslationY`; `setActiveRV` shows it on the personal
+  page and ignores page 2 (search).
+- Chips and search (read from the DEX 2026-12-22, fix NOT RUN on a device):
+  `animateToSearchState` sets `mFloatingRowsCollapsed` for both directions and
+  `SearchTransitionController$$ExternalSyntheticLambda0` clears it after the way out.
+  `SearchTransitionController.onProgressUpdated(p)` moves the personal list by
+  `mFloatingRowsHeight + shift`, and fades and moves the header only when `mTabsHidden` is false;
+  without tabs the bar gets `alpha = (p - 0.8) / 0.2` and `translationY = shift` (the return value).
+  `onHeightUpdated` calls `setupHeader` whenever the rows are collapsed, and `setupHeader` makes the
+  header visible, so the module never calls it then.
 - Chip change: `AdapterHolder.setup`'s first argument is the personal `AllAppsRecyclerView`. The
   launcher diffs a rebuilt list against the old one and keeps the old first row in view, so after a
   short tab, All opened far down; `scrollToTop` (fallback `scrollToPosition(0)`) puts it back. A tap

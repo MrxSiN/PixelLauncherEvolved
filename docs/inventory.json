@@ -547,6 +547,8 @@
     "com.android.launcher3.allapps.AppInfoComparator",
     "com.android.launcher3.allapps.BaseAllAppsAdapter\\$AdapterItem",
     "com.android.launcher3.allapps.FloatingHeaderView",
+    "com.android.launcher3.allapps.RecyclerViewAnimationController",
+    "com.android.launcher3.allapps.SearchTransitionController",
     "com.android.launcher3.allapps.SearchUiManager",
     "com.android.launcher3.celllayout.CellLayoutLayoutParams",
     "com.android.launcher3.compat.AlphabeticIndexCompat",
@@ -916,10 +918,13 @@
   },
   "feature/drawer/DrawerHeaderHooks.kt": {
    "host_classes": [
-    "com.android.launcher3.allapps.FloatingHeaderView"
+    "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.FloatingHeaderView",
+    "com.android.launcher3.allapps.RecyclerViewAnimationController",
+    "com.android.launcher3.allapps.SearchTransitionController"
    ],
    "host_members": [],
-   "hooks": 3,
+   "hooks": 4,
    "threads": 0,
    "root": false,
    "binder": [],

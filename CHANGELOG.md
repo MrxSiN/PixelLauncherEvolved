@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- **App drawer chips glitched with search.** The chip row added its height to the drawer even while
+  searching, so results moved down and jumped back to the top, the header came back over them, and
+  without a work profile the chips stayed fully visible over the results. The row now takes no room
+  in search and fades and slides with the launcher's own search transition.
 - **Widget stacks: a stack could vanish after a swipe.** A widget the stack had hidden was left
   transparent, and the launcher can hand that same view to the next home screen bind (a Mode switch),
   where it stayed invisible. Every hidden widget is now put back as the launcher left it before a bind
