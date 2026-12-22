@@ -3552,5 +3552,8 @@ written. It is read back on the next start, so a restart keeps the clock.
   Back and the swipe home end it; Add to home of three, then four apps placed each once; Uninstall
   showed the system's dialog per app (both cancelled) and skipped the system app. Search with the
   category chips on: opening, typing and Back, also with a category selected, no jump and no chips over
-  the results. NOT RUN: Hide apps, Add to folder or tab, rotation, work and private profiles,
-  TalkBack, Pixel 11 Pro.
+  the results. Hide apps on three apps took them out of the drawer and stored them. With a test folder
+  and tab: two apps added to the folder left the list and showed in its preview beside the one already
+  there; two added to the tab showed under its chip and stayed in All. The settings file was restored
+  byte for byte. An app with shortcuts gets a compact menu, where Select is the tick at the top.
+  NOT RUN: rotation, work and private profiles, TalkBack, Pixel 11 Pro.
