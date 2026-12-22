@@ -146,10 +146,12 @@ internal class StackHost(
     }
 
     /** Whether [widget]'s item can take [target]'s size: not below the smallest its app allows. */
-    fun fits(widget: View, target: Any): Boolean {
-        val min = minSpans.of(widget.context, widget.tag, widget)
-        return MinSpans.x(min) <= spanX.getInt(target) && MinSpans.y(min) <= spanY.getInt(target)
-    }
+    fun fits(widget: View, target: Any): Boolean = fits(minSpans.of(widget.context, widget.tag, widget), target)
+
+    /** Whether [item], a widget with no view yet (one dragged from the picker), can take [target]'s size. */
+    fun fitsItem(item: Any, target: Any): Boolean = fits(minSpans.of(null, item), target)
+
+    private fun fits(min: Int, target: Any): Boolean = MinSpans.x(min) <= spanX.getInt(target) && MinSpans.y(min) <= spanY.getInt(target)
 
     /** Tells [view]'s app its widget is now [width] x [height] cells, as a resize does. */
     fun resized(view: View, width: Int, height: Int) {

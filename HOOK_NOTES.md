@@ -3149,6 +3149,47 @@ ModelWriter.modifyItemInDatabase(ItemInfo, int, int, int, int, int, int)   sets 
 - Auto-rotate; a resize that checks every member: the stack's span is the member on show's, and a
   member shown after a resize takes that span (and is told it, `WidgetSizeHandler.updateSizeRanges`).
 
+### Fixes (December 18, 2026, read from the DEX of the installed launcher, run on the Pixel 8 Pro)
+
+```
+DropTarget$DragObject.dragInfo                      PendingAddWidgetInfo for a widget dragged from the picker
+Workspace.acceptDrop(DragObject)                    forced true while a widget is armed over a stack
+Launcher.addToWorkspace(ItemInfo, boolean, Consumer) -> LauncherAccessibilityDelegate.addToWorkspace
+LauncherAccessibilityDelegate.findSpaceOnWorkspace(ItemInfo, int[])
+WorkspaceLayoutManager.EXTRA_EMPTY_SCREEN_IDS       IntSet
+```
+
+- The widget picker is its own activity (`QuickstepWidgetPickerActivity`) and drags through system
+  drag and drop (`BaseItemDragListener`, `WidgetPickerDragItemListener`), which presets
+  `deferDragViewCleanupPostAnimation`. `DragController.endDrag` skips `callOnDragEnd` while it is set,
+  so a drop that runs no animation must clear it, or the launcher stays in the drag (seen: stuck on
+  Cancel until restart).
+- `addToWorkspace` adds only when its own `goToState(NORMAL)` animation succeeds; starting another
+  state change cancels it and nothing is added.
+- Right after the drag the drag's extra empty page is still there; `findSpaceOnWorkspace` picks it and
+  `ItemInfo.onAddToDatabase` throws `Screen id should not be extra empty screen: -201` on the loader
+  thread, which kills the launcher (seen once, layout unharmed). The add now waits until the space it
+  would use is not in `EXTRA_EMPTY_SCREEN_IDS` (100 ms steps, 3 s at most).
+- Device: a contact widget dragged from the picker onto the Tasks stack joined it at 4x3 on a hidden
+  page (`50,63,64`); removed again with Edit stack → Remove widget. Smart rotate with no times set
+  moved the Calendar stack to Tasks at 19:09 (evening). Seven sideways swipes kept the stored state
+  and the screen in step. Not run: the early-dots case (no Mode page switch could be triggered from
+  adb) and a reproduction of the vanishing stack (fixed from the code path, not from a repro).
+
+### A widget with a setup screen joining a stack (December 22, 2026)
+
+- `Launcher.completeAddAppWidget` places a widget whose setup activity is still to run; joining the
+  stack there took the view off its page, and the launcher's own finish then threw a
+  `NullPointerException` on `CellLayout.mDropPending` (the exit info of the restart). `PendingJoin`
+  now waits for the add that follows the setup screen.
+- The launcher is not resumed yet at that point and settles on page 0 as it comes back, so the stack's
+  page is snapped to at once and again after 400 ms.
+- Device (EXECUTED 2026-12-22, Pixel 8 Pro): Tasks with its account pick joined from the menu and by a
+  drag from the picker, on the same launcher process; a cancelled setup left no database row (an
+  empty resize frame stayed on screen; not checked against the stock launcher). A Battery widget
+  dragged from the picker onto a plain widget made a stack. Reordering in Edit stack moved only the
+  two rows. The layout was compared with its copy from before the tests: 37 items, no difference.
+
 ### Dropping a widget on a widget (added October 23, 2026)
 
 ```
@@ -3430,3 +3471,89 @@ Settings' own sub-page close is a ~120 ms shared-axis move.
 Hide after stores each source's start as `glance_seen_<id>` = `<wall-clock ms>:<fingerprint hash>`,
 written only when the start changes or clears, never per list; only a hash of the shown text is
 written. It is read back on the next start, so a restart keeps the clock.
+
+## App drawer organization (Android 17 `CP4A.261205.008.B2`, launcher 907, read from the DEX December 19, 2026)
+
+- `AlphabeticalAppsList.addAppsWithSections(int, List)`: the personal list (holder `mType` 0; the
+  field is a `byte` on this build, read as a `Number`) is handed an arranged copy for that one call;
+  `mApps` is never changed. `ModeDrawerSectionFeature` accepts that copy (`OrganizedList.owns`).
+- A folder's row is `new AppInfo(AppInfo)` of its first app with the folder's title, a module
+  component, the launcher's own section letter (`AlphabeticIndexCompat.computeSectionName`) and a
+  preview bitmap from `BitmapInfo.Companion.fromBitmap`. On this build R8 made `fromBitmap` static
+  and never sets `BitmapInfo.Companion` (it reads null), so the call has no receiver; earlier builds
+  take the companion instance. The launcher's icons are hardware bitmaps: the preview copies them to
+  software once, since a software canvas cannot draw them.
+- The folder panel inflates the launcher's `all_apps_icon`, binds with
+  `BubbleTextView.applyFromApplicationInfo` and clicks through `ItemClickHandler.INSTANCE`. The view
+  takes all the height offered, so each cell is sized from its bound icon and two label lines.
+- Chips: a `DrawerChipBar` added to `FloatingHeaderView`; after `updateExpectedHeight` the bar's
+  height joins `mFloatingRowsHeight`, and `mMaxTranslation` only while `mFloatingRowsCollapsed` is
+  false; `applyVerticalMove` moves it with `mTranslationY`; `setActiveRV` shows it on the personal
+  page and ignores page 2 (search).
+- Chips and search (read from the DEX 2026-12-22, fix NOT RUN on a device):
+  `animateToSearchState` sets `mFloatingRowsCollapsed` for both directions and
+  `SearchTransitionController$$ExternalSyntheticLambda0` clears it after the way out.
+  `SearchTransitionController.onProgressUpdated(p)` moves the personal list by
+  `mFloatingRowsHeight + shift`, and fades and moves the header only when `mTabsHidden` is false;
+  without tabs the bar gets `alpha = (p - 0.8) / 0.2` and `translationY = shift` (the return value).
+  `onHeightUpdated` calls `setupHeader` whenever the rows are collapsed, and `setupHeader` makes the
+  header visible, so the module never calls it then.
+- Chip change: `AdapterHolder.setup`'s first argument is the personal `AllAppsRecyclerView`. The
+  launcher diffs a rebuilt list against the old one and keeps the old first row in view, so after a
+  short tab, All opened far down; `scrollToTop` (fallback `scrollToPosition(0)`) puts it back. A tap
+  slides the list out toward the chip (90 ms) and the new list in (220 ms) through the view's own
+  `alpha` and `translationX`; the drawer closing, animations off or a hidden list change it at once and
+  reset both. A long-press opens a tab's page, or Organize apps for All and categories, through
+  `PageHost`, on the Mode's own organization while one applies.
+  Device (EXECUTED 2026-12-19, Pixel 8 Pro `CP4A.261205.008.B2`, the owner's organization with smart
+  categories): Games, Finance, Social and Productivity each then All open All at its first row; a
+  screen recording of Social shows the list fading out by about 90 ms and the new one in, settled by
+  about 270 ms, the chip row still; a long-press on Social opens Organize apps and Back returns to the
+  drawer on All; on a temporary tab added to a copy of the owner's settings, a long-press opens the
+  tab's page and an app removed there is gone from the tab once back in the drawer. The owner's
+  settings file was restored byte for byte.
+- Chip menu (replaces the long-press opening a page straight away): a `PopupWindow` in the launcher's
+  activity, its card grown out of the chip on Material 3's emphasized curve, the drawer dimmed and,
+  where `WindowManager.isCrossWindowBlurEnabled`, blurred (`FLAG_BLUR_BEHIND`). Every close (outside
+  tap, Back, an action) plays the way out first; `ACTION_OUTSIDE` is caught so a tap outside does not
+  close it at once. Its header fans up to four of the chip's apps, counted from the list the launcher
+  last gave the plan. The stored `ItemInfoWithIcon.bitmap` has no icon shape: the launcher applies it
+  as it draws, so a raw bitmap shows square edges inside its margin. The icons are drawn through
+  `BitmapInfo.newIcon(Context, 0, null)` (contract already listed), in the home screen's shape.
+  All: sort (applies at once, list fades across), New tab (name, then its app picker), Organize apps.
+  A tab: Rename, Choose apps, Move left/right (the menu redraws in place, the chips glide; chip views
+  are kept by id), Delete on a second tap. A category: change an app's category, turn smart
+  categories off on a second tap, Organize apps. Deleting the chip shown puts the drawer on All.
+  Device (EXECUTED 2026-12-19, Pixel 8 Pro, a copy of the owner's settings with one temporary tab):
+  each menu opens under its chip with blur; Newest re-sorted the list behind; Delete asked for a
+  second tap; New tab made "Tab" and opened its picker; Move left put it before Test and the menu
+  offered Move right; deleting it removed the chip and selected All. Installs after the first did
+  not reach the running launcher until it was restarted (after Vector's update notice); icons
+  checked after that restart. The owner's settings file was restored byte for byte; 40 home items.
+- Search: `ActivityAllAppsContainerView.setSearchResults` gets the matched group's apps first, as the
+  drawer's own `AdapterItem`s from `AllAppsStore.mApps`.
+- Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All
+  and dismisses a folder panel.
+
+### Selecting several apps (read from the DEX and run on a Pixel 8 Pro, 2026-12-22)
+
+- `DrawerSelectFeature`: a Select row in `PopupContainerWithArrow.showComposePopup` for a drawer
+  `AppInfo`; while selecting, `BubbleTextView.onDraw` draws the tick, `View.performClick` and
+  `performLongClick` pick, `onInitializeAccessibilityNodeInfo` says so, `onStateSetEnd` ends it, and
+  a `PRIORITY_OVERLAY` back callback closes it.
+- Add to home: `Launcher.addToWorkspace(AppInfo, false, Consumer)` (the accessibility add; `AppInfo`
+  is a `WorkspaceItemFactory`, so the launcher makes and stores the item). The consumer gets true
+  once the item is bound; it is not called if the move home is cancelled, so each add has a 5 s limit.
+  `findSpaceOnWorkspace` is asked first and an extra empty page is refused (the -201 trap).
+- Uninstall: `ACTION_DELETE` with `EXTRA_USER`, the next one on the launcher's `onResume`;
+  `onNewIntent` (Home) drops the rest.
+- Written in Kotlin: the owner approved that exception for this feature on 2026-12-22.
+- Device (EXECUTED 2026-12-22, Pixel 8 Pro `CP4A.261205.008.B2`): Select row, ticks, count, scrolling;
+  Back and the swipe home end it; Add to home of three, then four apps placed each once; Uninstall
+  showed the system's dialog per app (both cancelled) and skipped the system app. Search with the
+  category chips on: opening, typing and Back, also with a category selected, no jump and no chips over
+  the results. Hide apps on three apps took them out of the drawer and stored them. With a test folder
+  and tab: two apps added to the folder left the list and showed in its preview beside the one already
+  there; two added to the tab showed under its chip and stayed in All. The settings file was restored
+  byte for byte. An app with shortcuts gets a compact menu, where Select is the tick at the top.
+  NOT RUN: rotation, work and private profiles, TalkBack, Pixel 11 Pro.

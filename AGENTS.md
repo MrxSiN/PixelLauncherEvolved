@@ -74,6 +74,10 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
   - 2026-11-13: Kotlin for the update check: the module app holds the Internet permission and sends one
     `HEAD` to the GitHub `releases/latest` redirect when the launcher asks, once per launcher start; the
     launcher shows a dialog for a newer release. On by default, with a switch in settings.
+  - 2026-12-18: Kotlin for the home screen depth wallpaper motion ported from Pixel Lockscreen Evolved
+    (the moving wallpaper layers only, no clock shift), and for app drawer organization: manual
+    folders, smart categories from the Android app category, custom tabs, sorting, folder appearance,
+    per-Mode folders and categories, search inside folders, and backup/restore of all of it.
 - Every other rule in this file still applies to XAX code: behavior parity, failure isolation,
   hot-path invariants and measurement.
 

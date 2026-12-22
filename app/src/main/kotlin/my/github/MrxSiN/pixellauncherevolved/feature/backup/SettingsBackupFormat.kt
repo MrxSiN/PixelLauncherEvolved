@@ -9,6 +9,9 @@ import kotlin.math.roundToInt
 import my.github.MrxSiN.pixellauncherevolved.catalog.BoolSetting
 import my.github.MrxSiN.pixellauncherevolved.catalog.LayoutMode
 import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganization
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizationFormat
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizations
 import my.github.MrxSiN.pixellauncherevolved.icons.IconOverride
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceChoices
 import my.github.MrxSiN.pixellauncherevolved.labels.AppLabel
@@ -89,6 +92,9 @@ object SettingsBackupFormat {
     private const val KEY_GRID = "grid"
     private const val KEY_APP_LABELS = "appLabels"
     private const val KEY_GLANCE = "glance"
+    private const val KEY_DRAWER = "drawerOrganization"
+    private const val KEY_DRAWER_EVERYWHERE = "everywhere"
+    private const val KEY_DRAWER_MODES = "modes"
     private const val KEY_GLANCE_ON = "on"
     private const val KEY_GLANCE_WHEN = "when"
     private const val KEY_GLANCE_ORDER = "order"
@@ -136,7 +142,31 @@ object SettingsBackupFormat {
                 for ((id, named) in snapshot.glance.options.toSortedMap()) put(id, JSONObject(named.toSortedMap() as Map<*, *>))
             })
         })
+        put(KEY_DRAWER, writeDrawer(snapshot.drawerOrganization))
     }.toString(INDENT)
+
+    /** `{"everywhere": {...}, "modes": {"<modeId>": {...}}}`, each organization as [DrawerOrganizationFormat] writes it. */
+    private fun writeDrawer(organizations: DrawerOrganizations) = JSONObject().apply {
+        put(KEY_DRAWER_EVERYWHERE, DrawerOrganizationFormat.toJson(organizations.everywhere))
+        put(KEY_DRAWER_MODES, JSONObject().apply {
+            for ((id, org) in organizations.modes.toSortedMap()) put(id, DrawerOrganizationFormat.toJson(org))
+        })
+    }
+
+    /** A file without the part (from before it existed) reads as no organization; a Mode's entry that is not one is skipped. */
+    private fun readDrawer(json: JSONObject?): DrawerOrganizations {
+        json ?: return DrawerOrganizations()
+        val modes = json.optJSONObject(KEY_DRAWER_MODES)
+        val read = LinkedHashMap<String, DrawerOrganization>()
+        for (id in modes?.keys()?.asSequence().orEmpty()) {
+            if (read.size >= DrawerOrganizationFormat.MAX_GROUPS) break
+            val entry = modes?.optJSONObject(id) ?: continue
+            // A version this module cannot read would come back as an empty organization of its own.
+            if (id.isBlank() || entry.optInt("version", -1) !in 1..DrawerOrganizationFormat.VERSION) continue
+            read[id] = DrawerOrganizationFormat.fromJson(entry)
+        }
+        return DrawerOrganizations(json.optJSONObject(KEY_DRAWER_EVERYWHERE)?.let(DrawerOrganizationFormat::fromJson) ?: DrawerOrganization.NONE, read)
+    }
 
     /** At a Glance content by source id; a missing or malformed part reads as its default. */
     private fun readGlance(json: JSONObject?): GlanceChoices {
@@ -283,6 +313,7 @@ object SettingsBackupFormat {
             },
             appLabels = readLabels(json.optJSONArray(KEY_APP_LABELS)),
             glance = readGlance(json.optJSONObject(KEY_GLANCE)),
+            drawerOrganization = readDrawer(json.optJSONObject(KEY_DRAWER)),
         )
     }
 

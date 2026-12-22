@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Select several apps** in the app drawer: **Select** in an app's long-press menu, then tap more.
+  A bar at the bottom shows the count and offers Add to home, Uninstall (the system asks for each
+  app; system apps are skipped), Hide apps, Add to folder or tab (when the drawer has any), and Close.
+  Back or leaving the drawer ends it. Private space apps cannot be selected.
+- **Organize apps** (App drawer → Organize apps). The personal All apps list can be sorted A to Z
+  (as before), by install date, by recent use (14 days; A to Z where the launcher may not read use)
+  or by hand. **Folders** take their apps' places as one entry with a 2x2 preview on the folder's
+  colour or a backdrop from the wallpaper's palette; a tap opens a panel whose apps start exactly as
+  from the drawer. **Tabs** and **smart categories** show as chips under the drawer's header and
+  filter the list, sliding over toward the chip picked and starting from the top; a long-press opens
+  a menu that grows out of the chip over a blurred drawer: the sort for All, a new tab, renaming,
+  choosing apps for, moving and deleting a tab, changing an app's category or turning smart
+  categories off, and Organize apps; leaving the drawer goes back to All. Typing a folder's or tab's name in search
+  puts its apps first. One organization everywhere, and one per Mode. Hidden apps stay hidden; while
+  apps are picked for hiding the list is stock. Backups carry it (optional `drawerOrganization`
+  key; a backup without it imports as before).
+
+### Fixed
+
+- **App drawer chips glitched with search.** The chip row added its height to the drawer even while
+  searching, so results moved down and jumped back to the top, the header came back over them, and
+  without a work profile the chips stayed fully visible over the results. The row now takes no room
+  in search and fades and slides with the launcher's own search transition.
+- **Widget stacks: a stack could vanish after a swipe.** A widget the stack had hidden was left
+  transparent, and the launcher can hand that same view to the next home screen bind (a Mode switch),
+  where it stayed invisible. Every hidden widget is now put back as the launcher left it before a bind
+  and whenever it leaves the stack's keeping, a stack's widget on show is never left transparent, and
+  a swipe writes nothing unless the incoming widget is really on the page (the leaving one goes back).
+- **Widget stacks: the dots could show before the widget** after a Mode switch. They now wait for the
+  widget's content and fade with it.
+- **Smart rotate widgets did nothing on a stack with no times set** (Edit stack → a widget → Show at).
+  With no time set anywhere in a stack, its widgets now take turns through the day in order (two
+  widgets: the first from 5:00 to 16:59, the second from 17:00 to 4:59). A time you set still wins.
+- **A widget dragged from the widget picker could not be dropped on a widget to stack it.** It is now
+  added as the picker's own Add would (bound and set up by its app) and joins the stack at its size.
+- **Pixel Launcher restarted when a widget added to a stack had a setup screen** (an account pick,
+  as Google Tasks asks). The widget now joins its stack after the setup screen closes, not before.
+  The Home screen then stays on the stack's page.
+- **Reordering in Edit stack redrew the whole dialog.** Only the two rows now trade places.
+
 ## 0.1.9
 
 ### Fixed

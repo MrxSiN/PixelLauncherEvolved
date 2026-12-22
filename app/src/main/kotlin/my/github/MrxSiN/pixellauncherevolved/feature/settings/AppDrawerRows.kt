@@ -4,14 +4,20 @@ import android.content.Intent
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.catalog.FeatureCatalog
+import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HiddenAppsStore
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HideAppsSelection
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.SharedPreferencesHiddenAppsStore
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizeScreen
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerUi
+import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
 import my.github.MrxSiN.pixellauncherevolved.feature.search.SharedPreferencesWebSearchAppStore
 import my.github.MrxSiN.pixellauncherevolved.feature.search.WebSearchAppDialog
 import my.github.MrxSiN.pixellauncherevolved.feature.search.WebSearchAppStore
 import my.github.MrxSiN.pixellauncherevolved.feature.search.WebSearchApps
+import my.github.MrxSiN.pixellauncherevolved.focus.FocusMode
+import my.github.MrxSiN.pixellauncherevolved.focus.ProviderFocusSource
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
 /**
@@ -81,5 +87,40 @@ internal object WebSearchAppRow : SettingsRow {
             ?: return scope.string(R.string.feature_app_drawer_search_web_app_default)
 
         return scope.string(R.string.feature_app_drawer_search_web_app_chosen, label)
+    }
+}
+
+/**
+ * Opens Organize apps: how All apps is sorted, grouped in folders and tabs, and put in order,
+ * everywhere or for one Mode.
+ *
+ * The Modes are read (off the main thread, from this module's app) only while Modes are on,
+ * because only then can one apply; otherwise the screen offers everywhere alone, and a Mode that
+ * cannot be read leaves it the same.
+ */
+internal object OrganizeAppsRow : SettingsRow {
+
+    override fun addTo(group: Any, scope: RowScope) {
+        val context = scope.context
+        val preferences = LauncherSettings.preferences(context)
+
+        val row = scope.link(SettingsKeys.row("organize_apps"), R.string.drawer_org_title, scope.string(R.string.drawer_org_summary)) {
+            val open = { modes: List<FocusMode> ->
+                PageHost.open(context, scope.string(R.string.drawer_org_title)) { screen ->
+                    runCatching { DrawerOrganizeScreen(DrawerUi(screen, scope.resources), preferences, modes, scope.environment.logger).show() }
+                        .onFailure { error ->
+                            scope.environment.logger.warn("Organize apps could not be opened", error)
+                            screen.activityOrNull()?.finish()
+                        }
+                }
+            }
+            if (scope.settings[Settings.FOCUS_HOME_SCREENS]) {
+                val source = ProviderFocusSource(context.contentResolver, scope.environment.modulePackage, scope.environment.logger)
+                FocusPagesDialog.readThen(context, source::snapshot) { snapshot -> open(snapshot.modes.filter(FocusMode::isEnabled)) }
+            } else {
+                open(emptyList())
+            }
+        }
+        scope.api.add(group, row)
     }
 }
