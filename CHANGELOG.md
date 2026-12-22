@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Drag selected apps to the Home screen**, and selection mode now moves: the bar springs in, rings
+  spread from the first pick, the picked icons pile up in the bar and the count rolls. Long-press a
+  picked app (or the pile) and drag: the one under your finger lands where you drop it, the others
+  take the free spaces after it, or join the same folder. Cancel or drop on Remove and nothing is
+  added. Animations are skipped when animations are off.
 - **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
   plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
   line you choose: power into the battery and Android's full-by estimate, current and voltage,

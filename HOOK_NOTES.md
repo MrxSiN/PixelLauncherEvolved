@@ -3659,3 +3659,32 @@ written. It is read back on the next start, so a restart keeps the clock.
   there; two added to the tab showed under its chip and stayed in All. The settings file was restored
   byte for byte. An app with shortcuts gets a compact menu, where Select is the tick at the top.
   NOT RUN: rotation, work and private profiles, TalkBack, Pixel 11 Pro.
+
+### Selection motion and dragging the picked apps home (read from the DEX 2026-12-22, NOT RUN on a device)
+
+- Motion: all marks are computed in `BubbleTextView.onDraw` from `View.getDrawingTime` and applied to
+  that draw's canvas (`DrawerSelectMarks`), so no view holds a scale a recycled icon could keep.
+  `postInvalidateOnAnimation` only on icons still moving. Ghosts live in `DragLayer.getOverlay` and
+  remove themselves. With animators off everything is instant.
+- Lift: `DragController.startDrag(Drawable, View=null, DraggableView, int, int, DragSource,
+  ItemInfo=AppInfo, Rect=null, float, float, DragOptions)` directly, not `beginDragShared`, which
+  adds the app's popup and replaces the pre-drag condition. `DragOptions.preDragCondition` and
+  `DraggableView` are `Proxy` objects. Refused unless `BaseDragLayer.mTouchDispatchState & 1`
+  (finger down) and `ItemLongClickListener.canStartAllAppsItemDrag(Launcher)`. Origin is
+  `DragController.mMotionDown`. `View.isPressed` is not usable: `CheckLongPressHelper.triggerLongPress`
+  calls `performLongClick` only when the view is *not* pressed.
+- `callOnDragStart` calls `onPreDragEnd(obj, true)` before any listener; release without moving ends
+  in `onPreDragEnd(obj, false)` from `callOnDragEnd`.
+- The pile is a sibling view under the `DragView`, not a child: for an `AppInfo` the `DragView` later
+  calls `removeAllViewsInLayout` on itself and draws its adaptive icon over `super.draw`.
+- Landing: `Workspace.onDrop(DragObject, DragOptions)` (`dragInfo` is then the stored item),
+  `FolderIcon.onDrop(ItemInfo, DragObject, Rect, float, int, boolean)` and `Folder.onDrop`; the rest
+  are placed after `DragController.callOnDragEnd`. `SecondaryDropTarget.supportsDrop` returns false
+  for a drag of several, so Uninstall is not offered.
+- Placing: `Folder.addFolderContent(ItemInfo, int, boolean)`, or `AppInfo.makeWorkspaceItem`,
+  `ItemInflater.inflateItem`, `ModelWriter.addItemToDatabase`, `Workspace.addInScreenFromBind`, with
+  `CellLayout.isOccupied` / `mCountX` / `mCountY` for the drop's page and
+  `findSpaceOnWorkspace` after it. An `EXTRA_EMPTY_SCREEN_IDS` id (negative) is retried, never stored.
+- If a member is missing, selecting works without the drag and one warning is logged.
+- Not done: after Hide apps the remaining icons do not slide into place; on a two-panel (foldable)
+  home screen the drop page's free cells are computed without `CellPosMapper`.
