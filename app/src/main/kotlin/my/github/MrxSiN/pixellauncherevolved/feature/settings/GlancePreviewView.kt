@@ -37,6 +37,7 @@ import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.recordedWallpaper
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlancePreview
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceTargets
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 
 /**
@@ -70,6 +71,9 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
 
     private var pages: List<SmartspaceTarget> = emptyList()
     private var signature = ""
+
+    /** [signature] without live cards' ticking text ([GlanceTargets.live]): a change only there redraws unanimated. */
+    private var shape = ""
     private var moment: GlanceMoment? = null
     private var period: String? = null
 
@@ -229,7 +233,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         tryPanel.addView(times)
         tryPanel.addView(heading(R.string.glance_try_state))
         val states = ChipFlow(context, dp(8f))
-        for (value in listOf(GlanceWhen.MUSIC, GlanceWhen.HEADPHONES, GlanceWhen.CHARGING, GlanceWhen.WIFI, GlanceWhen.MOBILE)) {
+        for (value in GlanceWhen.stateValues) {
             val chip = GlanceChip(context, ui.string(GlanceSourceDialog.shortLabel(value)))
             chip.setOnClickListener {
                 chip.select(!chip.selectedChip)
@@ -242,7 +246,13 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
     }
 
     private fun setTrying(trying: Boolean) {
-        (parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE)) }
+        // The whole screen's column, so the rows under the Demo controls slide with them instead of jumping.
+        var root = parent as? ViewGroup
+        while (root != null && root.parent !is android.widget.ScrollView) root = root.parent as? ViewGroup
+        (root ?: parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().excludeChildren(pager, true).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE)) }
+        // Switching always plays the pages' change, even when both show the same list.
+        signature = ""
+        shape = ""
         if (trying) {
             // Start from the phone as it is, so the first change is the one the person makes.
             val now = GlancePreview.now() ?: GlanceMoment(minuteNow())
@@ -250,11 +260,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
             picked = -1
             timeChips[PICK]?.label(ui.string(R.string.glance_try_pick))
             timeChips.forEach { (key, chip) -> chip.select(key == null, animate = false) }
-            stateChips[GlanceWhen.MUSIC]?.select(now.music, animate = false)
-            stateChips[GlanceWhen.HEADPHONES]?.select(now.headphones, animate = false)
-            stateChips[GlanceWhen.CHARGING]?.select(now.charging, animate = false)
-            stateChips[GlanceWhen.WIFI]?.select(now.wifi, animate = false)
-            stateChips[GlanceWhen.MOBILE]?.select(now.mobile, animate = false)
+            stateChips.forEach { (value, chip) -> chip.select(now.has(value), animate = false) }
             tryPanel.visibility = VISIBLE
             retry()
         } else {
@@ -269,11 +275,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         moment = GlanceMoment(
             minuteOfDay = if (picked >= 0) picked else period?.let { GlanceMoment.minuteOf(it) } ?: minuteNow(),
             dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY,
-            music = stateChips[GlanceWhen.MUSIC]?.selectedChip == true,
-            headphones = stateChips[GlanceWhen.HEADPHONES]?.selectedChip == true,
-            charging = stateChips[GlanceWhen.CHARGING]?.selectedChip == true,
-            wifi = stateChips[GlanceWhen.WIFI]?.selectedChip == true,
-            mobile = stateChips[GlanceWhen.MOBILE]?.selectedChip == true,
+            state = stateChips.entries.fold(0) { bits, (value, chip) -> if (chip.selectedChip) bits or GlanceWhen.bit(value) else bits },
         )
         read(animate = true)
     }
@@ -289,9 +291,12 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         val next = list.filterIsInstance<SmartspaceTarget>().filter { it.remoteViews != null || it.templateData != null || it.headerAction != null }
         val sign = next.joinToString("\u0001") { describe(it) }
         if (sign == signature && pager.childCount > 0) return
+        val outline = next.joinToString("\u0001") { if (GlanceTargets.live(it)) it.smartspaceTargetId else describe(it) }
+        val ticked = outline == shape && pager.childCount > 0
         signature = sign
+        shape = outline
         pages = next
-        pager.fill(animate)
+        pager.fill(animate && !ticked)
     }
 
     /** What a page shows, to tell a real change from the same list handed again. */
@@ -462,6 +467,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
 
         private var position = 0f
         private var downX = 0f
+        private var downY = 0f
         private var downPosition = 0f
         private var dragging = false
         private var downTime = 0L
@@ -544,22 +550,37 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
             if (changed) place()
         }
 
+        private fun down(event: MotionEvent) {
+            settle?.cancel()
+            downX = event.x
+            downY = event.y
+            downPosition = position
+            downTime = event.eventTime
+            dragging = false
+        }
+
+        /** A sideways drag that passed the slop, more sideways than up or down: the pager's, not the page's or the scroll's. */
+        private fun claim(event: MotionEvent): Boolean {
+            val dx = abs(event.x - downX)
+            if (dragging || dx <= slop || dx <= abs(event.y - downY)) return dragging
+            dragging = true
+            parent.requestDisallowInterceptTouchEvent(true)
+            return true
+        }
+
+        /**
+         * Every touch is the pager's: a page drawn from remote views (a hosted widget, the music card)
+         * would otherwise open its app on a tap, or keep a drag, instead of moving between pages.
+         */
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean = true
+
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    settle?.cancel()
-                    downX = event.x
-                    downPosition = position
-                    downTime = event.eventTime
-                    dragging = false
-                }
+                MotionEvent.ACTION_DOWN -> down(event)
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - downX
-                    if (!dragging && abs(dx) > slop) {
-                        dragging = true
-                        parent.requestDisallowInterceptTouchEvent(true)
-                    }
+                    claim(event)
                     if (dragging) {
                         val last = (pages.size - 1).coerceAtLeast(0).toFloat()
                         var next = downPosition - dx / width

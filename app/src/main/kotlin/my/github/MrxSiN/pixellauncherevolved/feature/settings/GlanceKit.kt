@@ -258,9 +258,10 @@ internal class GlanceButtonGroup(context: Context, labels: List<CharSequence>, c
 /**
  * A toggle tile, as Quick Settings draws one: an icon in a circle, a name and a state line. On, it
  * fills with the primary container colour and its icon circle with the primary colour; the change
- * is animated, and a press squeezes the tile. A small sliders button opens the tile's own settings.
+ * is animated, and a press squeezes the tile. A small sliders button opens the tile's own settings;
+ * without [onSettings] there is none.
  */
-internal class GlanceTile(context: Context, icon: Drawable?, title: CharSequence, onSettings: () -> Unit) : FrameLayout(context) {
+internal class GlanceTile(context: Context, icon: Drawable?, title: CharSequence, onSettings: (() -> Unit)?) : FrameLayout(context) {
 
     private val radius = context.dpOf(28f).toFloat()
     private val surface = Surface(context, ExpressiveRole.SURFACE_BRIGHT.of(context), radius)
@@ -302,7 +303,8 @@ internal class GlanceTile(context: Context, icon: Drawable?, title: CharSequence
             setPadding(context.dpOf(10f), context.dpOf(10f), context.dpOf(10f), context.dpOf(10f))
             isClickable = true
             isFocusable = true
-            setOnClickListener { onSettings() }
+            setOnClickListener { onSettings?.invoke() }
+            if (onSettings == null) visibility = GONE
         }
         addView(tune, LayoutParams(context.dpOf(44f), context.dpOf(44f), Gravity.TOP or Gravity.END).apply { topMargin = context.dpOf(6f); marginEnd = context.dpOf(6f) })
         GlanceMotion.pressable(this, 0.95f)
@@ -357,20 +359,5 @@ internal class GlanceTile(context: Context, icon: Drawable?, title: CharSequence
         tune.imageTintList = ColorStateList.valueOf(if (on) ExpressiveRole.ON_PRIMARY_CONTAINER.of(context) else ExpressiveRole.ON_SURFACE_VARIANT.of(context))
         name.setTextColor(text)
         state.setTextColor(if (on) text else ExpressiveRole.ON_SURFACE_VARIANT.of(context))
-    }
-}
-
-/** Lays [views] out two to a row, each row as tall as its tallest tile. */
-internal fun tileGrid(context: Context, views: List<View>): LinearLayout = LinearLayout(context).apply {
-    orientation = LinearLayout.VERTICAL
-    val gap = context.dpOf(8f)
-    for (start in views.indices step 2) {
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            for (i in start until minOf(start + 2, views.size)) {
-                addView(views[i], LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { if (i > start) marginStart = gap })
-            }
-            if (start + 1 >= views.size) addView(View(context), LinearLayout.LayoutParams(0, 0, 1f).apply { marginStart = gap })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (start > 0) topMargin = gap })
     }
 }

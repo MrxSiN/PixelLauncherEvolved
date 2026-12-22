@@ -11,6 +11,7 @@ import java.util.Date
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 
 /**
@@ -39,8 +40,13 @@ class ClockCard : GlanceSource("clock", Kind.CARD, R.string.glance_card_clock_ti
         runCatching { host.context.unregisterReceiver(ticked) }
     }
 
-    override fun content(): GlanceItem = GlanceItem(
-        title = DateFormat.getTimeFormat(host.context).format(Date()),
+    override fun content(): GlanceItem = item(Date())
+
+    /** Demo: the time the moment names. */
+    override fun preview(moment: GlanceMoment): GlanceItem = item(Date(moment.millis()))
+
+    private fun item(at: Date): GlanceItem = GlanceItem(
+        title = DateFormat.getTimeFormat(host.context).format(at),
         icon = host.icon(R.drawable.ic_glance_card_clock),
         tapIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )

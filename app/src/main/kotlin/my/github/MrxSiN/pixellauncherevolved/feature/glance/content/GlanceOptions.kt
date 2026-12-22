@@ -25,8 +25,12 @@ class GlanceOption(
      */
     @param:PluralsRes val customRes: Int = 0,
 ) {
-    /** [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored "component|id". */
-    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET }
+    /**
+     * [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored
+     * "component|id"; [DATE] is a day, stored `yyyy-MM-dd`. A [TEXT] option shows [defaultRes], when
+     * set, as the hint in its empty field.
+     */
+    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET, DATE }
 
     class Choice(val value: String, @param:StringRes val labelRes: Int)
 }
@@ -59,8 +63,8 @@ internal object GlanceOptions {
     /** Shared by the calendar card and the next-event extra. */
     val calendars = GlanceOption(CALENDARS, R.string.glance_option_calendars_title, GlanceOption.Type.CALENDAR, R.string.glance_option_calendars_all)
 
-    /** Every option [source] shows in settings: its own, then Hide after. */
-    fun of(source: GlanceSource): List<GlanceOption> = source.options + hideAfter
+    /** Every option [source] shows in settings: its own, then Hide after unless its own already say how long ([GlanceSource.showsFor]). */
+    fun of(source: GlanceSource): List<GlanceOption> = if (source.showsFor) source.options else source.options + hideAfter
 
     /** A stored whole number, or [default] for absent, unreadable or not above 0. */
     fun number(value: String?, default: Int): Int = value?.toIntOrNull()?.takeIf { it > 0 } ?: default

@@ -4,7 +4,8 @@ import android.content.SharedPreferences
 
 /**
  * At a Glance content's stored choices: which sources are on (`glance_source_<id>`), when each
- * shows (`glance_when_<id>`), and their order (`glance_order`, ids comma-separated).
+ * shows (`glance_when_<id>`), and their order (`glance_order`, ids comma-separated). The order may
+ * hold [STOCK], the launcher's own At a Glance pages, among the cards.
  *
  * The whole set as one portable value ([GlanceChoices]) for backups and reset, keyed by source id,
  * which never changes and names the same source on any phone.
@@ -12,7 +13,7 @@ import android.content.SharedPreferences
 class GlancePrefs(
     private val preferences: SharedPreferences,
     /** Source ids, to tell an option key's id from its name; ids may hold underscores. */
-    private val ids: () -> Collection<String> = { GlanceSources.all.map { it.id } },
+    private val ids: () -> Collection<String> = { GlanceSources.all.map { it.id } + STOCK },
 ) {
 
     fun choices(): GlanceChoices {
@@ -53,6 +54,32 @@ class GlancePrefs(
 
     companion object {
         const val ORDER = "glance_order"
+
+        /** In [ORDER]: where the launcher's own At a Glance pages go among the cards. Never a source id. */
+        const val STOCK = "stock"
+
+        /** [STOCK]'s option (`glance_option_stock_hide`): [HIDE_WITH_CARDS] hides the launcher's own pages while any card of ours shows. */
+        const val STOCK_HIDE = "hide"
+        const val HIDE_WITH_CARDS = "cards"
+
+        /**
+         * The card ids placed before [STOCK], or null when it was never placed: then the launcher's
+         * first page stays first and cards follow it, before its other pages, as before it could be placed.
+         */
+        fun beforeStock(order: List<String>): Set<String>? {
+            val at = order.indexOf(STOCK)
+            return if (at < 0) null else order.subList(0, at).toSet()
+        }
+
+        /** Card [ids] with [STOCK] among them as settings shows them: first when never placed. */
+        fun withStock(ids: List<String>, order: List<String>): List<String> =
+            if (STOCK in order) ordered(listOf(STOCK) + ids, order) { it } else listOf(STOCK) + ordered(ids, order) { it }
+
+        /** The order to store after [moved] (one kind's shown ids, newly ordered) was dragged: they lead, every other id of [all] follows as it was. */
+        fun reorder(all: List<String>, moved: List<String>): List<String> {
+            val set = moved.toSet()
+            return moved + all.filter { it !in set }
+        }
 
         /** [sources] in the chosen [order]; any not in it follow in their own order. */
         fun <T : Any> ordered(sources: List<T>, order: List<String>, id: (T) -> String): List<T> {

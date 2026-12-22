@@ -5,6 +5,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.backup.SettingsSnapshot
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceChoices
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceHideAfter
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSources
 import my.github.MrxSiN.pixellauncherevolved.glance.CalendarWire
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -89,5 +90,14 @@ class GlanceOptionsTest {
         assertArrayEquals(longArrayOf(4, 12), CalendarWire.parseIds("4, 12"))
         assertArrayEquals(longArrayOf(), CalendarWire.parseIds(null))
         assertArrayEquals(longArrayOf(), CalendarWire.parseIds("x,"))
+    }
+
+    @Test
+    fun hideAfterIsOfferedOnlyWhereNoShowForSaysHowLong() {
+        for (source in GlanceSources.all) {
+            val names = GlanceOptions.of(source).map { it.name }
+            assertEquals(source.id, !source.showsFor, GlanceOptions.HIDE_AFTER in names)
+        }
+        assertEquals(setOf("new_app", "resume"), GlanceSources.all.filter { it.showsFor }.map { it.id }.toSet())
     }
 }

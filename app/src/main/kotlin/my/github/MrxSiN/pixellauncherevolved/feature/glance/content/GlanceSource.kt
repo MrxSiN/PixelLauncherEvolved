@@ -36,17 +36,35 @@ abstract class GlanceSource(
     /** A permission the launcher's process must hold for this source to show anything, or null. */
     open val permission: String? = null
 
+    /** A permission this module's app must hold for this source (it reads there for the launcher), or null. */
+    open val moduleAccess: String? = null
+
+    /** [moduleAccess] for this source's stored options, read through [option] (settings may ask while the source is stopped). */
+    open fun moduleAccess(option: (String) -> String?): String? = moduleAccess
+
     /** What this source lets the person choose about its content; Hide after applies to every source besides. */
     open val options: List<GlanceOption> = emptyList()
 
+    /** Whether one of [options] already says how long the content shows ("Show for"): Hide after is then neither offered nor applied. */
+    open val showsFor: Boolean get() = false
+
     /** Set before [start]; valid until [stop]. */
     lateinit var host: GlanceHost
+
+    /** This source's target id in At a Glance, made once. */
+    internal val targetId: String = GlanceContentFeature.ID_PREFIX + id
 
     abstract fun start()
 
     abstract fun stop()
 
     abstract fun content(): GlanceItem?
+
+    /**
+     * What the settings preview shows at [moment] (Demo): [content], unless what this source shows
+     * follows the phone's own state (plugged in, say), when it follows [moment]'s instead. Main thread.
+     */
+    open fun preview(moment: GlanceMoment): GlanceItem? = content()
 
     /** Main thread: one of the `glance_option_` values changed. Cache what is needed in `@Volatile` fields. */
     open fun onOptionsChanged() {}
@@ -76,6 +94,8 @@ data class GlanceItem(
     val tintIcon: Boolean = true,
     /** A card only: remote views the launcher draws instead of the text template (a hosted app widget). */
     val remoteViews: android.widget.RemoteViews? = null,
+    /** A card only: its text is a reading that ticks (watts, °C), so a change in it updates in place, unanimated. */
+    val live: Boolean = false,
 )
 
 /** What a running source may use. */

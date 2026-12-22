@@ -12,6 +12,7 @@ import java.util.Date
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
@@ -84,9 +85,13 @@ class AlarmExtra : GlanceSource("alarm", Kind.EXTRA, R.string.glance_source_alar
         host.changed()
     }
 
-    override fun content(): GlanceItem? {
+    override fun content(): GlanceItem? = at(System.currentTimeMillis())
+
+    /** Demo: the alarm as it would show at the moment's time of day (inside or outside its window). */
+    override fun preview(moment: GlanceMoment): GlanceItem? = at(moment.millis())
+
+    private fun at(now: Long): GlanceItem? {
         val next = manager?.nextAlarmClock ?: return null
-        val now = System.currentTimeMillis()
         if (next.showIntent == null || kotlin.math.abs(next.triggerTime - now) > window) return null
         return GlanceItem(
             title = DateFormat.getTimeFormat(host.context).format(Date(next.triggerTime)),

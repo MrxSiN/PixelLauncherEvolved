@@ -39,6 +39,9 @@ object ExpressiveShapes {
     fun pill(context: Context, color: Int): Drawable =
         pressable(context, color, corners(context.dp(PILL_RADIUS_DP), context.dp(PILL_RADIUS_DP)))
 
+    /** A filled shape rounded on its top corners only, as a bottom sheet is. */
+    fun roundedTop(color: Int, radius: Float): Drawable = filled(color, corners(radius, 0f))
+
     /** A filled shape with the same corner on every side. */
     fun rounded(color: Int, radius: Float): Drawable = filled(color, corners(radius, radius))
 

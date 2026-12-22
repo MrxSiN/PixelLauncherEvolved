@@ -60,7 +60,7 @@ internal object GlanceSourceDialog {
         for (option in GlanceOptions.of(source)) {
             val value = preferences.getString(GlanceOptions.key(source.id, option.name), null)?.takeIf { it.isNotEmpty() } ?: continue
             set += when (option.type) {
-                GlanceOption.Type.TEXT -> value
+                GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value
                 GlanceOption.Type.CALENDAR -> ui.string(R.string.glance_option_calendars_one)
                 GlanceOption.Type.APPS -> ui.string(R.string.glance_notification_apps_count, NotificationPick.apps(value).size)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(ui.context, value)?.toString()?.substringBefore(" (") ?: continue
@@ -117,6 +117,12 @@ internal object GlanceSourceDialog {
         GlanceWhen.WIFI -> R.string.glance_short_wifi
         GlanceWhen.MOBILE -> R.string.glance_short_mobile
         GlanceWhen.HEADPHONES -> R.string.glance_short_headphones
+        GlanceWhen.LOW_BATTERY -> R.string.glance_short_low_battery
+        GlanceWhen.SAVER -> R.string.glance_short_saver
+        GlanceWhen.OFFLINE -> R.string.glance_short_offline
+        GlanceWhen.VPN -> R.string.glance_short_vpn
+        GlanceWhen.AIRPLANE -> R.string.glance_short_airplane
+        GlanceWhen.DND -> R.string.glance_short_dnd
         GlanceWhen.MORNING -> R.string.glance_short_morning
         GlanceWhen.AFTERNOON -> R.string.glance_short_afternoon
         GlanceWhen.EVENING -> R.string.glance_short_evening
@@ -147,7 +153,7 @@ internal object GlanceSourceDialog {
         fun label(option: GlanceOption): CharSequence {
             val value = current(option)
             return when (option.type) {
-                GlanceOption.Type.TEXT -> value ?: ui.string(R.string.glance_option_text_empty)
+                GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value ?: ui.string(R.string.glance_option_text_empty)
                 GlanceOption.Type.CHOICE -> choiceText(ui, option, value) ?: ui.string(option.defaultRes)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(context, value) ?: ui.string(option.defaultRes)
                 GlanceOption.Type.CALENDAR -> {
@@ -233,6 +239,13 @@ internal object GlanceSourceDialog {
             val changed = { value: String?, text: CharSequence -> store(option, value); values[index].text = text }
             when (option.type) {
                 GlanceOption.Type.TEXT -> editText(ui, context, option, current(option)) { text -> store(option, text); values[index].text = label(option) }
+                GlanceOption.Type.DATE -> {
+                    val day = runCatching { java.time.LocalDate.parse(current(option)) }.getOrElse { java.time.LocalDate.now() }
+                    android.app.DatePickerDialog(context, { _, year, month, dayOfMonth ->
+                        store(option, java.time.LocalDate.of(year, month + 1, dayOfMonth).toString())
+                        values[index].text = label(option)
+                    }, day.year, day.monthValue - 1, day.dayOfMonth).show()
+                }
                 GlanceOption.Type.CHOICE -> {
                     val listed = listOf<Pair<String?, CharSequence>>(null to ui.string(option.defaultRes)) + option.choices.map { it.value to ui.string(it.labelRes) }
                     val now = current(option)
@@ -516,6 +529,7 @@ internal object GlanceSourceDialog {
             setSelection(text.length)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setSingleLine()
+            if (option.defaultRes != 0) hint = ui.string(option.defaultRes)
             ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
         }
         val holder = LinearLayout(context).apply {
