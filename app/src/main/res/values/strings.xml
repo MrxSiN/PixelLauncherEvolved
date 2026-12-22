@@ -138,7 +138,7 @@
     <string name="feature_widget_stacks_remember_title">Remember last widget</string>
     <string name="feature_widget_stacks_remember_summary">Keep the last widget you selected in each stack</string>
     <string name="feature_widget_stacks_smart_rotate_title">Smart rotate widgets</string>
-    <string name="feature_widget_stacks_smart_rotate_summary">When you come back to your Home screen, show the widget you set for the time of day. Set it in Edit stack</string>
+    <string name="feature_widget_stacks_smart_rotate_summary">When you come back to your Home screen, show the widget you set for the time of day in Edit stack. With none set, a stack\'s widgets take turns through the day</string>
     <string name="widget_stacks_dots_quiet_title">Automatic</string>
     <string name="widget_stacks_dots_quiet_summary">Soft dots beside each stack, brighter while you swipe</string>
     <string name="widget_stacks_dots_always_title">Always show</string>

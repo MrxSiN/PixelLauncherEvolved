@@ -36,6 +36,7 @@ S	com.android.launcher3.QuickstepTransitionManager
 S	com.android.launcher3.ShortcutAndWidgetContainer
 S	com.android.launcher3.Workspace
 S	com.android.launcher3.WorkspaceLayoutManager
+S	com.android.launcher3.accessibility.LauncherAccessibilityDelegate
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView$AdapterHolder
 S	com.android.launcher3.allapps.AllAppsRecyclerView
@@ -165,6 +166,7 @@ S	com.android.launcher3.views.Snackbar
 S	com.android.launcher3.widget.LauncherAppWidgetHostView
 S	com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 S	com.android.launcher3.widget.LauncherWidgetHolder
+S	com.android.launcher3.widget.PendingAddWidgetInfo
 S	com.android.launcher3.widget.resize.ResizeManager
 S	com.android.launcher3.widget.resize.ResizeManager$ResizeConstraints
 S	com.android.launcher3.widget.util.WidgetSizeHandler
@@ -227,6 +229,7 @@ N	DEPRECATION
 N	Daily
 N	DragLayer
 N	EEEMMMd
+N	EXTRA_EMPTY_SCREEN_IDS
 N	FEATURE_CALENDAR
 N	FEATURE_FLASHLIGHT
 N	FEATURE_UNDEFINED
@@ -270,6 +273,7 @@ N	Work
 N	Workspace
 N	_by_
 N	_placeholder
+N	acceptDrop
 N	access
 N	accounts
 N	action_buttons
@@ -285,6 +289,7 @@ N	addAppsWithSections
 N	addInScreen
 N	addOnChangeListener
 N	addPreference
+N	addToWorkspace
 N	addViewToCellLayout
 N	advanced
 N	afternoon
@@ -428,6 +433,7 @@ N	computeSectionName
 N	config_wallpaperMaxScale
 N	container
 N	containerFromContext
+N	contains
 N	contentDescription
 N	context
 N	contextual_mode
@@ -470,6 +476,7 @@ N	dock_removal_note
 N	doubleTapToSleep
 N	downloading_icon
 N	dragComplete
+N	dragInfo
 N	dragView
 N	drag_handle
 N	drawable
@@ -495,6 +502,7 @@ N	features_failed
 N	filter
 N	finance
 N	findSpaceForItem
+N	findSpaceOnWorkspace
 N	finish
 N	fixedSize
 N	float
@@ -532,6 +540,7 @@ N	fullTablet
 N	gadget_setup_text
 N	games
 N	get
+N	getAccessibilityDelegate
 N	getActivityComponent
 N	getAppWidgetHolder
 N	getAppsView
@@ -702,6 +711,7 @@ N	idp_grid_name
 N	ids
 N	image
 N	inflateItem
+N	info
 N	init
 N	initCustomizationOptionEntries
 N	initDeviceProfile
