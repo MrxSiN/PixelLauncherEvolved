@@ -72,6 +72,9 @@ internal class DrawerChipBar(context: Context, private val model: DrawerChipMode
 
     val heightPx: Int get() = dp(HEIGHT_DP)
 
+    /** The chip on show for [id], or null. */
+    fun chip(id: String): View? = views[id]?.takeIf { it.isShown }
+
     /** Redraws the chips when they or the choice are not what it shows already. */
     fun refresh() {
         val chips = model.chips

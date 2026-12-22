@@ -60,26 +60,50 @@ class AppIconCheckmark(context: Context) {
     private val path = Path()
 
     /** Draws onto the icon's own canvas, after the icon itself. */
-    fun draw(canvas: Canvas, icon: Rect, chosen: Boolean) {
+    fun draw(canvas: Canvas, icon: Rect, chosen: Boolean) = draw(canvas, icon, if (chosen) 1f else 0f, 1f)
+
+    /**
+     * The mark part way through a change: [picked] grows the filled disc out of the ring (0 the ring
+     * alone, 1 the tick; past 1 it overshoots) with the tick drawing itself along its path, and
+     * [shown] scales the whole mark. Allocates nothing.
+     */
+    fun draw(canvas: Canvas, icon: Rect, picked: Float, shown: Float) {
+        if (shown <= 0f) return
         val radius = radiusFor(icon)
         val centreX = icon.right - radius
         val centreY = icon.bottom - radius
+        val saved = canvas.save()
+        if (shown != 1f) canvas.scale(shown, shown, centreX, centreY)
 
-        if (!chosen) {
+        if (picked < 1f) {
             // A ring alone disappears over a pale icon, so it is drawn on a
             // disc of its own rather than straight onto whatever is behind it.
             canvas.drawCircle(centreX, centreY, radius, ringShadow)
             canvas.drawCircle(centreX, centreY, radius - ring.strokeWidth / 2f, ring)
-            return
         }
+        if (picked > 0f) {
+            canvas.drawCircle(centreX, centreY, radius * picked, fill)
+            drawTick(canvas, centreX, centreY, radius * TICK_SCALE, ((picked - TICK_FROM) / (1f - TICK_FROM)).coerceIn(0f, 1f))
+        }
+        canvas.restoreToCount(saved)
+    }
 
-        canvas.drawCircle(centreX, centreY, radius, fill)
-
-        val arm = radius * TICK_SCALE
+    /** The first [drawn] of the tick: its short stroke, then its long one. */
+    private fun drawTick(canvas: Canvas, centreX: Float, centreY: Float, arm: Float, drawn: Float) {
+        if (drawn <= 0f) return
+        val startX = centreX - arm
+        val elbowX = centreX - arm * TICK_ELBOW
+        val elbowY = centreY + arm * TICK_ELBOW
+        val endX = centreX + arm
+        val endY = centreY - arm * TICK_RISE
+        val short = (drawn / TICK_SHORT).coerceAtMost(1f)
         path.reset()
-        path.moveTo(centreX - arm, centreY)
-        path.lineTo(centreX - arm * TICK_ELBOW, centreY + arm * TICK_ELBOW)
-        path.lineTo(centreX + arm, centreY - arm * TICK_RISE)
+        path.moveTo(startX, centreY)
+        path.lineTo(startX + (elbowX - startX) * short, centreY + (elbowY - centreY) * short)
+        if (drawn > TICK_SHORT) {
+            val long = (drawn - TICK_SHORT) / (1f - TICK_SHORT)
+            path.lineTo(elbowX + (endX - elbowX) * long, elbowY + (endY - elbowY) * long)
+        }
         canvas.drawPath(path, tick)
     }
 
@@ -108,5 +132,9 @@ class AppIconCheckmark(context: Context) {
         const val TICK_SCALE = 0.52f
         const val TICK_ELBOW = 0.45f
         const val TICK_RISE = 0.75f
+
+        /** While picking: the disc share at which the tick starts, and the tick's share that is its short stroke. */
+        const val TICK_FROM = 0.35f
+        const val TICK_SHORT = 0.35f
     }
 }

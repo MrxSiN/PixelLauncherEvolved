@@ -1,5 +1,7 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.drawer
 
+import kotlin.math.hypot
+
 /**
  * The apps picked in the drawer's selection mode, by profile and component. [contains] is asked
  * from every icon draw, so it allocates nothing.
@@ -56,5 +58,45 @@ internal class StepQueue<T : Any>(private val start: (T) -> Unit) {
     fun cancel() {
         waiting.clear()
         running = false
+    }
+}
+
+/**
+ * Up to [count] free cells of a page, in reading order from the cell after ([fromX], [fromY]) and
+ * wrapping to the top; a negative [fromX] starts at the top.
+ */
+internal fun freeCells(columns: Int, rows: Int, fromX: Int, fromY: Int, count: Int, taken: (Int, Int) -> Boolean): List<Pair<Int, Int>> {
+    val cells = columns * rows
+    val start = if (fromX < 0) 0 else fromY * columns + fromX + 1
+    return (0 until cells).asSequence()
+        .map { (start + it) % cells }
+        .map { it % columns to it / columns }
+        .filterNot { (x, y) -> taken(x, y) }
+        .take(count)
+        .toList()
+}
+
+/** How long after the first mark one [dx], [dy] away from it starts: [total] at [span] or farther. */
+internal fun waveDelay(dx: Float, dy: Float, span: Float, total: Long): Long =
+    if (span <= 0f) 0L else (minOf(hypot(dx, dy), span) / span * total).toLong()
+
+/**
+ * Where a dragged app landed. A folder wins over the cell report that follows it, and the answer
+ * is taken once: a drag that took nothing, or was already answered, adds nothing.
+ */
+internal class Landing<T : Any> {
+
+    class Spot<T>(val item: T, val folder: Boolean)
+
+    private var spot: Spot<T>? = null
+    private var taken = false
+
+    fun land(item: T, folder: Boolean) {
+        if (!taken && (folder || spot?.folder != true)) spot = Spot(item, folder)
+    }
+
+    fun take(): Spot<T>? = spot.also {
+        spot = null
+        taken = true
     }
 }
