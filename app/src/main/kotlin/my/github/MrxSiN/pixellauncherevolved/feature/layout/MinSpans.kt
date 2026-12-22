@@ -20,6 +20,8 @@ import my.github.MrxSiN.pixellauncherevolved.core.Reflect
  * - a model widget holds nothing, so they come from its provider, which
  *   `LauncherAppWidgetProviderInfo.fromProviderInfo` sizes for the current grid.
  *
+ * - a widget dragged from the picker holds that sized provider in `info`.
+ *
  * The fallback, `CP3A` and earlier: `minSpanX`/`minSpanY` on every `ItemInfo`.
  *
  * Each item class is matched once, by which of those members it has, and the
@@ -57,6 +59,13 @@ class MinSpans(private val classLoader: ClassLoader) {
         if (own != null) {
             val (x, y) = own
             return Reader { _, item, _ -> pack(x.getInt(item), y.getInt(item)) }
+        }
+
+        // A widget from the picker (`PendingAddWidgetInfo`) holds its provider, sized for this grid.
+        val held = Reflect.field(type, PENDING_PROVIDER)?.takeIf { it.type.name == PROVIDER_INFO }
+        if (held != null) {
+            val (x, y) = pair(held.type) ?: return Reader { _, _, _ -> ONE }
+            return Reader { _, item, _ -> held.get(item)?.let { pack(x.getInt(it), y.getInt(it)) } ?: ONE }
         }
 
         val widgetId = Reflect.field(type, APP_WIDGET_ID) ?: return Reader { _, _, _ -> ONE }
@@ -111,6 +120,7 @@ class MinSpans(private val classLoader: ClassLoader) {
         const val MIN_SPAN_Y = "minSpanY"
         const val RESIZE_PARAMS = "resizeParams"
         const val APP_WIDGET_ID = "appWidgetId"
+        const val PENDING_PROVIDER = "info"
         const val PROVIDER_INFO = "com.android.launcher3.widget.LauncherAppWidgetProviderInfo"
         const val FROM_PROVIDER_INFO = "fromProviderInfo"
     }

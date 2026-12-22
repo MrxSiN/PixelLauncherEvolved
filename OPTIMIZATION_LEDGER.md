@@ -910,3 +910,25 @@ entries 1–6 together as one candidate, not one change at a time.
   selection follows each tap. Owner prefs unchanged (md5 `c57ca263…`), 40 home items.
 - **Measured:** NOT RUN. These are per-tap and per-keystroke paths, not frame paths; no probe build
   was made for them. No speed claim is made beyond the work removed, which is confirmed in the DEX.
+
+## 51. Widget stack fixes, kept cheap — ACCEPTED (not measured; DEX inspected)
+
+- **Paths:** `feature/stacks/StackActions.kt`, `StackIndicator.kt`, `StackDrop.kt`.
+- **Mechanism:**
+  - A widget dropped from the picker resolves its six launcher members (`getAccessibilityDelegate`,
+    `findSpaceOnWorkspace`, `EXTRA_EMPTY_SCREEN_IDS`, `IntSet.contains`, `addToWorkspace`, `ItemInfo`)
+    on the first such drop and keeps them; before, each 100 ms wait for the drag's extra page (up to
+    30) looked them up again. Launcher start resolves nothing new. The cell buffer and the no-op
+    result callback are made once.
+  - The stack dots look at eight view values once a frame (`OnPreDrawListener`) and redraw only when
+    one changed, compared exactly against a kept `FloatArray` (a weighted sum could miss a change);
+    skipped entirely while the dots are invisible at rest. This replaces a `scheduleSelf` poll.
+  - Drag over a widget: `setDragMode(0)` and `setCurrentDropLayout(null)` go through kept argument
+    arrays (`Invoke.with`), removing an `Integer` box and two varargs arrays on each new widget the
+    drag reaches.
+- **DEX check (release, R8):** `StackIndicator` allocates only its array, paint and rect at
+  construction; no `Float.valueOf` in `draw` or the per-frame check.
+- **Correctness:** device (Pixel 8 Pro, December 18, 2026): unlock shows no dots before the widget;
+  a widget dragged from the picker joined the Tasks stack and was removed again; no crash; layout
+  equal to the backup apart from the Smart rotate swap.
+- **Measured:** no timing; the changes remove lookups and allocations without adding work.

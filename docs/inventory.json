@@ -328,6 +328,11 @@
    "compatibility": "DRAWER_ORGANIZATION"
   },
   {
+   "id": "app_drawer_select",
+   "file": "feature/drawer/DrawerSelectFeature.kt",
+   "compatibility": "DRAWER_ORGANIZATION"
+  },
+  {
    "id": "focus_home_screens",
    "file": "feature/focus/FocusHomeFeature.kt",
    "compatibility": "FOCUS_HOME_SCREENS"
@@ -539,6 +544,7 @@
     "com.android.launcher3.ModelCallbacks",
     "com.android.launcher3.Workspace",
     "com.android.launcher3.WorkspaceLayoutManager",
+    "com.android.launcher3.accessibility.LauncherAccessibilityDelegate",
     "com.android.launcher3.allapps.ActivityAllAppsContainerView",
     "com.android.launcher3.allapps.AllAppsRecyclerView",
     "com.android.launcher3.allapps.AllAppsStore",
@@ -546,6 +552,8 @@
     "com.android.launcher3.allapps.AppInfoComparator",
     "com.android.launcher3.allapps.BaseAllAppsAdapter\\$AdapterItem",
     "com.android.launcher3.allapps.FloatingHeaderView",
+    "com.android.launcher3.allapps.RecyclerViewAnimationController",
+    "com.android.launcher3.allapps.SearchTransitionController",
     "com.android.launcher3.allapps.SearchUiManager",
     "com.android.launcher3.celllayout.CellLayoutLayoutParams",
     "com.android.launcher3.compat.AlphabeticIndexCompat",
@@ -634,6 +642,7 @@
     "com.android.launcher3.widget.LauncherAppWidgetHostView",
     "com.android.launcher3.widget.LauncherAppWidgetProviderInfo",
     "com.android.launcher3.widget.LauncherWidgetHolder",
+    "com.android.launcher3.widget.PendingAddWidgetInfo",
     "com.android.launcher3.widget.resize.ResizeManager",
     "com.android.launcher3.widget.resize.ResizeManager\\$ResizeConstraints",
     "com.android.launcher3.widget.util.WidgetSizeHandler",
@@ -914,10 +923,13 @@
   },
   "feature/drawer/DrawerHeaderHooks.kt": {
    "host_classes": [
-    "com.android.launcher3.allapps.FloatingHeaderView"
+    "com.android.launcher3.allapps.ActivityAllAppsContainerView",
+    "com.android.launcher3.allapps.FloatingHeaderView",
+    "com.android.launcher3.allapps.RecyclerViewAnimationController",
+    "com.android.launcher3.allapps.SearchTransitionController"
    ],
    "host_members": [],
-   "hooks": 3,
+   "hooks": 4,
    "threads": 0,
    "root": false,
    "binder": [],
@@ -996,6 +1008,45 @@
    "root": false,
    "binder": [],
    "preferences": false
+  },
+  "feature/drawer/DrawerSelectFeature.kt": {
+   "host_classes": [
+    "com.android.launcher3.BubbleTextView",
+    "com.android.launcher3.Launcher",
+    "com.android.launcher3.LauncherState",
+    "com.android.launcher3.WorkspaceLayoutManager",
+    "com.android.launcher3.accessibility.LauncherAccessibilityDelegate",
+    "com.android.launcher3.model.data.AppInfo",
+    "com.android.launcher3.model.data.ItemInfo",
+    "com.android.launcher3.popup.PopupContainer",
+    "com.android.launcher3.popup.PopupContainerWithArrow",
+    "com.android.launcher3.popup.ui.PopupItem",
+    "com.android.launcher3.popup.ui.StringContainer\\$ResourceString",
+    "com.android.launcher3.statemanager.BaseState",
+    "com.android.launcher3.uioverrides.QuickstepLauncher"
+   ],
+   "host_members": [
+    "addToWorkspace",
+    "close",
+    "contains",
+    "getAccessibilityDelegate",
+    "getActiveRecyclerView",
+    "getAppsView",
+    "getDragLayer",
+    "getIconBounds",
+    "onDraw",
+    "onNewIntent",
+    "onResume",
+    "performClick",
+    "performLongClick"
+   ],
+   "hooks": 9,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": true
   },
   "feature/drawer/DrawerStats.kt": {
    "host_classes": [],
@@ -2113,9 +2164,15 @@
   },
   "feature/stacks/StackActions.kt": {
    "host_classes": [
+    "com.android.launcher3.WorkspaceLayoutManager",
+    "com.android.launcher3.accessibility.LauncherAccessibilityDelegate",
+    "com.android.launcher3.model.data.ItemInfo",
     "com.android.launcher3.popup.WorkspaceLongPressOptions"
    ],
    "host_members": [
+    "addToWorkspace",
+    "contains",
+    "getAccessibilityDelegate",
     "getActivityComponent",
     "getItemDeleteHandler",
     "getScreenIdForPageIndex",
@@ -2155,12 +2212,13 @@
     "com.android.launcher3.dragndrop.DragOptions",
     "com.android.launcher3.dragndrop.DragView",
     "com.android.launcher3.statemanager.BaseState",
-    "com.android.launcher3.statemanager.StateManager"
+    "com.android.launcher3.statemanager.StateManager",
+    "com.android.launcher3.widget.PendingAddWidgetInfo"
    ],
    "host_members": [
     "getDragLayer"
    ],
-   "hooks": 4,
+   "hooks": 5,
    "threads": 0,
    "root": false,
    "binder": [],

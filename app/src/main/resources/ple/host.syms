@@ -36,6 +36,7 @@ S	com.android.launcher3.QuickstepTransitionManager
 S	com.android.launcher3.ShortcutAndWidgetContainer
 S	com.android.launcher3.Workspace
 S	com.android.launcher3.WorkspaceLayoutManager
+S	com.android.launcher3.accessibility.LauncherAccessibilityDelegate
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView
 S	com.android.launcher3.allapps.ActivityAllAppsContainerView$AdapterHolder
 S	com.android.launcher3.allapps.AllAppsRecyclerView
@@ -46,6 +47,8 @@ S	com.android.launcher3.allapps.BaseAllAppsAdapter
 S	com.android.launcher3.allapps.BaseAllAppsAdapter$AdapterItem
 S	com.android.launcher3.allapps.BaseAllAppsAdapter$ViewHolder
 S	com.android.launcher3.allapps.FloatingHeaderView
+S	com.android.launcher3.allapps.RecyclerViewAnimationController
+S	com.android.launcher3.allapps.SearchTransitionController
 S	com.android.launcher3.allapps.SearchUiManager
 S	com.android.launcher3.anim.PendingAnimation
 S	com.android.launcher3.appprediction.PredictionRowView
@@ -165,6 +168,7 @@ S	com.android.launcher3.views.Snackbar
 S	com.android.launcher3.widget.LauncherAppWidgetHostView
 S	com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 S	com.android.launcher3.widget.LauncherWidgetHolder
+S	com.android.launcher3.widget.PendingAddWidgetInfo
 S	com.android.launcher3.widget.resize.ResizeManager
 S	com.android.launcher3.widget.resize.ResizeManager$ResizeConstraints
 S	com.android.launcher3.widget.util.WidgetSizeHandler
@@ -227,6 +231,7 @@ N	DEPRECATION
 N	Daily
 N	DragLayer
 N	EEEMMMd
+N	EXTRA_EMPTY_SCREEN_IDS
 N	FEATURE_CALENDAR
 N	FEATURE_FLASHLIGHT
 N	FEATURE_UNDEFINED
@@ -270,6 +275,7 @@ N	Work
 N	Workspace
 N	_by_
 N	_placeholder
+N	acceptDrop
 N	access
 N	accounts
 N	action_buttons
@@ -285,6 +291,7 @@ N	addAppsWithSections
 N	addInScreen
 N	addOnChangeListener
 N	addPreference
+N	addToWorkspace
 N	addViewToCellLayout
 N	advanced
 N	afternoon
@@ -313,6 +320,7 @@ N	app_drawer_search_hide_search_in_apps
 N	app_drawer_search_hide_web
 N	app_drawer_search_results
 N	app_drawer_search_web_app
+N	app_drawer_select
 N	app_icon
 N	app_labels
 N	app_labels_reset
@@ -428,6 +436,7 @@ N	computeSectionName
 N	config_wallpaperMaxScale
 N	container
 N	containerFromContext
+N	contains
 N	contentDescription
 N	context
 N	contextual_mode
@@ -470,6 +479,7 @@ N	dock_removal_note
 N	doubleTapToSleep
 N	downloading_icon
 N	dragComplete
+N	dragInfo
 N	dragView
 N	drag_handle
 N	drawable
@@ -495,6 +505,7 @@ N	features_failed
 N	filter
 N	finance
 N	findSpaceForItem
+N	findSpaceOnWorkspace
 N	finish
 N	fixedSize
 N	float
@@ -532,6 +543,8 @@ N	fullTablet
 N	gadget_setup_text
 N	games
 N	get
+N	getAccessibilityDelegate
+N	getActiveRecyclerView
 N	getActivityComponent
 N	getAppWidgetHolder
 N	getAppsView
@@ -702,6 +715,7 @@ N	idp_grid_name
 N	ids
 N	image
 N	inflateItem
+N	info
 N	init
 N	initCustomizationOptionEntries
 N	initDeviceProfile
@@ -759,6 +773,7 @@ N	mActivityContext
 N	mAdapter
 N	mAdapterItems
 N	mAllAppsButtonContainer
+N	mAllAppsContainerView
 N	mAllAppsStore
 N	mAppNameComparator
 N	mApps
@@ -783,10 +798,13 @@ N	mDragInfo
 N	mDragTargetLayout
 N	mEnabled
 N	mFastScrollerSections
+N	mFloatingRowsCollapsed
+N	mFloatingRowsHeight
 N	mFolderItems
 N	mFolderProfile
 N	mGridSizeString
 N	mHasPerformedLongPress
+N	mHeader
 N	mHotseat
 N	mHotseatProfile
 N	mIcon
@@ -825,6 +843,7 @@ N	mShortcutsAndWidgets
 N	mStashedHandleHeight
 N	mState
 N	mStateManager
+N	mTabsHidden
 N	mTarget
 N	mTaskSize
 N	mTaskbarDividerContainer
@@ -931,9 +950,11 @@ N	onLauncherVisibilityChanged
 N	onLayout
 N	onListenerConnected
 N	onListenerDisconnected
+N	onNewIntent
 N	onNotificationPosted
 N	onNotificationRemoved
 N	onPause
+N	onProgressUpdated
 N	onResume
 N	onSmartspaceTargetsUpdated
 N	onStartTrackingTouch
@@ -1019,6 +1040,7 @@ N	ple_icons_state
 N	ple_layout
 N	ple_previews
 N	ple_rename
+N	ple_select
 N	ple_widget_stack
 N	popupAction
 N	prefix

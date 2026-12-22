@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -97,20 +98,46 @@ internal class StackDialogs(
         val stack = WidgetStacks.graph.stackOf(host.id.getInt(anchor.tag)) ?: return
         val manager = AppWidgetManager.getInstance(context)
         var dialog: Dialog? = null
+        var list: LinearLayout? = null
         val rows = ArrayList<Row>(stack.members.size + 3)
-        for ((index, id) in stack.members.withIndex()) {
+
+        fun memberRow(id: Int, move: (Int, Int) -> Unit): Row {
+            val now = WidgetStacks.graph.stackOf(id) ?: stack
+            val index = now.indexOf(id)
             val info = host.modelItem(launcher, id)?.let { appWidgetId(it) }?.let { manager.getAppWidgetInfo(it) }
             val label = info?.loadLabel(context.packageManager) ?: strings.getString(R.string.widget_stacks_unnamed)
             val summary = listOfNotNull(
-                strings.getString(R.string.widget_stacks_position, index + 1, stack.members.size),
-                strings.getString(R.string.widget_stacks_showing).takeIf { index == stack.shown },
-                slotName(stack.slots[index]),
+                strings.getString(R.string.widget_stacks_position, index + 1, now.members.size),
+                strings.getString(R.string.widget_stacks_showing).takeIf { index == now.shown },
+                slotName(now.slots[index]),
             ).joinToString(" · ")
-            rows += Row(label, summary, info?.let { preview(context, it) }, mover(context, stack, index) { dialog?.dismiss(); edit(anchor) }) {
+            return Row(label, summary, info?.let { preview(context, it) }, mover(context, now, index) { by -> move(id, by) }) {
                 dialog?.dismiss()
-                member(anchor, launcher, stack, index, label, info)
+                val current = WidgetStacks.graph.stackOf(id) ?: return@Row
+                member(anchor, launcher, current, current.indexOf(id), label, info)
             }
         }
+
+        // Only the two rows that trade places are drawn again; the dialog and its scroll stay.
+        fun move(id: Int, by: Int) {
+            val current = WidgetStacks.graph.stackOf(id) ?: return
+            val cards = list ?: return
+            val from = current.indexOf(id)
+            val to = from + by
+            val otherId = current.members[to]
+            reorder(current, from, to)
+            val tops = intArrayOf(cards.getChildAt(from).top, cards.getChildAt(to).top)
+            val first = minOf(from, to)
+            cards.removeViews(first, 2)
+            for (index in first..first + 1) {
+                val member = if (index == to) id else otherId
+                val view = rowView(context, memberRow(member, ::move), index, rows.size)
+                cards.addView(view, index, rowParams(context, index, rows.size))
+                view.slideFrom(tops[if (member == id) 0 else 1])
+            }
+        }
+
+        for (id in stack.members) rows += memberRow(id, ::move)
         rows += Row(strings.getString(R.string.widget_stacks_add_widget), null, null) {
             dialog?.dismiss()
             addTo(anchor)
@@ -129,7 +156,7 @@ internal class StackDialogs(
         dialog = ExpressiveDialog(context)
             .title(strings.getString(R.string.widget_stacks_edit))
             .message(strings.getString(R.string.widget_stacks_edit_message))
-            .content(list(context, rows))
+            .content(list(context, rows).also { list = it })
             .confirm(strings.getString(R.string.widget_stacks_done))
             .show()
     }
@@ -201,15 +228,12 @@ internal class StackDialogs(
     }
 
     /** Move up and Move down for member [index], or null when it cannot move either way. */
-    private fun mover(context: Context, stack: StackGraph.Stack, index: Int, done: () -> Unit): View? {
+    private fun mover(context: Context, stack: StackGraph.Stack, index: Int, move: (Int) -> Unit): View? {
         if (stack.members.size < 2) return null
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(arrow(context, R.drawable.ic_stack_up, R.string.widget_stacks_move_up, index > 0) { reorder(stack, index, index - 1); done() })
-            addView(arrow(context, R.drawable.ic_stack_down, R.string.widget_stacks_move_down, index < stack.members.lastIndex) {
-                reorder(stack, index, index + 1)
-                done()
-            })
+            addView(arrow(context, R.drawable.ic_stack_up, R.string.widget_stacks_move_up, index > 0) { move(-1) })
+            addView(arrow(context, R.drawable.ic_stack_down, R.string.widget_stacks_move_down, index < stack.members.lastIndex) { move(1) })
         }
     }
 
@@ -276,45 +300,60 @@ internal class StackDialogs(
     )
 
     /** A grouped card of tappable rows, as this module's settings draw one. */
-    private fun list(context: Context, rows: List<Row>): View = LinearLayout(context).apply {
+    private fun list(context: Context, rows: List<Row>): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val inset = dp(context, CARD_INSET_DP)
         setPadding(inset, 0, inset, 0)
-        for ((index, spec) in rows.withIndex()) {
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(context, ROW_HEIGHT_DP)
-                setPadding(dp(context, ROW_PADDING_DP), dp(context, 12f), dp(context, 8f), dp(context, 12f))
-                background = ExpressiveShapes.card(context, ExpressiveGrouping.placementOf(index, rows.size))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { spec.onClick() }
-                spec.icon?.let { icon ->
-                    addView(ImageView(context).apply {
-                        setImageDrawable(icon)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }, LinearLayout.LayoutParams(dp(context, PREVIEW_DP), dp(context, PREVIEW_DP)).apply { marginEnd = dp(context, 16f) })
-                }
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(TextView(context).apply {
-                        text = spec.title
-                        ExpressiveType.BODY_LARGE.applyTo(this, if (spec.danger) ExpressiveRole.ERROR else ExpressiveRole.ON_SURFACE)
-                    })
-                    spec.summary?.let { summary ->
-                        addView(TextView(context).apply {
-                            text = summary
-                            ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
-                        })
-                    }
-                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                spec.trailing?.let { addView(it) }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                if (index < rows.size - 1) bottomMargin = dp(context, ExpressiveShapes.ROW_GAP_DP)
-            })
+        for ((index, spec) in rows.withIndex()) addView(rowView(context, spec, index, rows.size), rowParams(context, index, rows.size))
+    }
+
+    private fun rowParams(context: Context, index: Int, count: Int) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            if (index < count - 1) bottomMargin = dp(context, ExpressiveShapes.ROW_GAP_DP)
         }
+
+    /** Once this row is laid out, it slides there from where [top] was. */
+    private fun View.slideFrom(top: Int) {
+        viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                viewTreeObserver.removeOnPreDrawListener(this)
+                translationY = (top - this@slideFrom.top).toFloat()
+                animate().translationY(0f).setDuration(StackMotion.RELEASE_MS).setInterpolator(StackMotion.ENTER).start()
+                return true
+            }
+        })
+    }
+
+    private fun rowView(context: Context, spec: Row, index: Int, count: Int): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(context, ROW_HEIGHT_DP)
+        setPadding(dp(context, ROW_PADDING_DP), dp(context, 12f), dp(context, 8f), dp(context, 12f))
+        background = ExpressiveShapes.card(context, ExpressiveGrouping.placementOf(index, count))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { spec.onClick() }
+        spec.icon?.let { icon ->
+            addView(ImageView(context).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(context, PREVIEW_DP), dp(context, PREVIEW_DP)).apply { marginEnd = dp(context, 16f) })
+        }
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = spec.title
+                ExpressiveType.BODY_LARGE.applyTo(this, if (spec.danger) ExpressiveRole.ERROR else ExpressiveRole.ON_SURFACE)
+            })
+            spec.summary?.let { summary ->
+                addView(TextView(context).apply {
+                    text = summary
+                    ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
+                })
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        spec.trailing?.let { addView(it) }
     }
 
     private fun dp(context: Context, value: Float): Int = (value * context.resources.displayMetrics.density).roundToInt()
