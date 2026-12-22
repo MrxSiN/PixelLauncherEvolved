@@ -153,8 +153,14 @@ internal class StackActions(
         // With no room on a page the launcher made one for the widget and moved there; that page
         // is empty now. Hidden stack pages hold no view, so the strip cannot take them.
         Reflect.method(workspace.javaClass, "stripEmptyScreens")?.invoke(workspace)
-        val page = (workspace as ViewGroup).indexOfChild(into.parent?.parent as? View)
-        if (page >= 0) Reflect.method(workspace.javaClass, "snapToPage", Int::class.javaPrimitiveType!!)?.invoke(workspace, page)
+        val snap = Reflect.method(workspace.javaClass, "snapToPage", Int::class.javaPrimitiveType!!) ?: return true
+        val show = Runnable {
+            val page = (workspace as ViewGroup).indexOfChild(into.parent?.parent as? View)
+            if (page >= 0) snap.invoke(workspace, page)
+        }
+        show.run()
+        // After a setup screen the launcher is not resumed yet, and settles on another page as it comes back.
+        (workspace as View).postDelayed({ runCatching(show::run) }, RETURN_MS)
         return true
     }
 
@@ -325,6 +331,9 @@ internal class StackActions(
 
         /** The add's result callback: the widget joining is followed at `completeAddAppWidget` instead. */
         val NO_RESULT = Consumer<Any?> { }
+        /** How long the launcher takes to be back on screen after a widget's setup screen. */
+        const val RETURN_MS = 400L
+
         const val PICK_WINDOW_MS = 10 * 60 * 1000L
         const val REASON = "pixel_launcher_evolved_widget_stack"
     }

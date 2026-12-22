@@ -3176,6 +3176,20 @@ WorkspaceLayoutManager.EXTRA_EMPTY_SCREEN_IDS       IntSet
   and the screen in step. Not run: the early-dots case (no Mode page switch could be triggered from
   adb) and a reproduction of the vanishing stack (fixed from the code path, not from a repro).
 
+### A widget with a setup screen joining a stack (December 22, 2026)
+
+- `Launcher.completeAddAppWidget` places a widget whose setup activity is still to run; joining the
+  stack there took the view off its page, and the launcher's own finish then threw a
+  `NullPointerException` on `CellLayout.mDropPending` (the exit info of the restart). `PendingJoin`
+  now waits for the add that follows the setup screen.
+- The launcher is not resumed yet at that point and settles on page 0 as it comes back, so the stack's
+  page is snapped to at once and again after 400 ms.
+- Device (EXECUTED 2026-12-22, Pixel 8 Pro): Tasks with its account pick joined from the menu and by a
+  drag from the picker, on the same launcher process; a cancelled setup left no database row (an
+  empty resize frame stayed on screen; not checked against the stock launcher). A Battery widget
+  dragged from the picker onto a plain widget made a stack. Reordering in Edit stack moved only the
+  two rows. The layout was compared with its copy from before the tests: 37 items, no difference.
+
 ### Dropping a widget on a widget (added October 23, 2026)
 
 ```
@@ -3521,7 +3535,7 @@ written. It is read back on the next start, so a restart keeps the clock.
 - Closing: `QuickstepLauncher.onStateSetEnd` with a state other than `ALL_APPS` puts the chips on All
   and dismisses a folder panel.
 
-### Selecting several apps (read from the DEX 2026-12-22, NOT RUN on a device)
+### Selecting several apps (read from the DEX and run on a Pixel 8 Pro, 2026-12-22)
 
 - `DrawerSelectFeature`: a Select row in `PopupContainerWithArrow.showComposePopup` for a drawer
   `AppInfo`; while selecting, `BubbleTextView.onDraw` draws the tick, `View.performClick` and
@@ -3533,4 +3547,10 @@ written. It is read back on the next start, so a restart keeps the clock.
   `findSpaceOnWorkspace` is asked first and an extra empty page is refused (the -201 trap).
 - Uninstall: `ACTION_DELETE` with `EXTRA_USER`, the next one on the launcher's `onResume`;
   `onNewIntent` (Home) drops the rest.
-
+- Written in Kotlin: the owner approved that exception for this feature on 2026-12-22.
+- Device (EXECUTED 2026-12-22, Pixel 8 Pro `CP4A.261205.008.B2`): Select row, ticks, count, scrolling;
+  Back and the swipe home end it; Add to home of three, then four apps placed each once; Uninstall
+  showed the system's dialog per app (both cancelled) and skipped the system app. Search with the
+  category chips on: opening, typing and Back, also with a category selected, no jump and no chips over
+  the results. NOT RUN: Hide apps, Add to folder or tab, rotation, work and private profiles,
+  TalkBack, Pixel 11 Pro.
