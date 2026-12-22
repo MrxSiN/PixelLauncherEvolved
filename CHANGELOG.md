@@ -81,6 +81,8 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **Switching drawer categories dropped frames** when apps are renamed. The new names are now sorted
+  in once per list, and building the list and laying it out no longer share a frame.
 - **App drawer chips glitched with search.** The chip row added its height to the drawer even while
   searching, so results moved down and jumped back to the top, the header came back over them, and
   without a work profile the chips stayed fully visible over the results. The row now takes no room

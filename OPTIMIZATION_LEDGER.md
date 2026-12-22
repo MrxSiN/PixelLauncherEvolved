@@ -1028,3 +1028,26 @@ entries 1–6 together as one candidate, not one change at a time.
   improvement or regression is claimed from it. Allocation and thread effects above are by
   construction, not measured.
 - **Size:** classes.dex 898,472 → 899,116 bytes (+644).
+
+## 57. Drawer category switch, Overview button lookups, selection exit — ACCEPTED (measured)
+
+- **Found with simpleperf (Pixel 8 Pro):** the `AppInfoComparator.compare` hook of App labels ran for
+  every comparison and was over half of each category switch; two pre-draw watchers looked up
+  Overview's buttons on every launcher frame with Overview closed (about 2 % and 1.25 % of the main thread).
+- **Change:** renamed apps are moved into place once per list (`DrawerOrder.move`, hook on
+  `AlphabeticalAppsList.addAppsWithSections`); `DrawerListTransition` posts the change out of the
+  fade's last frame; the watchers keep the views they found, weakly; leaving selection mode
+  redraws icons only.
+- **Measured (`dumpsys gfxinfo`, 3 runs of 12 category taps, Pixel 8 Pro, CP4A.261205.008.B2):**
+  | build | frames | late | p99 |
+  |---|---|---|---|
+  | main c86fd9b | 1061 | 27 (2.5 %) | 23-24 ms |
+  | sort once | 1062 | 19 (1.8 %) | 20-21 ms |
+  | and change posted | 1078 | 5 (0.5 %) | 13-16 ms |
+  Drawer open and close: 30 late of 2827 before, 32 of 2828 after: no change. In-drawer search: 11 late of
+  215, module code under 2 % of the profile, so it is the launcher's own.
+- **Selection mode (new):** Pixel 8 Pro 1 late of 380, scrolling 0 of 232-261, leaving 1 of 24
+  (2 of 24 before the icon-only redraw). Pixel 11 Pro 1 of 228, 0 of 270, 0 of 25.
+- **Memory (Pixel 8 Pro):** launcher PSS 381, 357, 357 MB over three rounds of drawer, categories and pages:
+  level. The rise from ~230 MB after a start is GPU cache (Graphics), most of it purgeable.
+- **Known difference:** search results that tie on relevance sort by the app's own name, not the new one.
