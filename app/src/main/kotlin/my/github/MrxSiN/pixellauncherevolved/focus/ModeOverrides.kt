@@ -45,6 +45,14 @@ object ModeOverrides {
     var drawerTitle: String? = null
         private set
 
+    /**
+     * The Mode whose own drawer organization applies (`focus_drawer_org_<modeId>`), or null for the
+     * everywhere one ([my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizationStore]).
+     */
+    @Volatile
+    var drawerOrganizationMode: String? = null
+        private set
+
     /** The winning Mode's wallpaper blur in percent ([BLUR_KEY]), 0 for none, or null to follow the everywhere setting. */
     @Volatile
     var blur: Int? = null
@@ -160,7 +168,9 @@ object ModeOverrides {
         val apps = drawerMode?.let { (all[DRAWER_APPS_KEY + it] as? String).orEmpty().split(',').filterTo(HashSet()) { p -> p.isNotBlank() } }
             ?: emptySet()
         val title = drawerMode?.let { SharedPreferencesFocusStore(preferences).nameOf(it) }
-        val drawerChanged = apps != drawerApps || title != drawerTitle
+        val orgMode = winner(DRAWER_ORG_KEY)
+        val drawerChanged = apps != drawerApps || title != drawerTitle || orgMode != drawerOrganizationMode
+        drawerOrganizationMode = orgMode
         drawerApps = apps
         drawerTitle = title
 
@@ -186,6 +196,9 @@ object ModeOverrides {
 
     /** `focus_drawer_apps_<modeId>`: comma-separated packages that Mode shows at the top of All apps. */
     const val DRAWER_APPS_KEY = "focus_drawer_apps_"
+
+    /** `focus_drawer_org_<modeId>`: that Mode's drawer organization, as JSON. */
+    const val DRAWER_ORG_KEY = "focus_drawer_org_"
 
     /** `focus_blur_<modeId>`: the wallpaper blur in percent while that Mode wins, as text; 0 for none. */
     const val BLUR_KEY = "focus_blur_"

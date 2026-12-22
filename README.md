@@ -44,6 +44,10 @@ There is no separate app: every option sits in the launcher's own settings, draw
 **App drawer**
 - **Columns**, **hidden apps**, **app labels** (rename or hide per app), and which **search result**
   groups show; open web results in the browser you pick.
+- **Organize apps**: sort A to Z, by install date, by use or by hand; **folders** with a 2x2 preview
+  (your colour or the wallpaper's); **tabs** and **smart categories** (games, social, productivity
+  from the app itself; finance and shopping from a bundled list; or your own pick) as chips above
+  the list; search finds a folder's or tab's apps by its name. Everywhere, or per Mode.
 
 **Overview & taskbar**
 - **Bubble**, **split screen** and **Clear all** on Recents; **layout modes** (taskbar only,

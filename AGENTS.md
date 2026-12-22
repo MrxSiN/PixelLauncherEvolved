@@ -90,6 +90,10 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
     bars, wave, dots, or off): the module app holds Record audio and runs Android's Visualizer in a
     service the launcher binds while the card shows; the launcher draws the levels in its own view.
     The owner also asked to hide Pixel's own At a Glance pages while one of our cards shows.
+  - 2026-12-18: Kotlin for the home screen depth wallpaper motion ported from Pixel Lockscreen Evolved
+    (the moving wallpaper layers only, no clock shift), and for app drawer organization: manual
+    folders, smart categories from the Android app category, custom tabs, sorting, folder appearance,
+    per-Mode folders and categories, search inside folders, and backup/restore of all of it.
 - Every other rule in this file still applies to XAX code: behavior parity, failure isolation,
   hot-path invariants and measurement.
 

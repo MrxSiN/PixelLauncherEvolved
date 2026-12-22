@@ -824,7 +824,116 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Mechanism:** `Invoke.noArgs` (one shared empty array) instead of Kotlin's `method.invoke(x)`,
   which allocates an empty varargs array per call. Runs per device profile build with the dock hidden.
 
-## 48. "When to show" state as one bit mask — ACCEPTED (not measured)
+## 48. App drawer organization keeps its work off the bind and frame paths — ACCEPTED (not measured)
+
+- **Path:** `feature/drawer/` (`DrawerOrganizationFeature`, `DrawerStats`, `DrawerHeaderHooks`,
+  `DrawerFolderRows`).
+- **Mechanism:** the organization is applied once per list build (`addAppsWithSections`), never per
+  bind: no bind hook is added. The stored JSON is parsed only when its text changes
+  (`DrawerOrganizationStore`). Install times, categories and usage are read on a worker thread
+  (`ple-drawer-stats`); a build that lacks them goes on with the launcher's order and is built again
+  when the read lands, so no Binder call (`getInstalledPackages`, `queryAndAggregateUsageStats`)
+  runs on the UI thread. Usage is read again only after 10 minutes and a resume. The chip row's
+  per-scroll-frame hook (`FloatingHeaderView.applyVerticalMove`) reads a remembered bar instead of
+  `findViewWithTag`. Folder previews are drawn once per folder content and reused across builds.
+- **Review findings fixed before the device run:** the first draft read install times and usage on
+  the UI thread and searched the header's view tree on every scroll frame.
+- **Correctness:** unit tests (`DrawerArrangementTest`, `DrawerOrganizationTest`,
+  `DrawerOrganizationEditsTest`); device pass below.
+- **Measured (2026-12-19, instrumentation build `core/DrawerProbe` in a separate worktree, release
+  R8, Pixel 8 Pro `CP4A.261205.008.B2`, launcher 907; `System.nanoTime` and
+  `Debug.getThreadAllocCount` around each hook body on the main thread; rebuilds triggered by
+  suspending and unsuspending Calculator, 30 cycles per round; rounds interleaved off/on/on/off):**
+  - Chip row, `FloatingHeaderView.applyVerticalMove` (every drawer scroll frame), 30 batches of 500:
+    median of batch p50 3.6 µs without an organization, 3.3 µs with chips; median of batch p99
+    30 µs / 25 µs; **0 allocations per call**.
+  - Folder tap test, `View.performClick`, 10 taps: p50 6.7 µs, p95 14.2 µs, **0 allocations**
+    (probe timer included).
+  - List build, `addAppsWithSections` hook including the launcher's own build: see 49.
+- **Device (EXECUTED 2026-12-19, Pixel 8 Pro `CP4A.261205.008.B2`, launcher 907):** install-date
+  sort; Social folder on the dynamic backdrop and Travel on its own colour; folder panel opens and
+  launches WhatsApp through the launcher; AI tab and Finance category filter; drawer reopens on All;
+  "trav" finds the Travel folder's four apps first; a per-Mode organization (usage sort, one tab)
+  took over with Do Not Disturb on and went away with it off. Launcher DB untouched; the owner's
+  prefs restored byte-identical. Backup (EXECUTED 2026-12-19, through Advanced → Export/Import and the system file
+  picker): the export carries `drawerOrganization` (both folders, the tab, the sort); importing a
+  copy without the key succeeds and leaves no organization, every other setting equivalent; importing
+  the full export brings the organization back, shown in the drawer without a restart. Finding: the
+  import dialog says Mode-specific settings won't change, but each Mode's drawer organization is
+  replaced too (cleared by a file without the key); reported to the owner.
+
+## 49. Drawer organization: package names read once per build, sort keys computed once — ACCEPTED (measured)
+
+- **Hypothesis:** an organized list build (48) spends its time in reflection and boxing, not in
+  the launcher: the package was read by reflection at every comparison and test, the install/use
+  sort boxed a `Long` at every comparison, and each folder row was placed by a linear scan of
+  reflective compares.
+- **Path:** `feature/drawer/DrawerOrganizationFeature.kt` (`plan`), `feature/drawer/DrawerArrangement.kt`.
+- **Mechanism:** one `IdentityHashMap` of app to package per build; `sortedByKey` works out each
+  row's key once (stable `sortWith` on a primitive key); a folder's row is placed by binary search
+  over the alphabetical rows.
+- **Correctness:** `DrawerArrangementTest` (sort, folder grouping, tab filter, name search) passes
+  unchanged; device: the same drawer as before (install-date order, folders, chips).
+- **Measured (same probe and conditions as 48; organization: install-date sort, smart categories,
+  2 folders, 1 tab; raw samples in the session scratchpad, ns):**
+  - stock path (no organization), n=60: median 0.37 ms, p95 0.67 ms, MAD 0.07 ms, IQR 0.16 ms,
+    278 allocations per build (the launcher's own work).
+  - A, before, n=40: median 4.39 ms, p95 6.41 ms, MAD 1.15 ms, IQR 2.45 ms, **6184 allocations**.
+  - B, after, n=60: median 2.51 ms, p95 3.83 ms, MAD 0.68 ms, IQR 1.29 ms, **1833 allocations**.
+  - **median −42.8 %, allocations −70 %.** A and B ran about 20 minutes apart on the same phone,
+    not interleaved build by build (each install has to wait for Vector, see the install-race note).
+- **Remaining:** about 2.1 ms over stock per organized build, on the build path only (app installs,
+  updates and suspends, and a resume after the organization changed); nothing per bind or frame.
+
+
+## 50. Drawer chips and drawer search: colours looked up once, no set per keystroke, menu made on first use — ACCEPTED (work removed; timing NOT RUN)
+
+- **Hypothesis:** a chip tap restyled every chip by resolving four colours by name
+  (`getIdentifier`) and building a new `GradientDrawable` for each; every search keystroke trimmed
+  and lowered the query once per folder and tab, and made a `LinkedHashSet` even when no name
+  matched; the chip menu's helpers were built while the hooks went in.
+- **Path:** `feature/drawer/DrawerChipBar.kt` (`style`), `feature/drawer/DrawerArrangement.kt`
+  (`DrawerSearch.packagesMatching`, `nameMatches`), `feature/drawer/DrawerOrganizationFeature.kt`
+  (the chip menu's `DrawerChipActions` and `ChipIcons`).
+- **Mechanism:** the four colours resolved once per bar, lazily on its first refresh; each chip keeps
+  the `GradientDrawable` made with it and is recoloured only when its state flips; the query is
+  normalised once per keystroke and the set made on the first match; `DrawerChipActions` (and its
+  icon lookup) made on the first long-press (`lazy(NONE)`, main thread only).
+- **Correctness:** `DrawerArrangementTest` (name search included) passes unchanged; same lowercasing
+  (`Locale.ROOT`) and trimming as before. A chip's look is unchanged: same colour names, radius
+  and 1 dp outline; the selected state clears the stroke (width 0, transparent: not drawn).
+- **Final DEX (release, R8):** `DrawerSearch.packagesMatching` is inlined into the search hook; its
+  `LinkedHashSet` allocations sit only on the matched-name branches. `DrawerChipBar.style` no longer
+  allocates a drawable once the chip has one.
+- **Device (EXECUTED 2026-12-19, Pixel 8 Pro `CP4A.261205.008.B2`, the owner's organization):**
+  chips render as before (selected filled, others outlined) through All → Social → Games → All; the
+  selection follows each tap. Owner prefs unchanged (md5 `c57ca263…`), 40 home items.
+- **Measured:** NOT RUN. These are per-tap and per-keystroke paths, not frame paths; no probe build
+  was made for them. No speed claim is made beyond the work removed, which is confirmed in the DEX.
+
+## 51. Widget stack fixes, kept cheap — ACCEPTED (not measured; DEX inspected)
+
+- **Paths:** `feature/stacks/StackActions.kt`, `StackIndicator.kt`, `StackDrop.kt`.
+- **Mechanism:**
+  - A widget dropped from the picker resolves its six launcher members (`getAccessibilityDelegate`,
+    `findSpaceOnWorkspace`, `EXTRA_EMPTY_SCREEN_IDS`, `IntSet.contains`, `addToWorkspace`, `ItemInfo`)
+    on the first such drop and keeps them; before, each 100 ms wait for the drag's extra page (up to
+    30) looked them up again. Launcher start resolves nothing new. The cell buffer and the no-op
+    result callback are made once.
+  - The stack dots look at eight view values once a frame (`OnPreDrawListener`) and redraw only when
+    one changed, compared exactly against a kept `FloatArray` (a weighted sum could miss a change);
+    skipped entirely while the dots are invisible at rest. This replaces a `scheduleSelf` poll.
+  - Drag over a widget: `setDragMode(0)` and `setCurrentDropLayout(null)` go through kept argument
+    arrays (`Invoke.with`), removing an `Integer` box and two varargs arrays on each new widget the
+    drag reaches.
+- **DEX check (release, R8):** `StackIndicator` allocates only its array, paint and rect at
+  construction; no `Float.valueOf` in `draw` or the per-frame check.
+- **Correctness:** device (Pixel 8 Pro, December 18, 2026): unlock shows no dots before the widget;
+  a widget dragged from the picker joined the Tasks stack and was removed again; no crash; layout
+  equal to the backup apart from the Smart rotate swap.
+- **Measured:** no timing; the changes remove lookups and allocations without adding work.
+
+## 52. "When to show" state as one bit mask — ACCEPTED (not measured)
 
 - **Hypothesis:** with six more state conditions, five `@Volatile` booleans per condition plus a
   `when` over each would grow `GlanceWhen.holds`' signature and `GlanceConditions`' fields per
@@ -839,7 +948,7 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Measured:** no. Per source the check was a `when` over strings and is now a `HashMap` lookup and
   an `and`; no allocation either way.
 
-## 49. Life sources build their item when their input changes, not per At a Glance update — ACCEPTED (not measured)
+## 53. Life sources build their item when their input changes, not per At a Glance update — ACCEPTED (not measured)
 
 - **Hypothesis:** sixteen more sources must not add work to `GlanceContentFeature.merge`; each keeps
   one `@Volatile GlanceItem` and `content()` returns it.
@@ -853,7 +962,7 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Correctness:** `LifeLogicTest`; device as in HOOK_NOTES "Life sources".
 - **Measured:** no. Merge does the same work per source as before: one field read.
 
-## 50. Music visualizer levels through shared memory, drawn without per-frame allocation — ACCEPTED (not measured)
+## 54. Music visualizer levels through shared memory, drawn without per-frame allocation — ACCEPTED (not measured)
 
 - **Hypothesis:** a live visualizer must not rebuild At a Glance targets per frame; remote views
   cannot animate from data, so a launcher-side view reads levels the module app writes.
@@ -867,7 +976,7 @@ entries 1–6 together as one candidate, not one change at a time.
   waveform read was dropped once Wave and Circle wave were drawn from the bands), since a capture listener is refused while Pixel's Now Playing runs it.
 - **Measured:** no.
 
-## 51. At a Glance motion and the wavy visualizer — ACCEPTED (feature, not measured)
+## 55. At a Glance motion and the wavy visualizer — ACCEPTED (feature, not measured)
 
 - **Hypothesis:** none; recorded for its cost. The owner asked for Material 3 Expressive animations on
   every change in At a Glance.
@@ -882,7 +991,7 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Correctness:** device EXECUTED (HOOK_NOTES "Life sources").
 - **Measured:** no.
 
-## 52. Work removed from the At a Glance code added since v0.1.9 — ACCEPTED (structural; frame stats inconclusive)
+## 56. Work removed from the At a Glance code added since v0.1.9 — ACCEPTED (structural; frame stats inconclusive)
 
 - **Hypothesis:** the code added since v0.1.9 repeats work that can be skipped: the ring's trig every
   frame, a full card rebuild per update for unchanged sources, a new thread each time the visualizer

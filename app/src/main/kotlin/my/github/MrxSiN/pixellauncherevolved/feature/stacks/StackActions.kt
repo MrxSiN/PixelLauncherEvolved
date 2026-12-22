@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 
+import java.util.function.Consumer
+
 import my.github.MrxSiN.pixellauncherevolved.core.Host
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
@@ -24,6 +26,8 @@ import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
  *   ItemDeleteHandler.removeItem(ItemInfo, boolean deleteFromDb, String reason)
  *   ItemDeleteHandler.completeDelete(ItemInfo, String)       the delete is final (its undo has gone)
  * WorkspaceLongPressOptions.openWidgetPicker(Context)        the launcher's own widget picker
+ * Launcher.addToWorkspace(ItemInfo, boolean, Consumer)      the picker's own Add, for a widget dropped from it
+ * Launcher.getAccessibilityDelegate().findSpaceOnWorkspace(ItemInfo, int[]); WorkspaceLayoutManager.EXTRA_EMPTY_SCREEN_IDS
  * Launcher.completeAddAppWidget(int appWidgetId, ItemInfo, AppWidgetHostView, ...)   a picked widget is on a page
  * Workspace.getWidgetForAppWidgetId(int), getScreenIdForPageIndex(int); CellLayout.mCountX, mCountY
  * ```
@@ -35,9 +39,8 @@ internal class StackActions(
     private val classLoader: ClassLoader,
 ) {
 
-    /** The stack a widget picked in the launcher's picker joins, by its widget on show, until [pendingUntil]. */
-    private var pendingTarget = 0
-    private var pendingUntil = 0L
+    /** The stack a widget picked in the launcher's picker is waiting to join. */
+    private val joining = PendingJoin(PICK_WINDOW_MS)
 
     /** Moves [widget] into [target]'s stack, making one when [target] is on its own; it takes [target]'s size. */
     fun stack(launcher: Any, widget: View, target: View): Boolean {
@@ -68,8 +71,7 @@ internal class StackActions(
 
     /** Opens the launcher's own widget picker; the widget picked there joins [target]'s stack. */
     fun pickInto(launcher: Any, target: View) {
-        pendingTarget = host.id.getInt(target.tag)
-        pendingUntil = SystemClock.uptimeMillis() + PICK_WINDOW_MS
+        expect(target)
         val options = Host.clsOrThrow(classLoader, PICKER_OWNER)
         Reflect.declaredMethod(options, "openWidgetPicker", android.content.Context::class.java)
             .apply { isAccessible = true }
@@ -77,13 +79,72 @@ internal class StackActions(
     }
 
     /**
+     * Adds [pending], a widget dragged from the picker and dropped on [target], the way the
+     * picker's own Add does (`Launcher.addToWorkspace`: bound, set up by its app, placed where
+     * there is room); once on a page it joins [target]'s stack ([onWidgetAdded]).
+     *
+     * Not while the drag's extra empty page is still there: the add would choose it, and the
+     * launcher refuses to store an item on it (`ItemInfo.onAddToDatabase` throws, and the
+     * launcher dies). The page goes a moment after the drag ends, so the add waits for that,
+     * looking again every [SETTLE_MS] for at most [SETTLE_TRIES] times, and else gives up.
+     */
+    fun addInto(launcher: Any, pending: Any, target: View) {
+        expect(target)
+        addWhenSettled(launcher, pending, target, 0)
+    }
+
+    private fun addWhenSettled(launcher: Any, pending: Any, target: View, attempt: Int) {
+        val add = pickerAdd ?: PickerAdd(launcher).also { pickerAdd = it }
+        val delegate = add.delegateOf.invoke(launcher) ?: error("no accessibility delegate")
+        val screen = add.findSpace.invoke(delegate, pending, add.cell) as Int
+        if (add.contains.invoke(add.extraPages, screen) == true) {
+            if (attempt >= SETTLE_TRIES) {
+                joining.clear()
+                error("the drag's extra page did not go")
+            }
+            target.postDelayed({
+                runCatching { addWhenSettled(launcher, pending, target, attempt + 1) }
+                    .onFailure { logger.warn("Widget stacks: the picked widget could not be added to the stack", it) }
+            }, SETTLE_MS)
+            return
+        }
+        add.addToWorkspace.invoke(launcher, pending, false, NO_RESULT)
+    }
+
+    /** The launcher members a widget dropped from the picker is added with, found on the first such drop and kept. */
+    private var pickerAdd: PickerAdd? = null
+
+    private inner class PickerAdd(launcher: Any) {
+        private val itemInfo = Host.clsOrThrow(classLoader, ITEM_INFO)
+        val delegateOf = Reflect.method(launcher.javaClass, "getAccessibilityDelegate") ?: error("no getAccessibilityDelegate")
+        val findSpace = Reflect.method(Host.clsOrThrow(classLoader, A11Y_DELEGATE), "findSpaceOnWorkspace", itemInfo, IntArray::class.java)
+            ?: error("no findSpaceOnWorkspace")
+        val extraPages: Any = Reflect.declaredField(Host.clsOrThrow(classLoader, LAYOUT_MANAGER), "EXTRA_EMPTY_SCREEN_IDS").get(null)
+            ?: error("no extra page ids")
+        val contains = Reflect.method(extraPages.javaClass, "contains", Int::class.javaPrimitiveType!!) ?: error("no IntSet.contains")
+        val addToWorkspace = Reflect.method(launcher.javaClass, "addToWorkspace", itemInfo, Boolean::class.javaPrimitiveType!!, Consumer::class.java)
+            ?: error("no addToWorkspace")
+
+        /** The cell `findSpaceOnWorkspace` writes into; only the page it returns is read. */
+        val cell = IntArray(2)
+    }
+
+    /** The next widget the launcher adds joins [target]'s stack, for a while. */
+    private fun expect(target: View) {
+        joining.expect(host.id.getInt(target.tag), SystemClock.uptimeMillis())
+    }
+
+    /**
      * A widget has just been added to a page. When the picker was opened for a stack
      * moments ago, it joins that stack; false when there was none, or it could not.
+     *
+     * [configuring] is true while the widget's own setup screen is about to open: the
+     * launcher comes back to this widget on this page when it closes, so it stays
+     * where it is until the launcher completes the add a second time ([PendingJoin]).
      */
-    fun onWidgetAdded(launcher: Any, appWidgetId: Int): Boolean {
-        val target = pendingTarget
-        if (target == 0 || SystemClock.uptimeMillis() > pendingUntil) return false
-        pendingTarget = 0
+    fun onWidgetAdded(launcher: Any, appWidgetId: Int, configuring: Boolean): Boolean {
+        val target = joining.added(appWidgetId, configuring, SystemClock.uptimeMillis())
+        if (target == 0) return false
         val workspace = host.workspace(launcher) ?: return false
         val added = Reflect.method(workspace.javaClass, "getWidgetForAppWidgetId", Int::class.javaPrimitiveType!!)
             ?.invoke(workspace, appWidgetId) as? View ?: return false
@@ -92,8 +153,14 @@ internal class StackActions(
         // With no room on a page the launcher made one for the widget and moved there; that page
         // is empty now. Hidden stack pages hold no view, so the strip cannot take them.
         Reflect.method(workspace.javaClass, "stripEmptyScreens")?.invoke(workspace)
-        val page = (workspace as ViewGroup).indexOfChild(into.parent?.parent as? View)
-        if (page >= 0) Reflect.method(workspace.javaClass, "snapToPage", Int::class.javaPrimitiveType!!)?.invoke(workspace, page)
+        val snap = Reflect.method(workspace.javaClass, "snapToPage", Int::class.javaPrimitiveType!!) ?: return true
+        val show = Runnable {
+            val page = (workspace as ViewGroup).indexOfChild(into.parent?.parent as? View)
+            if (page >= 0) snap.invoke(workspace, page)
+        }
+        show.run()
+        // After a setup screen the launcher is not resumed yet, and settles on another page as it comes back.
+        (workspace as View).postDelayed({ runCatching(show::run) }, RETURN_MS)
         return true
     }
 
@@ -256,6 +323,17 @@ internal class StackActions(
 
     private companion object {
         const val PICKER_OWNER = "com.android.launcher3.popup.WorkspaceLongPressOptions"
+        const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
+        const val A11Y_DELEGATE = "com.android.launcher3.accessibility.LauncherAccessibilityDelegate"
+        const val LAYOUT_MANAGER = "com.android.launcher3.WorkspaceLayoutManager"
+        const val SETTLE_MS = 100L
+        const val SETTLE_TRIES = 30
+
+        /** The add's result callback: the widget joining is followed at `completeAddAppWidget` instead. */
+        val NO_RESULT = Consumer<Any?> { }
+        /** How long the launcher takes to be back on screen after a widget's setup screen. */
+        const val RETURN_MS = 400L
+
         const val PICK_WINDOW_MS = 10 * 60 * 1000L
         const val REASON = "pixel_launcher_evolved_widget_stack"
     }

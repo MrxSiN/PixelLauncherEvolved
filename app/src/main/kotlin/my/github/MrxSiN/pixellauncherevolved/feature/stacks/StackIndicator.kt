@@ -29,7 +29,11 @@ import my.github.MrxSiN.pixellauncherevolved.core.ExpressiveMotion
  * they were cut to it and landed on the widget, seen on the device). A stack
  * moved within its page is followed without being told; one moved off it draws
  * nothing until it is attached again from its new page. Pages scaled for a drag
- * hide the dots, and a fading page fades them.
+ * hide the dots, and so does a page or widget still scaling in as the home screen
+ * comes back (after an unlock); a fading one fades them, and a widget whose content
+ * has not arrived yet has none. The overlay is not drawn again when those views
+ * animate, so the dots look at them once a frame ([StackIndicator.changed]) and redraw
+ * only when something changed.
  */
 internal class StackIndicators {
 
@@ -93,6 +97,21 @@ internal class StackIndicator : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pill = RectF()
 
+    /** True while the stack itself moves its widget (a swipe, a join), so its scale does not hide the dots. */
+    private var held = false
+
+    /**
+     * What the dots depend on that changes without this overlay being drawn again: the page's,
+     * the items view's and the widget's own scale and alpha (animated when the home screen
+     * comes back, as after an unlock), and whether the widget has its content yet.
+     */
+    private val seen = FloatArray(LOOKS).apply { fill(Float.NaN) }
+    private val frame = android.view.ViewTreeObserver.OnPreDrawListener {
+        // Nothing to draw at rest with Stack dots set to show only while swiping.
+        if ((strength > 0f || held) && changed()) invalidateSelf()
+        true
+    }
+
     fun isFor(stack: StackGraph.Stack): Boolean {
         for (id in memberIds) if (stack.indexOf(id) >= 0) return true
         return false
@@ -100,14 +119,19 @@ internal class StackIndicator : Drawable() {
 
     fun bind(anchor: View, container: ViewGroup, page: ViewGroup, workspace: ViewGroup, stack: StackGraph.Stack) {
         if (this.workspace !== workspace) {
-            this.workspace?.overlay?.remove(this)
+            this.workspace?.let { old ->
+                old.overlay.remove(this)
+                old.viewTreeObserver.removeOnPreDrawListener(frame)
+            }
             workspace.overlay.add(this)
+            workspace.viewTreeObserver.addOnPreDrawListener(frame)
             this.workspace = workspace
         }
         this.page = page
         this.anchor = anchor
         this.container = container
         memberIds = stack.members.copyOf()
+        seen.fill(Float.NaN)
         count = stack.members.size
         shown = stack.shown
         progress = 0f
@@ -120,7 +144,10 @@ internal class StackIndicator : Drawable() {
 
     fun detach() {
         animator?.cancel()
-        workspace?.overlay?.remove(this)
+        workspace?.let { old ->
+            old.overlay.remove(this)
+            old.viewTreeObserver.removeOnPreDrawListener(frame)
+        }
         workspace = null
         page = null
         anchor = null
@@ -130,6 +157,7 @@ internal class StackIndicator : Drawable() {
     /** While swiping: [value] of the way from the widget on show to the next one in [towards]. */
     fun swipe(value: Float, towards: Int) {
         animator?.cancel()
+        held = true
         strength = 1f
         progress = value
         direction = towards
@@ -141,6 +169,7 @@ internal class StackIndicator : Drawable() {
 
     /** A widget just joined: up to full strength and back. */
     fun pulse() {
+        held = true
         strength = restStrength()
         fade(to = 1f, delay = 0L) { fade(to = restStrength(), delay = StackMotion.INDICATOR_REST_DELAY_MS) }
     }
@@ -148,6 +177,7 @@ internal class StackIndicator : Drawable() {
     /** Applies a change of the Stack dots setting. */
     fun restNow() {
         animator?.cancel()
+        held = false
         strength = restStrength()
         invalidateSelf()
     }
@@ -168,7 +198,10 @@ internal class StackIndicator : Drawable() {
         run.interpolator = ExpressiveMotion.EMPHASIZED_DECELERATE
         run.addUpdateListener {
             strength = from + (to - from) * it.animatedFraction
-            if (it.animatedFraction >= 1f) progress = 0f
+            if (it.animatedFraction >= 1f) {
+                progress = 0f
+                if (to != 1f) held = false
+            }
             invalidateSelf()
         }
         if (then != null) run.addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -184,12 +217,19 @@ internal class StackIndicator : Drawable() {
         val page = page ?: return
         val workspace = workspace ?: return
         if (count < 2 || strength <= 0f || anchor.parent !== container || page.parent !== workspace) return
-        if (page.scaleX != 1f || page.alpha <= 0f) return
+        if (anchor.visibility != View.VISIBLE || !anchor.isLaidOut) return
+        // A bound widget shows its content a moment after its view is placed, and the home screen
+        // scales and fades its page or widgets in when it comes back (after an unlock): no dots
+        // beside an empty or moving card; they come once it has settled, and fade with it.
+        val content = (anchor as? ViewGroup)?.let { if (it.childCount == 0) return else it.getChildAt(0) }
+        if (page.scaleX != 1f || container.scaleX != 1f) return
+        if (!held && (anchor.scaleX != 1f || content?.scaleX ?: 1f != 1f)) return
+        val fade = page.alpha * container.alpha * anchor.alpha * (content?.alpha ?: 1f)
+        if (fade <= 0f) return
         val density = page.resources.displayMetrics.density
         val dot = DOT_DP * density
         val gap = GAP_DP * density
         val length = count * dot + (count - 1) * gap + (PILL - 1f) * dot
-        val fade = page.alpha
         // Where the pill is: the dot on show, moving towards the next with the finger.
         val at = (shown + direction * progress).coerceIn(0f, (count - 1).toFloat())
         val left = page.left + container.left + anchor.left
@@ -215,6 +255,28 @@ internal class StackIndicator : Drawable() {
         canvas.drawRoundRect(pill, dot / 2, dot / 2, paint)
     }
 
+    /** Whether anything [draw] reads off the views has changed since the last frame; nothing is allocated. */
+    private fun changed(): Boolean {
+        val anchor = anchor ?: return false
+        val page = page ?: return false
+        val container = container ?: return false
+        val content = (anchor as? ViewGroup)?.let { if (it.childCount == 0) null else it.getChildAt(0) }
+        var moved = see(0, page.scaleX)
+        moved = see(1, page.alpha) || moved
+        moved = see(2, container.scaleX) || moved
+        moved = see(3, container.alpha) || moved
+        moved = see(4, anchor.scaleX) || moved
+        moved = see(5, anchor.alpha) || moved
+        moved = see(6, content?.scaleX ?: -1f) || moved
+        return see(7, content?.alpha ?: -1f) || moved
+    }
+
+    private fun see(at: Int, value: Float): Boolean {
+        if (seen[at] == value) return false
+        seen[at] = value
+        return true
+    }
+
     override fun setAlpha(alpha: Int) = Unit
     override fun setColorFilter(colorFilter: ColorFilter?) = Unit
 
@@ -233,5 +295,9 @@ internal class StackIndicator : Drawable() {
         const val DIM_ALPHA = 140
         const val MODE_ALWAYS = 1
         const val MODE_SWIPING = 2
+
+        /** How many view values [changed] follows. */
+        const val LOOKS = 8
+
     }
 }

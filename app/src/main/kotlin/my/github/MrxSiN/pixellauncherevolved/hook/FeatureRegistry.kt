@@ -9,6 +9,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.dock.DockFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.safemode.SafeModeFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.HiddenAppsFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.ModeDrawerSectionFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerOrganizationFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.drawer.DrawerSelectFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusHomeFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.GlanceFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceContentFeature
@@ -62,6 +64,8 @@ object FeatureRegistry {
         AppLabelsFeature(),
         HiddenAppsFeature(),
         ModeDrawerSectionFeature(),
+        DrawerOrganizationFeature(),
+        DrawerSelectFeature(),
         HideAppsPickerFeature(),
         AppDrawerSearchFeature(),
         WebSearchAppFeature(),

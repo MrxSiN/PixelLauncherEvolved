@@ -105,13 +105,23 @@ internal class StackSwipe(
     /** For each parked view in [prepared], the view whose overlay holds it. */
     private val parkedIn = SparseArray<ViewGroup>()
 
-    /** Every view is new after a workspace bind: nothing parked or drawn stays. */
+    /**
+     * Every view is new after a workspace bind: nothing parked or drawn stays. The launcher's
+     * widget holder can hand a widget's old view to the new bind, so each view this stack moved
+     * or hid is put back as the launcher left it first (a view left at alpha 0 bound invisible).
+     */
     fun forgetViews() {
         if (springing) {
             springing = false
             ticker.end()
         }
         dragging = false
+        // A cancelled fade runs no end action, so it cannot hide a view after this.
+        neighbor?.animate()?.cancel()
+        fading = false
+        automatic = false
+        view?.let { restore(it) }
+        for (i in 0 until prepared.size()) unpark(prepared.keyAt(i))
         neighbor = null
         view = null
         prepared.clear()
@@ -142,6 +152,8 @@ internal class StackSwipe(
         if (anchor.parent == null || !isAnchor(anchor)) return
         val id = host.id.getInt(anchor.tag)
         val stack = WidgetStacks.graph.stackOf(id)?.takeIf { it.shownId == id } ?: return
+        // A stack's widget on show is never left transparent, whatever view it was before.
+        if (!isBusy(anchor) && anchor.alpha == 0f) anchor.alpha = 1f
         indicators.attach(anchor, stack, host)
         runCatching { parkAround(anchor, stack) }
             .onFailure { logger.warn("Widget stacks: the widgets next in the stack could not be prepared", it) }
@@ -531,10 +543,20 @@ internal class StackSwipe(
         val incomingId = host.id.getInt(incoming)
         unpark(incomingId)
         prepared.remove(incomingId)
+        (next.parent as? ViewGroup)?.removeView(next)
         next.alpha = 1f
         cellLayout.removeView(widget)
         // Placed at the stack's cells before either item is written, while the one leaving still names them.
-        host.addAt(workspace, next, shown)
+        // Nothing is written unless it landed: else the one leaving goes back, and the stack never empties.
+        val placed = runCatching { host.addAt(workspace, next, shown) }
+            .onFailure { logger.warn("Widget stacks: the next widget could not be placed", it) }
+            .isSuccess && next.parent != null
+        if (!placed) {
+            (next.parent as? ViewGroup)?.removeView(next)
+            next.alpha = 0f
+            host.addAt(workspace, widget, shown)
+            return false
+        }
         // The incoming widget takes the stack's size (after a resize of the stack) and is told so.
         host.move(launcher, shown, screen, x, y, incomingWidth.coerceAtLeast(1), incomingHeight.coerceAtLeast(1))
         host.move(launcher, incoming, anchorScreen, anchorX, anchorY, spanWidth, spanHeight)
@@ -617,6 +639,8 @@ internal class StackSwipe(
         if (!host.isWidget(item)) return null
         val cached = prepared.get(id)
         val view = if (cached != null && cached.tag === item) cached else host.inflate(launcher, item) ?: return null
+        // A stale view for the same member leaves its overlay rather than staying there, transparent.
+        if (cached != null && cached !== view) unpark(id)
         if (parkedIn.get(id) !== container || view.parent == null) {
             view.alpha = 0f
             view.visibility = View.VISIBLE
@@ -628,10 +652,17 @@ internal class StackSwipe(
         return view
     }
 
+    /** Takes member [id]'s view out of its overlay, back as the launcher made it: the holder may bind it again. */
     private fun unpark(id: Int) {
         val view = prepared.get(id) ?: return
         parkedIn.get(id)?.overlay?.remove(view)
         parkedIn.remove(id)
+        restore(view)
+    }
+
+    private fun restore(view: View) {
+        view.alpha = 1f
+        if (view === neighbor) reset(view, incomingProvider, incomingClipped) else reset(view, outgoingProvider, outgoingClipped)
     }
 
     /** Lays [view] out over [anchor]'s cells, its whole tree; the overlay holding it never does. */
