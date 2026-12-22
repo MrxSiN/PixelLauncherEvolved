@@ -39,9 +39,8 @@ internal class StackActions(
     private val classLoader: ClassLoader,
 ) {
 
-    /** The stack a widget picked in the launcher's picker joins, by its widget on show, until [pendingUntil]. */
-    private var pendingTarget = 0
-    private var pendingUntil = 0L
+    /** The stack a widget picked in the launcher's picker is waiting to join. */
+    private val joining = PendingJoin(PICK_WINDOW_MS)
 
     /** Moves [widget] into [target]'s stack, making one when [target] is on its own; it takes [target]'s size. */
     fun stack(launcher: Any, widget: View, target: View): Boolean {
@@ -100,7 +99,7 @@ internal class StackActions(
         val screen = add.findSpace.invoke(delegate, pending, add.cell) as Int
         if (add.contains.invoke(add.extraPages, screen) == true) {
             if (attempt >= SETTLE_TRIES) {
-                pendingTarget = 0
+                joining.clear()
                 error("the drag's extra page did not go")
             }
             target.postDelayed({
@@ -132,18 +131,20 @@ internal class StackActions(
 
     /** The next widget the launcher adds joins [target]'s stack, for a while. */
     private fun expect(target: View) {
-        pendingTarget = host.id.getInt(target.tag)
-        pendingUntil = SystemClock.uptimeMillis() + PICK_WINDOW_MS
+        joining.expect(host.id.getInt(target.tag), SystemClock.uptimeMillis())
     }
 
     /**
      * A widget has just been added to a page. When the picker was opened for a stack
      * moments ago, it joins that stack; false when there was none, or it could not.
+     *
+     * [configuring] is true while the widget's own setup screen is about to open: the
+     * launcher comes back to this widget on this page when it closes, so it stays
+     * where it is until the launcher completes the add a second time ([PendingJoin]).
      */
-    fun onWidgetAdded(launcher: Any, appWidgetId: Int): Boolean {
-        val target = pendingTarget
-        if (target == 0 || SystemClock.uptimeMillis() > pendingUntil) return false
-        pendingTarget = 0
+    fun onWidgetAdded(launcher: Any, appWidgetId: Int, configuring: Boolean): Boolean {
+        val target = joining.added(appWidgetId, configuring, SystemClock.uptimeMillis())
+        if (target == 0) return false
         val workspace = host.workspace(launcher) ?: return false
         val added = Reflect.method(workspace.javaClass, "getWidgetForAppWidgetId", Int::class.javaPrimitiveType!!)
             ?.invoke(workspace, appWidgetId) as? View ?: return false

@@ -31,6 +31,9 @@
   widgets: the first from 5:00 to 16:59, the second from 17:00 to 4:59). A time you set still wins.
 - **A widget dragged from the widget picker could not be dropped on a widget to stack it.** It is now
   added as the picker's own Add would (bound and set up by its app) and joins the stack at its size.
+- **Pixel Launcher restarted when a widget added to a stack had a setup screen** (an account pick,
+  as Google Tasks asks). The widget now joins its stack after the setup screen closes, not before.
+- **Reordering in Edit stack redrew the whole dialog.** Only the two rows now trade places.
 
 ## 0.1.9
 
