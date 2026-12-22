@@ -60,7 +60,7 @@ internal class DrawerSelectBar(context: Context, private val strings: Resources)
         addView(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             addView(actions)
-        })
+        }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.dp(8f) })
     }
 
     fun close(run: () -> Unit) {

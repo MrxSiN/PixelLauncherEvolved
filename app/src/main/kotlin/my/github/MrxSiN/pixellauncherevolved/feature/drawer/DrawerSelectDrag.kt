@@ -127,6 +127,7 @@ internal class DrawerSelectDrag(private val context: FeatureContext, private val
     private val contains = method(extraPages.javaClass, "contains", int)
 
     private val folderAdd = method(folder, "addFolderContent", itemInfo, int, boolean)
+    private val folderClose = method(folder, "close", boolean)
     private val folderOfIcon = field(folderIcon, "mFolder")
 
     fun install() {
@@ -289,18 +290,22 @@ internal class DrawerSelectDrag(private val context: FeatureContext, private val
         unfollow(live)
         val spot = live.landing.take() ?: return
         if (live.others.isEmpty()) return
-        // Once the launcher is done with its own drop.
-        main.post {
-            runCatching {
-                if (spot.folder) {
-                    live.others.forEach { folderAdd.invoke(spot.item, make.invoke(it.app, live.activity), Int.MAX_VALUE, true) }
-                } else {
-                    Placing(live.activity, live.others.map { it.app }).beside(spot.item)
-                }
-            }.onFailure {
+        fun later(delay: Long, act: () -> Unit) = main.postDelayed({
+            runCatching(act).onFailure {
                 context.logger.warn("App drawer: the other dragged apps could not be added", it)
                 say(live.activity, strings.getString(R.string.drawer_select_failed))
             }
+        }, delay)
+        fun fill() = live.others.forEach { folderAdd.invoke(spot.item, make.invoke(it.app, live.activity), Int.MAX_VALUE, true) }
+        when {
+            // Once the launcher is done with its own drop.
+            !spot.folder -> later(0) { Placing(live.activity, live.others.map { it.app }).beside(spot.item) }
+            // An open folder keeps the size it opened with, so more rows would hang out of it.
+            (spot.item as View).isShown -> later(FOLDER_MS) {
+                folderClose.invoke(spot.item, DrawerSelectMotion.animated)
+                later(FOLDER_MS, ::fill)
+            }
+            else -> later(0, ::fill)
         }
     }
 
@@ -381,5 +386,8 @@ internal class DrawerSelectDrag(private val context: FeatureContext, private val
         const val TRIES = 30
         const val RETRY_MS = 100L
         const val ARRIVE_MS = 45L
+
+        /** The launcher's own drop into a folder, and a folder's closing, are over by then. */
+        const val FOLDER_MS = 450L
     }
 }
