@@ -12,3 +12,4 @@ local.properties
 MASTER_PROMPT.md
 ROADMAP.md
 .claude/worktrees/
+.kotlin/
