@@ -35,6 +35,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.settings.LauncherSettingsFe
 import my.github.MrxSiN.pixellauncherevolved.feature.stacks.WidgetStacksFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.statusbar.StatusBarSleepFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.wallpaper.HomeWallpaperBlurFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.wallpaper.PageWallpapersFeature
 
 /**
  * Every tweak the module can install.
@@ -55,6 +56,7 @@ object FeatureRegistry {
         TaskbarHomeVisibilityFeature(),
         TaskbarAllAppsButtonFeature(),
         HomeWallpaperBlurFeature(),
+        PageWallpapersFeature(),
         DoubleTapToSleepFeature(),
         StatusBarSleepFeature(),
         HomeSearchBarFeature(),

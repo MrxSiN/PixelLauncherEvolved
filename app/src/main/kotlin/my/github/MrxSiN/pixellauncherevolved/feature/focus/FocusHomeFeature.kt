@@ -772,6 +772,7 @@ internal class FocusHome(
             if (left != owned) store.assign(mode, left)
         }
         store.forgetOrphanPages(gone)
+        store.forgetPageWallpapers(gone)
         apply(plan(FocusPages.order), FocusPages.order)
     }
 

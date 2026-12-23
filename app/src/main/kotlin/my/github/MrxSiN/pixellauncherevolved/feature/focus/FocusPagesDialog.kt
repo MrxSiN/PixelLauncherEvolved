@@ -25,6 +25,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.apps.HideAppsSelection
 import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
 import my.github.MrxSiN.pixellauncherevolved.labels.AppLabels
 import my.github.MrxSiN.pixellauncherevolved.feature.search.SearchResultKind
+import my.github.MrxSiN.pixellauncherevolved.feature.wallpaper.WallpapersScreen
+import my.github.MrxSiN.pixellauncherevolved.wallpaper.PageWallpaperStore
 import my.github.MrxSiN.pixellauncherevolved.feature.apps.SharedPreferencesHiddenAppsStore
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveCardList
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveDialog
@@ -148,7 +150,7 @@ internal object FocusPagesDialog {
                     giveOrphan(context, resources, store, mode.id.removePrefix(ORPHAN_ROW), orphan, modes, list, previews, ::refill)
                 } else {
                     // A Mode's page is a Settings screen of its own, opened over the Mode list.
-                    PageHost.open(context, mode.name) { screen -> choosePages(screen, resources, store, mode, previews, ::refill) }
+                    PageHost.open(context, mode.name) { screen -> choosePages(screen, resources, store, mode, modes, previews, ::refill) }
                 }
             })
         }
@@ -177,6 +179,7 @@ internal object FocusPagesDialog {
         resources: Resources,
         store: FocusStore,
         mode: FocusMode,
+        modes: List<FocusMode>,
         previews: Map<Int, FocusPagePreview>,
         onSaved: () -> Unit,
     ) {
@@ -227,6 +230,16 @@ internal object FocusPagesDialog {
         var iconPack: String? = preferences.getString(ModeOverrides.ICON_PACK_KEY + mode.id, null)
         val iconRow = CardRow(context, resources, R.drawable.ic_mode_icon_pack, resources.getString(R.string.feature_focus_icon_pack))
         iconRow.value(iconPackLabel(context, resources, iconPack))
+
+        // Its picture is chosen on the Wallpapers page, which stores it at once.
+        val wallpaperRow = CardRow(context, resources, R.drawable.ic_mode_wallpaper, resources.getString(R.string.feature_focus_wallpaper))
+        fun showWallpaper() = wallpaperRow.value(
+            resources.getString(
+                if (mode.id in PageWallpaperStore(preferences).modes()) R.string.feature_focus_wallpaper_own
+                else R.string.feature_focus_wallpaper_none,
+            ),
+        )
+        showWallpaper()
 
         // Null follows Home settings' blur; "0" is none.
         var blurValue: String? = preferences.getString(ModeOverrides.BLUR_KEY + mode.id, null)
@@ -298,7 +311,7 @@ internal object FocusPagesDialog {
                 pickApps(context, if (index == 0) hiddenStore else drawerStore)
             })
             addView(heading(context, resources.getString(R.string.settings_group_appearance)))
-            addView(card(context, listOf(iconRow, blurRow, shadeRow, labelsRow)) { index ->
+            addView(card(context, listOf(iconRow, blurRow, shadeRow, labelsRow, wallpaperRow)) { index ->
                 when (index) {
                     0 -> readThen(context, { IconPacks.installed(context) }) { packs ->
                         val choices = listOf<Pair<String?, CharSequence>>(
@@ -318,9 +331,12 @@ internal object FocusPagesDialog {
                         shadeValue = value
                         shadeRow.value(label)
                     }
-                    else -> choose(context, resources, resources.getString(R.string.feature_focus_labels), labelsChoices, labelsValue) { value, label ->
+                    3 -> choose(context, resources, resources.getString(R.string.feature_focus_labels), labelsChoices, labelsValue) { value, label ->
                         labelsValue = value
                         labelsRow.value(label)
+                    }
+                    else -> PageHost.open(context, resources.getString(R.string.wallpapers_title)) { screen ->
+                        WallpapersScreen(screen, resources).show(modes, startMode = mode.id, onClosed = ::showWallpaper)
                     }
                 }
             })

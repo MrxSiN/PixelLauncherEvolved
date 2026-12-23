@@ -2,6 +2,8 @@ package my.github.MrxSiN.pixellauncherevolved.focus
 
 import android.content.SharedPreferences
 
+import my.github.MrxSiN.pixellauncherevolved.wallpaper.PageWallpaperStore
+
 /**
  * Which pages belong to which mode, and which mode wins.
  *
@@ -51,6 +53,15 @@ interface FocusStore {
     fun withOrdinary(modeId: String): Boolean
 
     fun setWithOrdinary(modeId: String, on: Boolean)
+
+    /** Moves the pictures kept by screen id along with their pages. */
+    fun renumberPageWallpapers(mapping: Map<Int, Int>) = Unit
+
+    /** Drops the pictures of pages the launcher removed, whose ids the next page may get. */
+    fun forgetPageWallpapers(screens: Set<Int>) = Unit
+
+    /** Drops the picture of every Mode not in [existing]. */
+    fun forgetModeWallpapersExcept(existing: Set<String>) = Unit
 }
 
 /** The pages a deleted Mode had, and its name if it was ever seen. */
@@ -74,6 +85,7 @@ fun FocusStore.renumber(mapping: Map<Int, Int>) {
         if (renumbered != orphan.screens) keepOrphan(mode, orphan.copy(screens = renumbered))
     }
     reorder(order)
+    renumberPageWallpapers(mapping)
 }
 
 /** Takes pages the launcher removed out of what every deleted Mode left behind. */
@@ -104,6 +116,7 @@ fun FocusStore.forgetModesMissingFrom(snapshot: FocusSnapshot) {
         if (mode.id in assignments && nameOf(mode.id) != mode.name) rememberName(mode.id, mode.name)
     }
     val existing = snapshot.modes.mapTo(HashSet(), FocusMode::id)
+    forgetModeWallpapersExcept(existing)
     val gone = assignments.keys - existing
     val order = priority()
     val kept = order.filter { it in existing }
@@ -177,6 +190,14 @@ class SharedPreferencesFocusStore(
         if (on) editor.putBoolean(WITH_ORDINARY + modeId, true) else editor.remove(WITH_ORDINARY + modeId)
         editor.apply()
     }
+
+    private val wallpapers = PageWallpaperStore(preferences)
+
+    override fun renumberPageWallpapers(mapping: Map<Int, Int>) = wallpapers.renumber(mapping)
+
+    override fun forgetPageWallpapers(screens: Set<Int>) = wallpapers.forgetPages(screens)
+
+    override fun forgetModeWallpapersExcept(existing: Set<String>) = wallpapers.forgetModesExcept(existing)
 
     private fun screens(key: String): Set<Int> =
         read(key).mapNotNull { it.trim().toIntOrNull() }.toSet()

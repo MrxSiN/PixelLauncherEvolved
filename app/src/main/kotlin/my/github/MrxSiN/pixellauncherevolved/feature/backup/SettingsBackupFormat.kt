@@ -50,6 +50,7 @@ object SettingsBackupFormat {
     /** The file a switch is written under. Every catalogue switch has one; a test holds that. */
     val SWITCHES: Map<String, BoolSetting> = linkedMapOf(
         "blur" to Settings.HOME_BLUR_WALLPAPER,
+        "pageWallpapers" to Settings.HOME_PAGE_WALLPAPERS,
         "modesHomeScreens" to Settings.FOCUS_HOME_SCREENS,
         "glanceAllScreens" to Settings.HOME_GLANCE_ALL_SCREENS,
         "updateCheck" to Settings.UPDATE_CHECK,

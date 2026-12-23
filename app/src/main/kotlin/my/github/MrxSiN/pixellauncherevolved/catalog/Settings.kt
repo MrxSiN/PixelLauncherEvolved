@@ -134,6 +134,13 @@ object Settings {
      */
     val FOCUS_HOME_SCREENS = BoolSetting("focus_home_screens", default = false)
 
+    /**
+     * A picture of its own per home screen or Mode, drawn by the launcher behind its icons. The
+     * pictures and which screen has which are not here: they stay on the device
+     * ([my.github.MrxSiN.pixellauncherevolved.wallpaper.PageWallpaperStore]).
+     */
+    val HOME_PAGE_WALLPAPERS = BoolSetting("home_page_wallpapers", default = false)
+
     /** Once per launcher start, ask GitHub (through this module's app) whether a newer release exists. On by default. */
     val UPDATE_CHECK = BoolSetting("update_check", default = true)
 
