@@ -45,7 +45,7 @@ class PageWallpapersFeature : ToggleFeature(Settings.HOME_PAGE_WALLPAPERS), Shar
 
     override val compatibility = CompatibilityFeature.PAGE_WALLPAPERS
 
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     /** Reads the assignments again, once however many of them changed together. */
     private var reload: Runnable? = null
