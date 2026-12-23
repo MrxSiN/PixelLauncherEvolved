@@ -3691,3 +3691,25 @@ written. It is read back on the next start, so a restart keeps the clock.
 - If a member is missing, selecting works without the drag and one warning is logged.
 - Not done: after Hide apps the remaining icons do not slide into place; on a two-panel (foldable)
   home screen the drop page's free cells are computed without `CellPosMapper`.
+
+### Now playing visualizer without the microphone (EXECUTED 2026-12-23 on the Pixel 11 Pro, CP4A.261205.008.B2)
+
+Replaces the module app's `VisualizerService` and `Visualizer(0)` described above; the drawing is unchanged.
+
+- Capture: `visualizer/PlaybackCapture` in SystemUI, ported from Pixel Lockscreen Evolved. An
+  `android.media.audiopolicy.AudioPolicy` with one mix: `ROUTE_FLAG_LOOP_BACK_RENDER`, 16 kHz mono PCM, usages
+  media, unknown and game, `allowPrivilegedPlaybackCapture(true)`. SystemUI holds `MODIFY_AUDIO_ROUTING`; Pixel
+  Launcher does not. The spectrum ends at 8 kHz (it was 20 kHz).
+- Link: the launcher broadcasts `Bridge.VISUALIZER` with a binder (a broadcast refuses file descriptors), SystemUI
+  asks that binder for the launcher's `SharedMemory` (`VisualizerWire`) and writes levels until the launcher clears
+  `WANTED` or dies.
+- Before (0.1.9), YouTube Music playing with the media volume muted: the dots stood still with Microphone access on
+  and off. Whether the muted volume alone caused that with access on was not separated.
+- After, media volume 2: the dots changed between all screenshots with Microphone access on and off. The capture
+  stopped within 5 s of pausing. No privacy dot. `RECORD_AUDIO` was used only by com.google.android.as.
+- After a SystemUI restart the phone locks; the visualizer came back on the home screen after unlocking.
+- With Pixel Lockscreen Evolved in the same SystemUI, its lock icon visualizer and this one each opened in turn.
+- MEASURED: the capture thread used 12 clock ticks in 10 s, about 1.2 % of one core (one sample).
+- A new module build reaches SystemUI only when SystemUI restarts; until then the visualizer rests.
+- NOT RUN: both captures open at the same moment, SystemUI asking again (`Bridge.ASK`) with the card on screen,
+  the new build with the media volume muted, offloaded and MMAP players, other styles than Dots.
