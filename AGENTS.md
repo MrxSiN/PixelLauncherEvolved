@@ -94,6 +94,8 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
     Lockscreen Evolved: SystemUI copies what plays through an audio policy of its own and shares the
     levels with the launcher. It replaces the module app's Visualizer service and its Record audio
     permission (2026-12-11, later).
+  - 2026-12-23 (later): Kotlin for three more styles of that visualizer, ported from Pixel Lockscreen
+    Evolved: Bloom, Spectrum and Circular bars.
   - 2026-12-18: Kotlin for the home screen depth wallpaper motion ported from Pixel Lockscreen Evolved
     (the moving wallpaper layers only, no clock shift), and for app drawer organization: manual
     folders, smart categories from the Android app category, custom tabs, sorting, folder appearance,

@@ -301,10 +301,10 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
             setTextViewTextSize(R.id.glance_music_artist, TypedValue.COMPLEX_UNIT_DIP, ARTIST_DP * textScale * fontScale)
             if (playing && visualizer != null) {
                 setViewVisibility(R.id.glance_music_viz, View.VISIBLE)
-                // The ring is round: a square as tall as the cover; the others a wide strip.
-                val ring = visualizer == MusicVisualizer.CIRCLE
-                setViewLayoutWidth(R.id.glance_music_viz, if (ring) art else (roomWidth * VIZ_SHARE).coerceIn(MIN_VIZ_DP, MAX_VIZ_DP), TypedValue.COMPLEX_UNIT_DIP)
-                setViewLayoutHeight(R.id.glance_music_viz, if (ring) art else art * VIZ_HEIGHT, TypedValue.COMPLEX_UNIT_DIP)
+                // The round styles: a square as tall as the cover; the others a wide strip.
+                val round = MusicVisualizer.round(visualizer)
+                setViewLayoutWidth(R.id.glance_music_viz, if (round) art else (roomWidth * VIZ_SHARE).coerceIn(MIN_VIZ_DP, MAX_VIZ_DP), TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.glance_music_viz, if (round) art else art * VIZ_HEIGHT, TypedValue.COMPLEX_UNIT_DIP)
             }
             if (track.art != null) {
                 setImageViewIcon(R.id.glance_music_art, track.art)
@@ -372,6 +372,9 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
                 GlanceOption.Choice(MusicVisualizer.WAVE, R.string.glance_option_visualizer_wave),
                 GlanceOption.Choice(MusicVisualizer.DOTS, R.string.glance_option_visualizer_dots),
                 GlanceOption.Choice(MusicVisualizer.CIRCLE, R.string.glance_option_visualizer_circle),
+                GlanceOption.Choice(MusicVisualizer.BLOOM, R.string.glance_option_visualizer_bloom),
+                GlanceOption.Choice(MusicVisualizer.SPECTRUM, R.string.glance_option_visualizer_spectrum),
+                GlanceOption.Choice(MusicVisualizer.RING_BARS, R.string.glance_option_visualizer_ring_bars),
                 GlanceOption.Choice(MusicVisualizer.OFF, R.string.glance_option_visualizer_off),
             ),
         ),
