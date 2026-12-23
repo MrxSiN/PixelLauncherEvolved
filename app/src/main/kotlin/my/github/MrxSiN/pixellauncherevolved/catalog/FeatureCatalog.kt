@@ -30,6 +30,11 @@ object FeatureCatalog {
         titleRes = R.string.feature_home_blur_wallpaper_title,
         summaryRes = R.string.feature_home_blur_wallpaper_summary,
     )
+    val PAGE_WALLPAPERS = CatalogEntry(
+        setting = Settings.HOME_PAGE_WALLPAPERS,
+        titleRes = R.string.feature_page_wallpapers_title,
+        summaryRes = R.string.feature_page_wallpapers_summary,
+    )
     val FOCUS_HOME_SCREENS = CatalogEntry(
         setting = Settings.FOCUS_HOME_SCREENS,
         titleRes = R.string.feature_focus_home_screens_title,
@@ -168,6 +173,7 @@ object FeatureCatalog {
 
     val entries: List<CatalogEntry> = listOf(
         HOME_BLUR_WALLPAPER,
+        PAGE_WALLPAPERS,
         UPDATE_CHECK,
         FOCUS_HOME_SCREENS,
         GLANCE_ALL_SCREENS,

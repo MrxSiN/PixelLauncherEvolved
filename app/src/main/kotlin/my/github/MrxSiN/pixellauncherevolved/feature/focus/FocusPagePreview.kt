@@ -25,17 +25,22 @@ import android.util.SparseArray
 import android.view.ViewGroup
 
 import java.lang.reflect.Method
+import java.util.WeakHashMap
 
 import kotlin.math.roundToInt
 
 import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
+import my.github.MrxSiN.pixellauncherevolved.feature.wallpaper.PageWallpaperPictures
 import my.github.MrxSiN.pixellauncherevolved.focus.FocusPages
 import my.github.MrxSiN.pixellauncherevolved.focus.FocusPlan
+import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 import my.github.MrxSiN.pixellauncherevolved.settings.SettingsSource
 import my.github.MrxSiN.pixellauncherevolved.wallpaper.HomeBlurDepth
 import my.github.MrxSiN.pixellauncherevolved.wallpaper.HomeBlurRadius
+import my.github.MrxSiN.pixellauncherevolved.wallpaper.PageWallpaperStore
+import my.github.MrxSiN.pixellauncherevolved.wallpaper.WallpaperPlan
 
 internal data class FocusPagePreview(
     val screen: Int,
@@ -99,6 +104,8 @@ private object FocusPreviewModel {
 
     /** Blurred backdrops by where on the wallpaper a page sits, and what they were made from. Main thread. */
     val backdrops = HashMap<Float, Drawable>()
+    /** The same for the pictures of screens that have their own, by picture. */
+    val pictureBackdrops = WeakHashMap<Bitmap, Drawable>()
     var backdropFrom: Bitmap? = null
     var backdropRadius: Float = -1f
     var backdropWidth: Int = 0
@@ -283,7 +290,7 @@ internal class FocusPagePreviewSource(private val context: Context, private val 
     private val widgets = WidgetPreviewRenderer(context)
 
     /** @param assignments the pages each Mode has, which decide where on the wallpaper a page sits. */
-    fun pages(screenIds: List<Int>, assignments: Map<String, Set<Int>>): Map<Int, FocusPagePreview> {
+    fun pages(screenIds: List<Int>, assignments: Map<String, Set<Int>>, withPictures: Boolean = true): Map<Int, FocusPagePreview> {
         val aspectRatio = FocusPreviewModel.aspectRatio
         val width = RENDER_WIDTH_PX
         val height = (width / aspectRatio).roundToInt().coerceAtLeast(1)
@@ -316,6 +323,7 @@ internal class FocusPagePreviewSource(private val context: Context, private val 
         val cellWidth = FocusPreviewModel.windowWidth.toFloat() / columns
         val cellHeight = FocusPreviewModel.windowHeight * GRID_SHARE / rows
 
+        val pictureFor = if (withPictures) pictures(assignments) else { _: Int -> null }
         return screenIds.associateWith { screenId ->
             FocusPagePreview(
                 screen = screenId,
@@ -346,14 +354,37 @@ internal class FocusPagePreviewSource(private val context: Context, private val 
                     )
                 },
                 hotseatIcons = hotseat,
-                wallpaper = FocusPlan.shownWith(screenId, order, assignments).let { shown ->
-                    val offset = wallpaperOffset(shown.indexOf(screenId), shown.size)
-                    // A right-to-left home starts at the wallpaper's right edge.
-                    backdrop(width, height, if (rtl) 1f - offset else offset)
-                },
+                wallpaper = pictureFor(screenId)?.let { backdrop(width, height, 0.5f, it) }
+                    ?: FocusPlan.shownWith(screenId, order, assignments).let { shown ->
+                        val offset = wallpaperOffset(shown.indexOf(screenId), shown.size)
+                        // A right-to-left home starts at the wallpaper's right edge.
+                        backdrop(width, height, if (rtl) 1f - offset else offset)
+                    },
                 aspectRatio = aspectRatio,
             )
         }
+    }
+
+    /** The ready picture of each screen that has one, as home shows it: its own, or its Mode's. */
+    private fun pictures(assignments: Map<String, Set<Int>>): (Int) -> Bitmap? {
+        if (!settings[Settings.HOME_PAGE_WALLPAPERS]) return { null }
+        val store = PageWallpaperStore(LauncherSettings.preferences(context))
+        val pages = store.pages()
+        val modes = store.modes()
+        val modePages = assignments.values.flatten().toSet()
+        return { screen ->
+            val owner = assignments.entries.firstOrNull { screen in it.value }?.key
+            WallpaperPlan.pick(screen, pages, modePages, modes[owner])
+                ?.let { PageWallpaperPictures.thumb(context, it)?.bitmap }
+        }
+    }
+
+    /** [preview] over [picture] instead, as home would show that screen with it; null keeps [preview] as it is. */
+    fun over(preview: FocusPagePreview, picture: Bitmap?): FocusPagePreview {
+        picture ?: return preview
+        val width = RENDER_WIDTH_PX
+        val height = (width / preview.aspectRatio).roundToInt().coerceAtLeast(1)
+        return preview.copy(wallpaper = backdrop(width, height, 0.5f, picture) ?: preview.wallpaper)
     }
 
     /**
@@ -368,25 +399,30 @@ internal class FocusPagePreviewSource(private val context: Context, private val 
      * page. Pages at the same offset share one picture, kept until the
      * wallpaper, the radius or the size changes. Main thread.
      */
-    private fun backdrop(width: Int, height: Int, offset: Float): Drawable? {
-        val wallpaper = FocusPreviewModel.wallpaper ?: return null
+    private fun backdrop(width: Int, height: Int, offset: Float, picture: Bitmap? = null): Drawable? {
+        val system = FocusPreviewModel.wallpaper
+        val wallpaper = picture ?: system ?: return null
         val blurOn = settings[Settings.HOME_BLUR_WALLPAPER]
         val strength = settings[Settings.HOME_BLUR_STRENGTH]
         val screen = FocusPreviewModel.windowWidth.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
         val full = runCatching { HomeBlurRadius.of(context, blurOn, strength) }.getOrDefault(0)
         val radius = full.toFloat() * width / screen.coerceAtLeast(1)
-        if (FocusPreviewModel.backdropFrom !== wallpaper || FocusPreviewModel.backdropRadius != radius ||
+        if (FocusPreviewModel.backdropFrom !== system || FocusPreviewModel.backdropRadius != radius ||
             FocusPreviewModel.backdropWidth != width
         ) {
             FocusPreviewModel.backdrops.clear()
-            FocusPreviewModel.backdropFrom = wallpaper
+            FocusPreviewModel.pictureBackdrops.clear()
+            FocusPreviewModel.backdropFrom = system
             FocusPreviewModel.backdropRadius = radius
             FocusPreviewModel.backdropWidth = width
         }
-        FocusPreviewModel.backdrops[offset]?.let { return it }
+        val kept = if (picture == null) FocusPreviewModel.backdrops[offset] else FocusPreviewModel.pictureBackdrops[picture]
+        kept?.let { return it }
 
         val depth = if (radius > 0f) HomeBlurDepth.depthFor(strength) else 0f
-        val section = wallpaperSection(wallpaper.width, wallpaper.height, width.toFloat() / height, offset, zoom(depth))
+        // The launcher pushes back only the system wallpaper, never a screen's own picture.
+        val pushed = if (picture == null) zoom(depth) else 1f
+        val section = wallpaperSection(wallpaper.width, wallpaper.height, width.toFloat() / height, offset, pushed)
         val source = Rect(section[0].roundToInt(), section[1].roundToInt(), section[2].roundToInt(), section[3].roundToInt())
         val inner = RenderNode("Pixel Launcher Evolved wallpaper").apply {
             setPosition(0, 0, width, height)
@@ -399,7 +435,9 @@ internal class FocusPagePreviewSource(private val context: Context, private val 
             inner.endRecording()
         }
         val bitmap = HardwarePicture.record(width, height) { it.drawRenderNode(inner) } ?: return null
-        return BitmapDrawable(context.resources, bitmap).also { FocusPreviewModel.backdrops[offset] = it }
+        return BitmapDrawable(context.resources, bitmap).also {
+            if (picture == null) FocusPreviewModel.backdrops[offset] = it else FocusPreviewModel.pictureBackdrops[picture] = it
+        }
     }
 
     /** How far home's wallpaper is zoomed in at rest, pushed back by [depth]. */
