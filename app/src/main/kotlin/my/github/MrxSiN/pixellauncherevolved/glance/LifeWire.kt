@@ -23,6 +23,20 @@ object LifeWire {
     /** Answers [NAMES] and [LEVELS] of connected Bluetooth devices that report a battery level. */
     const val METHOD_BLUETOOTH: String = "bluetooth"
 
+    /** Where the phone is now, for a place being saved. Answers [LATITUDE] and [LONGITUDE]. */
+    const val METHOD_HERE: String = "here"
+
+    /**
+     * Extras: the circles [LATITUDES], [LONGITUDES] and [RADII] (metres). Answers [INSIDE], one
+     * per circle. With no circle it only says whether location is allowed ([GRANTED]).
+     */
+    const val METHOD_INSIDE: String = "inside"
+
+    const val LATITUDES = "latitudes"
+    const val LONGITUDES = "longitudes"
+    const val RADII = "radii"
+    const val INSIDE = "inside"
+
     const val GRANTED = "granted"
     const val ERROR = "error"
     const val NAME = "name"

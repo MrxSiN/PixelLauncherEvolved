@@ -230,6 +230,7 @@ object LauncherContracts {
         // TalkBack, home coming back, the picker, deletes, resize, widget settings: each optional
         optional(WIDGET_HOST, method("onInitializeAccessibilityNodeInfo", "android.view.accessibility.AccessibilityNodeInfo"), WIDGET_STACKS),
         optional(LAUNCHER, method("onResume"), WIDGET_STACKS),
+        optional(LAUNCHER, method("onPause"), WIDGET_STACKS),
         optional(LAUNCHER, Member.Method("completeAddAppWidget"), WIDGET_STACKS),
         optional("com.android.launcher3.popup.WorkspaceLongPressOptions", method("openWidgetPicker", CONTEXT), WIDGET_STACKS),
         optional(WORKSPACE, method("getWidgetForAppWidgetId", INT), WIDGET_STACKS),

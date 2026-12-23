@@ -75,7 +75,7 @@ internal object SettingsPages {
                 listOf(
                     WidgetStackRows.dependent(FeatureCatalog.WIDGET_STACKS_SIDEWAYS),
                     WidgetStackRows.dependent(FeatureCatalog.WIDGET_STACKS_REMEMBER),
-                    WidgetStackRows.dependent(FeatureCatalog.WIDGET_STACKS_SMART_ROTATE),
+                    WidgetStackRows.SmartRotate,
                 ),
             ),
             SettingsGroup(R.string.settings_group_widget_stacks_dots, listOf(WidgetStackRows.Indicator)),

@@ -99,6 +99,12 @@ internal class StackSwipe(
         ticker.setTimeListener { _, _, deltaMs -> step(deltaMs) }
     }
 
+    /** Told of each view parked, so its content can be read once as a baseline. */
+    var onParked: (View) -> Unit = {}
+
+    /** Whether any stack is being swiped, settling or fading. */
+    val moving: Boolean get() = dragging || springing || fading
+
     /** Member views not on the page, by item id: parked in a page's overlay, or detached. */
     private val prepared = SparseArray<View>()
 
@@ -292,7 +298,10 @@ internal class StackSwipe(
         val id = host.id.getInt(widget.tag)
         val current = WidgetStacks.graph.stackOf(id)?.takeIf { it.shownId == id } ?: return false
         if (index == current.shown || index !in current.members.indices) return false
-        if (durationScale() == 0f) return showNow(widget, current, index)
+        if (durationScale() == 0f) {
+            automatic = true
+            return showNow(widget, current, index).also { automatic = false }
+        }
         val next = park(widget, current.members[index]) ?: return false
         stack = current
         view = widget
@@ -622,13 +631,15 @@ internal class StackSwipe(
     private fun parkAround(anchor: View, stack: StackGraph.Stack) {
         val next = stack.members.getOrNull(stack.shown + 1)
         val previous = stack.members.getOrNull(stack.shown - 1)
-        // Only the two a swipe can bring in stay attached.
+        // Only the two a swipe can bring in stay attached; with new content brought forward,
+        // so does every widget that may be, as only an attached one is told of its updates.
+        fun wanted(id: Int): Boolean =
+            id == next || id == previous || (WidgetStacks.promote && StackRules.QUIET !in stack.rules[stack.indexOf(id)])
         for (i in prepared.size() - 1 downTo 0) {
             val id = prepared.keyAt(i)
-            if (id != next && id != previous && stack.indexOf(id) >= 0) unpark(id)
+            if (stack.indexOf(id) >= 0 && !wanted(id)) unpark(id)
         }
-        if (next != null) park(anchor, next)
-        if (previous != null) park(anchor, previous)
+        for (id in stack.members) if (id != stack.shownId && wanted(id)) park(anchor, id)
     }
 
     /** The view for member [id], attached and laid over [anchor]'s cells in its page's overlay, transparent. */
@@ -649,6 +660,7 @@ internal class StackSwipe(
         }
         prepared.put(id, view)
         lay(view, anchor)
+        onParked(view)
         return view
     }
 

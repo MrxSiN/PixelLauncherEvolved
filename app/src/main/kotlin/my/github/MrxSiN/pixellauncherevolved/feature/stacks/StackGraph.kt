@@ -1,5 +1,8 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.stacks
 
+import java.net.URLDecoder
+import java.net.URLEncoder
+
 /**
  * Which home screen widgets are stacked, as stored.
  *
@@ -11,65 +14,69 @@ package my.github.MrxSiN.pixellauncherevolved.feature.stacks
  * the launcher reads depends on it, so without this module those pages simply
  * appear, one widget each, and no widget is lost.
  *
- * Each member may name a part of the day ([Slot]) when Smart rotate brings it
- * forward. Item ids belong to this launcher database, so stacks never travel in
- * a backup.
+ * Each member carries a rule, the values ([StackRules]) that bring it forward
+ * when any of them holds, and may carry [StackRules.QUIET]. Item ids belong to
+ * this launcher database, so stacks never travel in a backup.
  *
- * Stored as `2;shown:id@slot,id@slot|...`; version 1 (`1;shown:id,id`, no slots)
- * still reads, with every slot empty. A value this cannot read is no stacks.
+ * Stored as `2;shown:id@slot,id@slot|...` while every rule fits one part of the
+ * day ([Slot]), else as `3;shown:id@value+value,id@|...` with each value
+ * percent encoded. Version 1 (`1;shown:id,id`, no rules) still reads. A value
+ * in a rule that this build does not know is kept and written back, and never
+ * holds. A text this cannot read is no stacks.
  */
 internal class StackGraph(val stacks: List<Stack>) {
 
-    class Stack(val members: IntArray, val shown: Int, val slots: IntArray = IntArray(members.size)) {
+    class Stack(val members: IntArray, val shown: Int, val rules: List<List<String>> = List(members.size) { emptyList() }) {
         val shownId: Int get() = members[shown]
 
         val isFull: Boolean get() = members.size >= MAX_MEMBERS
 
         fun indexOf(id: Int): Int = members.indexOf(id)
 
-        fun showing(index: Int) = Stack(members, index, slots)
+        fun showing(index: Int) = Stack(members, index, rules)
 
-        /** With [id] at the end, its slot empty. */
-        fun plus(id: Int) = Stack(members + id, shown, slots + 0)
+        /** With [id] at the end, its rule empty. */
+        fun plus(id: Int) = Stack(members + id, shown, rules + listOf(emptyList()))
 
         /** Member [from] moved to [to], the one on show still on show. */
         fun moved(from: Int, to: Int): Stack {
             val ids = members.toMutableList()
-            val parts = slots.toMutableList()
+            val parts = rules.toMutableList()
             val shownId = shownId
             ids.add(to, ids.removeAt(from))
             parts.add(to, parts.removeAt(from))
             val order = ids.toIntArray()
-            return Stack(order, order.indexOf(shownId), parts.toIntArray())
+            return Stack(order, order.indexOf(shownId), parts)
         }
 
+        /** Whether no member names a condition, so Smart rotate shares the day out in order. */
+        val isUnconditioned: Boolean get() = rules.all { rule -> rule.all { it == StackRules.QUIET } }
+
         /**
-         * The member Smart rotate brings forward in part of the day [slot]: the one set for it,
-         * or -1. With no part of the day set anywhere in the stack, the day is shared out in
-         * order instead: two widgets take morning and afternoon, then evening and night.
+         * The member that takes part of the day [slot] in a stack with no conditions: two widgets
+         * take morning and afternoon, then evening and night. -1 for no part of the day.
          */
-        fun rotateTo(slot: Int): Int {
+        fun shareOfDay(slot: Int): Int {
             if (slot !in Slot.MORNING..Slot.NIGHT) return -1
-            val set = slots.indexOf(slot)
-            if (set >= 0 || slots.any { it != Slot.NONE }) return set
             val shared = minOf(members.size, Slot.NIGHT)
             return (slot - Slot.MORNING) * shared / Slot.NIGHT
         }
 
-        fun withSlot(index: Int, slot: Int) = Stack(members, shown, slots.copyOf().also { it[index] = slot })
+        fun withRule(index: Int, rule: List<String>) =
+            Stack(members, shown, rules.toMutableList().also { it[index] = rule.distinct() })
 
         fun without(id: Int): Stack? {
             val at = indexOf(id)
             if (at < 0) return this
             val left = members.filterIndexed { i, _ -> i != at }.toIntArray()
             if (left.size < 2) return null
-            val parts = slots.filterIndexed { i, _ -> i != at }.toIntArray()
+            val parts = rules.filterIndexed { i, _ -> i != at }
             val current = shownId
             return Stack(left, left.indexOf(if (current == id) left[0] else current).coerceAtLeast(0), parts)
         }
     }
 
-    /** Parts of the day Smart rotate knows; [NONE] is a member it never brings forward. */
+    /** The parts of the day as version 2 numbers them; [NONE] is a member with no rule. */
     object Slot {
         const val NONE = 0
         const val MORNING = 1
@@ -89,8 +96,15 @@ internal class StackGraph(val stacks: List<Stack>) {
     /** Where one item is, as validation needs it; null for an item that is not a home screen widget. */
     class Placement(val screen: Int, val aloneOnScreen: Boolean)
 
-    fun format(): String = VERSION + ";" + stacks.joinToString("|") { stack ->
-        "${stack.shown}:" + stack.members.indices.joinToString(",") { "${stack.members[it]}@${stack.slots[it]}" }
+    /** Version 2 while it can say everything, so an earlier build still reads it; else version 3. */
+    fun format(): String {
+        val version = if (stacks.all { stack -> stack.rules.all { slotOf(it) >= 0 } }) VERSION_2 else VERSION_3
+        return version + ";" + stacks.joinToString("|") { stack ->
+            "${stack.shown}:" + stack.members.indices.joinToString(",") { i ->
+                val rule = stack.rules[i]
+                "${stack.members[i]}@" + if (version == VERSION_2) slotOf(rule).toString() else rule.joinToString("+", transform = ::encode)
+            }
+        }
     }
 
     /** Whether [other] stores exactly as this does (same text from [format]), without formatting either. */
@@ -101,7 +115,7 @@ internal class StackGraph(val stacks: List<Stack>) {
         for (i in mine.indices) {
             val a = mine[i]
             val b = theirs[i]
-            if (a.shown != b.shown || !a.members.contentEquals(b.members) || !a.slots.contentEquals(b.slots)) return false
+            if (a.shown != b.shown || !a.members.contentEquals(b.members) || a.rules != b.rules) return false
         }
         return true
     }
@@ -134,7 +148,7 @@ internal class StackGraph(val stacks: List<Stack>) {
             val shownAt = placement(shownId)
             if (shownAt == null || !seen.add(shownId)) continue
             val members = ArrayList<Int>(stack.members.size)
-            val parts = ArrayList<Int>(stack.members.size)
+            val parts = ArrayList<List<String>>(stack.members.size)
             val screens = ArrayList<Int>(stack.members.size)
             var shown = -1
             for ((index, id) in stack.members.withIndex()) {
@@ -142,21 +156,21 @@ internal class StackGraph(val stacks: List<Stack>) {
                 if (id == shownId) {
                     shown = members.size
                     members += id
-                    parts += stack.slots[index]
+                    parts += stack.rules[index]
                     continue
                 }
                 val at = placement(id) ?: continue
                 if (!at.aloneOnScreen || at.screen == shownAt.screen || at.screen in hidden || at.screen in screens) continue
                 if (!seen.add(id)) continue
                 members += id
-                parts += stack.slots[index]
+                parts += stack.rules[index]
                 screens += at.screen
             }
             if (members.size < 2 || shown < 0) {
                 seen.removeAll(members.toSet())
                 continue
             }
-            kept += Stack(members.toIntArray(), shown, parts.toIntArray())
+            kept += Stack(members.toIntArray(), shown, parts)
             hidden += screens
             anchors += shownId
         }
@@ -166,7 +180,8 @@ internal class StackGraph(val stacks: List<Stack>) {
     class Resolved(val graph: StackGraph, val hiddenScreens: IntArray, val anchors: IntArray)
 
     companion object {
-        const val VERSION = "2"
+        const val VERSION_3 = "3"
+        const val VERSION_2 = "2"
         private const val VERSION_1 = "1"
 
         /** As on iOS: more than this and a stack stops being quicker than a page. */
@@ -178,19 +193,36 @@ internal class StackGraph(val stacks: List<Stack>) {
             if (stored.isNullOrEmpty()) return EMPTY
             val version = stored.substringBefore(';')
             val body = stored.substringAfter(';', "")
-            if ((version != VERSION && version != VERSION_1) || body.isEmpty()) return EMPTY
+            if ((version != VERSION_3 && version != VERSION_2 && version != VERSION_1) || body.isEmpty()) return EMPTY
             return StackGraph(body.split('|').mapNotNull { entry ->
                 val shown = entry.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
                 val ids = ArrayList<Int>()
-                val parts = ArrayList<Int>()
+                val rules = ArrayList<List<String>>()
                 for (token in entry.substringAfter(':', "").split(',')) {
                     val id = token.substringBefore('@').toIntOrNull() ?: continue
                     if (id in ids) continue
                     ids += id
-                    parts += (token.substringAfter('@', "0").toIntOrNull() ?: 0).takeIf { it in Slot.NONE..Slot.NIGHT } ?: 0
+                    val rule = token.substringAfter('@', "")
+                    rules += if (version == VERSION_3) {
+                        rule.split('+').filter { it.isNotEmpty() }.map(::decode).distinct()
+                    } else {
+                        listOfNotNull(StackRules.PARTS.getOrNull((rule.toIntOrNull() ?: 0) - 1))
+                    }
                 }
-                if (ids.size < 2 || shown !in ids.indices) null else Stack(ids.toIntArray(), shown, parts.toIntArray())
+                if (ids.size < 2 || shown !in ids.indices) null else Stack(ids.toIntArray(), shown, rules)
             })
         }
+
+        /** The version 2 slot that says [rule] exactly, or -1 when none does. */
+        private fun slotOf(rule: List<String>): Int = when (rule.size) {
+            0 -> Slot.NONE
+            1 -> StackRules.PARTS.indexOf(rule[0]).let { if (it < 0) -1 else it + 1 }
+            else -> -1
+        }
+
+        /** Percent encoded, so a Mode's id can hold any of the separators. */
+        private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+        private fun decode(value: String): String = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
     }
 }

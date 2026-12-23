@@ -153,8 +153,11 @@ object Settings {
     /** Off: a stack shows its first widget again each time home comes back. */
     val WIDGET_STACKS_REMEMBER = BoolSetting("home_widget_stacks_remember", default = true)
 
-    /** Bring forward the widget a person set for the part of the day, as home comes back. */
+    /** Bring forward the widget a person chose for what is happening: a time, the phone's state, a Mode or a place. */
     val WIDGET_STACKS_SMART_ROTATE = BoolSetting("home_widget_stacks_smart_rotate", default = false)
+
+    /** Bring forward a waiting widget whose content changed. */
+    val WIDGET_STACKS_PROMOTE = BoolSetting("home_widget_stacks_promote", default = false)
 
     /** The dots beside a stack: 0 quiet at rest, 1 always full, 2 only while swiping. */
     val WIDGET_STACKS_INDICATOR = IntSetting("home_widget_stacks_indicator", default = 0, range = 0..2)

@@ -57,6 +57,7 @@ object SettingsBackupFormat {
         "widgetStacksSideways" to Settings.WIDGET_STACKS_SIDEWAYS,
         "widgetStacksRemember" to Settings.WIDGET_STACKS_REMEMBER,
         "widgetStacksSmartRotate" to Settings.WIDGET_STACKS_SMART_ROTATE,
+        "widgetStacksPromote" to Settings.WIDGET_STACKS_PROMOTE,
         "doubleTapToSleep" to Settings.HOME_DOUBLE_TAP_TO_SLEEP,
         "statusBarDoubleTapToSleep" to Settings.STATUS_BAR_DOUBLE_TAP_TO_SLEEP,
         "searchBarOpensAppSearch" to Settings.HOME_SEARCH_OPENS_DRAWER,

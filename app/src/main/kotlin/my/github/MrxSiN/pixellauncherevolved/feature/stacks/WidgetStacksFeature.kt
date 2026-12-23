@@ -14,7 +14,6 @@ import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
-import java.util.Calendar
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
@@ -35,7 +34,8 @@ import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
  * PopupContainer.showComposePopup(int, List<PopupItem>)                a widget's long-press menu
  * StringContainer$ResourceString.getText(Composer)                     the menu draws only launcher strings
  * LauncherAppWidgetHostView.onInitializeAccessibilityNodeInfo; View.performAccessibilityAction
- * Launcher.onResume                                                    home is back: Smart rotate, Remember
+ * Launcher.onResume, onPause                                           home is back: Smart rotate, Remember
+ * AppWidgetHostView.updateAppWidget(RemoteViews), viewDataChanged(int)  Bring forward new content
  * Launcher.completeAddAppWidget(int, ItemInfo, AppWidgetHostView, ..., needsConfigure, ...) a widget from the picker is on a page
  * ItemDeleteHandler.completeDelete(ItemInfo, String)                   a delete is final
  * ResizeManager.beginResizeSession / runAtomicResizeSession / finish   resizing a stack
@@ -58,6 +58,8 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private var indicators: StackIndicators? = null
+    private var smart: StackSmart? = null
+    private var content: StackContent? = null
 
     /** The launcher on show, held weakly, for settings' Restore standalone widgets. */
     @Volatile
@@ -70,12 +72,31 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
         val indicators = StackIndicators().also { indicators = it }
         val swipe = StackSwipe(host, context.logger, indicators)
         val actions = StackActions(host, swipe, context.logger, context.classLoader)
-        val dialogs = StackDialogs(host, swipe, actions, strings, context.logger)
+        val modulePackage = context.xposed.moduleApplicationInfo.packageName
+        val dialogs = StackDialogs(host, swipe, actions, strings, context.logger) { anchor, member ->
+            SmartRotateScreen.open(anchor.context, strings, modulePackage, context.logger, member)
+        }
+        val smart = StackSmart(context.appContext, prefs, modulePackage, main, host, swipe, actions, context.logger) { current?.get() }
+            .also { this.smart = it }
+        val content = StackContent(main, context.logger, { idOf(host, it) }, smart::newContent).also { this.content = it }
+        swipe.onParked = content::changed
 
         WidgetStacks.enabled = { context.settings[toggle] }
         readChoices(context)
-        WidgetStacks.onBound = swipe::forgetViews
+        WidgetStacks.onBound = {
+            swipe.forgetViews()
+            content.forget()
+            // After the bind has worked out its stacks.
+            main.post { smart.refresh() }
+        }
         WidgetStacks.preferences = prefs
+        val widgets = android.appwidget.AppWidgetManager.getInstance(context.appContext)
+        WidgetStacks.member = { id ->
+            current?.get()?.let { launcher -> host.modelItem(launcher, id) }?.let { item ->
+                val info = host.appWidgetId(item)?.let(widgets::getAppWidgetInfo)
+                WidgetStacks.Member(id, info, host.spanX.getInt(item), host.spanY.getInt(item))
+            }
+        }
         WidgetStacks.describe = { label, at, of -> strings.getString(R.string.widget_stacks_a11y, label, at, of) }
         WidgetStacks.restoreAll = {
             val launcher = current?.get()
@@ -107,7 +128,9 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
         installMenu(context, host, dialogs, strings)
         isolated(context, "dropping a widget on another") { StackDrop.install(context, host, actions) }
         isolated(context, "TalkBack actions") { installAccessibility(context, host, hostView, swipe, dialogs, strings) }
-        isolated(context, "Smart rotate and Remember last widget") { installHome(context, host, swipe, actions) }
+        smart.start()
+        isolated(context, "Smart rotate and Remember last widget") { installHome(context, smart) }
+        isolated(context, "bringing forward new content") { installContent(context, content) }
         isolated(context, "adding from the widget picker") { installPicker(context, actions) }
         isolated(context, "keeping a stack when its widget is removed") { installDelete(context, actions) }
         isolated(context, "resizing a stack") { installResize(context, host, swipe, actions) }
@@ -119,16 +142,26 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
         when (key) {
             toggle.key -> {
                 WidgetStacks.on = preferences.getBoolean(key, toggle.default)
-                main.post { ModeOverrides.rebindWorkspace?.invoke() }
+                main.post {
+                    ModeOverrides.rebindWorkspace?.invoke()
+                    smart?.refresh()
+                }
             }
-            Settings.WIDGET_STACKS_SIDEWAYS.key, Settings.WIDGET_STACKS_REMEMBER.key,
+            WidgetStacks.KEY, StackPlaces.KEY -> main.post { smart?.refresh() }
+            Settings.WIDGET_STACKS_SIDEWAYS.key, Settings.WIDGET_STACKS_REMEMBER.key, Settings.WIDGET_STACKS_PROMOTE.key,
             Settings.WIDGET_STACKS_SMART_ROTATE.key, Settings.WIDGET_STACKS_INDICATOR.key -> {
+                WidgetStacks.promote =
+                    preferences.getBoolean(Settings.WIDGET_STACKS_PROMOTE.key, Settings.WIDGET_STACKS_PROMOTE.default)
                 WidgetStacks.sideways = preferences.getBoolean(Settings.WIDGET_STACKS_SIDEWAYS.key, Settings.WIDGET_STACKS_SIDEWAYS.default)
                 WidgetStacks.remember = preferences.getBoolean(Settings.WIDGET_STACKS_REMEMBER.key, Settings.WIDGET_STACKS_REMEMBER.default)
                 WidgetStacks.smartRotate =
                     preferences.getBoolean(Settings.WIDGET_STACKS_SMART_ROTATE.key, Settings.WIDGET_STACKS_SMART_ROTATE.default)
                 WidgetStacks.indicatorMode = preferences.getInt(Settings.WIDGET_STACKS_INDICATOR.key, Settings.WIDGET_STACKS_INDICATOR.default)
-                main.post { indicators?.restAll() }
+                main.post {
+                    indicators?.restAll()
+                    if (!WidgetStacks.promote) content?.forget()
+                    smart?.refresh()
+                }
             }
         }
     }
@@ -138,6 +171,7 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
         WidgetStacks.sideways = context.settings[Settings.WIDGET_STACKS_SIDEWAYS]
         WidgetStacks.remember = context.settings[Settings.WIDGET_STACKS_REMEMBER]
         WidgetStacks.smartRotate = context.settings[Settings.WIDGET_STACKS_SMART_ROTATE]
+        WidgetStacks.promote = context.settings[Settings.WIDGET_STACKS_PROMOTE]
         WidgetStacks.indicatorMode = context.settings[Settings.WIDGET_STACKS_INDICATOR]
     }
 
@@ -269,32 +303,35 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
     }
 
     /**
-     * Each time home comes back: Smart rotate brings forward the widget set for the
-     * part of the day, unless the person chose one in the last [CHOSEN_GRACE_MS]; with
-     * Remember last widget off, a stack goes back to its first widget. Nothing runs at
-     * any other time, so a stack never changes while it is being looked at.
+     * Each time home comes back, [StackSmart] turns the stacks that should turn; while home stays
+     * showing it also does so when a condition a rule names changes.
      */
-    private fun installHome(context: FeatureContext, host: StackHost, swipe: StackSwipe, actions: StackActions) {
+    private fun installHome(context: FeatureContext, smart: StackSmart) {
         val launcherClass = requireNotNull(context.findClass(LAUNCHER))
         context.hookAfter(launcherClass, "onResume") { launcher, _ ->
             if (launcher == null) return@hookAfter
             current = WeakReference(launcher)
-            if (!WidgetStacks.on || WidgetStacks.anchors.isEmpty() || (WidgetStacks.remember && !WidgetStacks.smartRotate)) return@hookAfter
-            main.post { runCatching { homeBack(host, swipe, actions, launcher) } }
+            smart.resumed = true
+            if (!WidgetStacks.on || WidgetStacks.anchors.isEmpty()) return@hookAfter
+            if (WidgetStacks.remember && !WidgetStacks.smartRotate && !WidgetStacks.promote) return@hookAfter
+            main.post { smart.homeBack() }
         }
+        context.hookAfter(launcherClass, "onPause") { _, _ -> smart.resumed = false }
     }
 
-    private fun homeBack(host: StackHost, swipe: StackSwipe, actions: StackActions, launcher: Any) {
-        val slot = StackGraph.Slot.at(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-        for (stack in WidgetStacks.graph.stacks) {
-            val anchor = actions.viewOf(launcher, stack.shownId) ?: continue
-            if (swipe.isBusy(anchor)) continue
-            val since = WidgetStacks.sinceChosen(stack)
-            var target = -1
-            if (WidgetStacks.smartRotate && since > CHOSEN_GRACE_MS) target = stack.rotateTo(slot)
-            if (target < 0 && !WidgetStacks.remember && since > RECENT_MS) target = 0
-            if (target >= 0 && target != stack.shown) swipe.fadeTo(anchor, target)
+    /** Every update a widget view takes in, for Bring forward new content; off it costs one field read. */
+    private fun installContent(context: FeatureContext, content: StackContent) {
+        fun watch(method: java.lang.reflect.Method) {
+            context.xposed.hook(method).intercept { chain ->
+                val result = chain.proceed()
+                if (WidgetStacks.promote) runCatching { content.changed(chain.thisObject as View) }
+                result
+            }
         }
+        val hostView = android.appwidget.AppWidgetHostView::class.java
+        watch(hostView.getMethod("updateAppWidget", android.widget.RemoteViews::class.java))
+        // A list widget's data changing, which brings no new RemoteViews.
+        Reflect.declared(hostView, "viewDataChanged") { it.parameterTypes.size == 1 }?.let(::watch)
     }
 
     /** A widget picked in the launcher's picker for a stack joins it once the launcher has put it on a page. */
@@ -400,6 +437,12 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
         swipe.onAnchorAdded(anchor)
     }
 
+    /** The item id a widget view is for, or 0. */
+    private fun idOf(host: StackHost, view: View): Int {
+        val tag = view.tag ?: return 0
+        return if (host.id.declaringClass.isInstance(tag)) host.id.getInt(tag) else 0
+    }
+
     private fun isAnchor(host: StackHost, view: View): Boolean {
         val tag = view.tag ?: return false
         return host.id.declaringClass.isInstance(tag) && WidgetStacks.isAnchor(host.id.getInt(tag))
@@ -449,11 +492,6 @@ class WidgetStacksFeature : ToggleFeature(Settings.WIDGET_STACKS), SharedPrefere
         const val ACTION_PREVIOUS = 0x7e570002
         const val ACTION_EDIT = 0x7e570003
 
-        /** Smart rotate leaves a stack alone this long after the person chose its widget. */
-        const val CHOSEN_GRACE_MS = 2 * 60 * 60 * 1000L
-
-        /** A widget chosen this recently is not taken back to the first one. */
-        const val RECENT_MS = 60 * 1000L
         const val MAIN_WAIT_S = 5L
     }
 }

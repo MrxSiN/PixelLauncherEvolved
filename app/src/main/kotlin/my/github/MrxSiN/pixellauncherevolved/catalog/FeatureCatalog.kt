@@ -65,6 +65,11 @@ object FeatureCatalog {
         titleRes = R.string.feature_widget_stacks_smart_rotate_title,
         summaryRes = R.string.feature_widget_stacks_smart_rotate_summary,
     )
+    val WIDGET_STACKS_PROMOTE = CatalogEntry(
+        setting = Settings.WIDGET_STACKS_PROMOTE,
+        titleRes = R.string.feature_widget_stacks_promote_title,
+        summaryRes = R.string.feature_widget_stacks_promote_summary,
+    )
     val DOUBLE_TAP_TO_SLEEP = CatalogEntry(
         setting = Settings.HOME_DOUBLE_TAP_TO_SLEEP,
         titleRes = R.string.feature_home_double_tap_to_sleep_title,
@@ -175,6 +180,7 @@ object FeatureCatalog {
         WIDGET_STACKS_SIDEWAYS,
         WIDGET_STACKS_REMEMBER,
         WIDGET_STACKS_SMART_ROTATE,
+        WIDGET_STACKS_PROMOTE,
         DOUBLE_TAP_TO_SLEEP,
         STATUS_BAR_DOUBLE_TAP_TO_SLEEP,
         SEARCH_OPENS_DRAWER,

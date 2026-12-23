@@ -100,6 +100,13 @@ object ModeOverrides {
     @Volatile
     private var active: Map<String, Long> = emptyMap()
 
+    /** The Modes that were on at the last read, for what follows Modes without being one of these settings. */
+    val activeModes: Set<String> get() = active.keys
+
+    /** Told on any thread when [activeModes] changes. */
+    @Volatile
+    var onActiveChanged: (() -> Unit)? = null
+
     /** Told on any thread when [shade] changes, so the home state can be applied again. */
     @Volatile
     var onShadeChanged: (() -> Unit)? = null
@@ -117,8 +124,10 @@ object ModeOverrides {
     var onIconsChanged: (() -> Unit)? = null
 
     fun update(preferences: SharedPreferences, active: Map<String, Long>) {
+        val changed = active.keys != this.active.keys
         this.active = active
         recompute(preferences, saved = false)
+        if (changed) onActiveChanged?.invoke()
     }
 
     /** After a Mode's settings are saved ([saved]): it may now change something, or nothing. */
