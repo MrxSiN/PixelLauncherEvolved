@@ -80,7 +80,7 @@ internal class PageWallpaperHome(
     private val attachOnDraw = object : ViewTreeObserver.OnPreDrawListener {
         override fun onPreDraw(): Boolean {
             decor.viewTreeObserver.removeOnPreDrawListener(this)
-            guarded { decor.rootSurfaceControl?.let { layers?.attach(it) } }
+            guarded { layers?.attach(decor) }
             return true
         }
     }

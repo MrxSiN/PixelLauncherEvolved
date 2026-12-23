@@ -2,8 +2,8 @@ package my.github.MrxSiN.pixellauncherevolved.feature.wallpaper
 
 import android.graphics.Bitmap
 import android.hardware.HardwareBuffer
-import android.view.AttachedSurfaceControl
 import android.view.SurfaceControl
+import android.view.View
 
 /** A picture ready to put on a layer: its buffer is wrapped once, so showing it allocates nothing. */
 internal class LayerPicture(private val bitmap: Bitmap) {
@@ -49,13 +49,12 @@ internal class PageWallpaperLayers {
 
     fun holds(picture: LayerPicture): Boolean = lower.picture === picture || upper.picture === picture
 
-    /** Puts both layers under [window]'s surface as it is now; asked again whenever that surface may be new. */
-    fun attach(window: AttachedSurfaceControl) {
-        for (layer in arrayOf(lower, upper)) {
-            val reparent = window.buildReparentTransaction(layer.surface) ?: return
-            reparent.setLayer(layer.surface, layer.z)
-            window.applyTransactionOnDraw(reparent)
-        }
+    /** Puts both layers under [view]'s window surface as it is now; asked again whenever that surface may be new. */
+    fun attach(view: View) {
+        val window = WindowSurface.of(view) ?: return
+        val reparent = SurfaceControl.Transaction()
+        for (layer in arrayOf(lower, upper)) reparent.reparent(layer.surface, window).setLayer(layer.surface, layer.z)
+        view.rootSurfaceControl?.applyTransactionOnDraw(reparent) ?: reparent.apply()
     }
 
     fun show(

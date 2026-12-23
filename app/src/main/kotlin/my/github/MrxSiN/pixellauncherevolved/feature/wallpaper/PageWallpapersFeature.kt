@@ -41,12 +41,14 @@ import my.github.MrxSiN.pixellauncherevolved.wallpaper.WallpaperSpec
  * window surface may be new, and the preference file says when an assignment
  * changed.
  */
-class PageWallpapersFeature : ToggleFeature(Settings.HOME_PAGE_WALLPAPERS) {
+class PageWallpapersFeature : ToggleFeature(Settings.HOME_PAGE_WALLPAPERS), SharedPreferences.OnSharedPreferenceChangeListener {
 
     override val compatibility = CompatibilityFeature.PAGE_WALLPAPERS
 
-    /** Kept while the feature is: the preference file holds its listeners weakly. */
-    private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Reads the assignments again, once however many of them changed together. */
+    private var reload: Runnable? = null
 
     /** Is anything assigned? The one thing the scroll hook asks first. */
     @Volatile
@@ -76,23 +78,28 @@ class PageWallpapersFeature : ToggleFeature(Settings.HOME_PAGE_WALLPAPERS) {
         }
 
         val preferences = LauncherSettings.preferences(context.appContext)
-        val main = Handler(Looper.getMainLooper())
-        val reload = Runnable {
+        reload = Runnable {
             runCatching { reload(context, preferences) }
                 .onFailure { context.logger.warn("The home screen wallpapers could not be read", it) }
         }
-        fun reloadSoon() {
-            main.removeCallbacks(reload)
-            main.post(reload)
-        }
-        listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == toggle.key || WATCHED.any(key::startsWith)) reloadSoon()
-        }.also(preferences::registerOnSharedPreferenceChangeListener)
+        // This feature itself, which its hook keeps: the preference file holds its listeners weakly,
+        // and a listener only kept in a field nothing reads is dropped by R8.
+        preferences.registerOnSharedPreferenceChangeListener(this)
         ModeOverrides.onWallpaperChanged = ::reloadSoon
 
         watch(application, launcher, workspaceField, screenIdAt, context)
         reloadSoon()
         context.logger.info("Home screen wallpapers ready")
+    }
+
+    override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
+        if (key == null || key == toggle.key || WATCHED.any(key::startsWith)) reloadSoon()
+    }
+
+    private fun reloadSoon() {
+        val reload = reload ?: return
+        main.removeCallbacks(reload)
+        main.post(reload)
     }
 
     private fun reload(context: FeatureContext, preferences: SharedPreferences) {
