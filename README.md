@@ -35,7 +35,9 @@ There is no separate app: every option sits in the launcher's own settings, draw
   a Demo to try them. Drag cards before or after Pixel's own. On every home screen, or per Mode. Touch and hold At a Glance → **Customize**.
 - **Home screens per Mode**: Bedtime, Driving, Work… each gets its own home screens, plus hidden
   apps, icon pack, blur, tint and At a Glance while it's on. **Reorder home screens** by dragging.
-- **Widget stacks**: several widgets in one place; swipe to switch, smart rotate by time of day.
+- **Widget stacks**: several widgets in one place; swipe to switch, smart rotate by time, music,
+  battery, Mode or place, and new content brought forward.
+- **Wallpapers**: a picture of its own for each home screen or Mode.
 - **Dock**: hide it or choose how many icons. **Blur wallpaper**, **double tap to sleep** (home or status bar).
 
 **Wallpaper & style**
@@ -54,7 +56,8 @@ There is no separate app: every option sits in the launcher's own settings, draw
   Overview only, full tablet).
 
 **Safety**
-- **Safe Mode** after a crash loop, **layout recovery**, **backup and restore** of every setting,
+- **Safe Mode** after a crash loop, **layout recovery**, **backup and restore** of every setting
+  or only some, **presets** to share,
   **compatibility & diagnostics**, and an **update check** (Advanced; on by default).
 
 ## Requirements

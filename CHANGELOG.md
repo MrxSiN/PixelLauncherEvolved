@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
+  now come forward for a time you set, music, headphones, charging, low battery and the other phone
+  states, a Mode, or a place. Its new page shows each stack as a deck of cards; tap what is
+  happening and the deck shows which widget would come forward, and why. When the reason ends, the
+  widget it replaced comes back. After you choose a widget yourself, a condition already holding waits
+  two hours, and one that starts later may rotate at once. Stacks set up before keep their times.
+- **Widget stacks: Bring forward new content** (off by default). A waiting widget comes forward for up
+  to half an hour when its text changes. Any widget can be left out.
+- **Places** need the module app's Location permission, all the time, asked for only when you add a
+  place. Places stay on the phone and are in no backup or preset.
+- **A wallpaper per home screen or Mode** (off by default). Pick a picture for any home screen or Mode,
+  move, zoom and dim it, or use it everywhere. The launcher draws it behind your icons, so the lock
+  screen, the system wallpaper and the system's colours stay as they are. Pictures are not in backups.
+- **Presets**: save some of your settings under a name, apply them later, and share them as a file or a
+  code. A preset leaves out per-Mode settings and your own At a Glance details; parts that name your
+  apps are left out unless you choose them.
+- **Restore only what you want**: opening a backup or preset shows what each part would change and
+  lets you pick. **Undo last change** puts the settings back as they were. The launcher restarts
+  only when the layout mode changes.
 - **Drag selected apps to the Home screen**, and selection mode now moves: the bar springs in, rings
   spread from the first pick, the picked icons pile up in the bar and the count rolls. Long-press a
   picked app (or the pile) and drag: the one under your finger lands where you drop it, the others
