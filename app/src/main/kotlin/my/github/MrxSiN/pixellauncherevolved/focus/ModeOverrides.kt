@@ -3,6 +3,7 @@ package my.github.MrxSiN.pixellauncherevolved.focus
 import android.content.SharedPreferences
 
 import my.github.MrxSiN.pixellauncherevolved.labels.AppLabels
+import my.github.MrxSiN.pixellauncherevolved.wallpaper.PageWallpaperStore
 
 /**
  * What the Modes that are on change besides their pages: hidden apps, search
@@ -53,6 +54,15 @@ object ModeOverrides {
     var drawerOrganizationMode: String? = null
         private set
 
+    /** The winning Mode's own wallpaper ([PageWallpaperStore.MODE]) as stored, or null for none. */
+    @Volatile
+    var wallpaper: String? = null
+        private set
+
+    /** Told on any thread when [wallpaper] changes, so the picture can cross-fade. */
+    @Volatile
+    var onWallpaperChanged: (() -> Unit)? = null
+
     /** The winning Mode's wallpaper blur in percent ([BLUR_KEY]), 0 for none, or null to follow the everywhere setting. */
     @Volatile
     var blur: Int? = null
@@ -100,6 +110,13 @@ object ModeOverrides {
     @Volatile
     private var active: Map<String, Long> = emptyMap()
 
+    /** The Modes that were on at the last read, for what follows Modes without being one of these settings. */
+    val activeModes: Set<String> get() = active.keys
+
+    /** Told on any thread when [activeModes] changes. */
+    @Volatile
+    var onActiveChanged: (() -> Unit)? = null
+
     /** Told on any thread when [shade] changes, so the home state can be applied again. */
     @Volatile
     var onShadeChanged: (() -> Unit)? = null
@@ -117,8 +134,10 @@ object ModeOverrides {
     var onIconsChanged: (() -> Unit)? = null
 
     fun update(preferences: SharedPreferences, active: Map<String, Long>) {
+        val changed = active.keys != this.active.keys
         this.active = active
         recompute(preferences, saved = false)
+        if (changed) onActiveChanged?.invoke()
     }
 
     /** After a Mode's settings are saved ([saved]): it may now change something, or nothing. */
@@ -134,6 +153,12 @@ object ModeOverrides {
         if (pack != iconPack) {
             iconPack = pack
             onIconsChanged?.invoke()
+        }
+
+        val wallpaperNow = winner(PageWallpaperStore.MODE)?.let { all[PageWallpaperStore.MODE + it] as? String }
+        if (wallpaperNow != wallpaper) {
+            wallpaper = wallpaperNow
+            onWallpaperChanged?.invoke()
         }
 
         val blurNow = winner(BLUR_KEY)?.let { (all[BLUR_KEY + it] as? String)?.toIntOrNull()?.coerceIn(0, 100) }

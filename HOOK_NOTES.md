@@ -3730,3 +3730,52 @@ Replaces the module app's `VisualizerService` and `Visualizer(0)` described abov
 - MEASURED (`dumpsys gfxinfo`, one run of about 4 s each): Bloom 0 late of 263 frames, p99 6 ms; Spectrum 0 of 257,
   6 ms; Circular bars 0 of 268, 7 ms.
 - NOT RUN: Pixel 8 Pro, dark text on a light wallpaper, animations off, allocation counts (none by reading the code).
+
+### Charging power: now, peak, charger (2026-12-23)
+
+Three numbers that differ. MEASURED on a Pixel 8 Pro charging over USB at 62 % (one sitting, six samples):
+`max_charging_current` times `max_charging_voltage` from the battery broadcast is 3.0 A at 5.0 V, 15.0 W,
+and never moved; the USB port's own reading (`/sys/class/power_supply/usb`, root only) is about 2.1 A at
+4.6 V, 9.8 W; `BATTERY_PROPERTY_CURRENT_AVERAGE` times `EXTRA_VOLTAGE` is about 2.05 A at 4.19 V, 8.6 W.
+So the first is the charger's limit and only the last is what the battery gets. `SystemMeter` keeps the
+highest of the last since plugging in, sampled while the screen is on, and leaves out the first 20 s
+after a plug-in: the average still holds the discharge then, and its sign cannot be trusted.
+
+## Smart rotate, a wallpaper per screen, presets (EXECUTED 2026-12-23 on the Pixel 11 Pro, CP4A.261205.008.B2, launcher 907)
+
+### Layers behind the launcher's content
+
+`AttachedSurfaceControl.buildReparentTransaction` puts a layer under the window's `Bounds for - ...`
+layer. That layer is over what the window draws, so a child of it covers the icons even with a negative
+layer. `ViewRootImpl.getSurfaceControl()` (`VRI-...` in SurfaceFlinger) is the window's own surface: a
+child with a negative layer there is behind the icons and over the system wallpaper. `WindowSurface`
+reads it; the home preview's blur uses the same.
+
+### Gotcha: a preference listener R8 drops
+
+`SharedPreferences` holds its listeners weakly. A listener kept only in a field that nothing reads is
+gone from the release build, because R8 removes the field. The feature object, which its hook keeps,
+is the listener itself.
+
+### Gotcha: `resources` inside `View.apply { }`
+
+It is the view's (the launcher's) resources, not the module's, and the module's ids are not in it.
+
+### Checked on the device
+
+- Smart rotate: a charging rule came forward when plugged in (simulated with `dumpsys battery`) and went
+  back when unplugged; a Mode rule came forward with its Mode on; no rotation with a long-press menu open.
+- Bring forward new content: a player's widget came forward on the next track.
+- Wallpapers: picture behind the icons, blurred when Blur wallpaper is on, cross-fading between pages with
+  and without a picture; app drawer, Overview, opening and leaving an app, light and dark theme; a Mode's
+  picture; Adjust with sliders; Use everywhere and Remove, each with Undo; on, off and every change applied
+  without a restart.
+- Presets: save, compare, apply, undo, copy the code and add from it. Restore: a file that equals the
+  settings says so; one part of a file with two changes changed only that part.
+- Compatibility report: no fallback. Font at 150 % with animations off.
+
+### NOT RUN
+
+Places and the location permission, the music and headphones conditions, no rotation while dragging or
+resizing, reordering home screens with pictures set, sharing a preset to another app or as a file,
+TalkBack and right-to-left layouts, any Pixel other than the 11 Pro.

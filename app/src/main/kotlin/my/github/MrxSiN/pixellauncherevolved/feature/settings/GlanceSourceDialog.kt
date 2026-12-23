@@ -370,7 +370,7 @@ internal object GlanceSourceDialog {
      * A custom time: two big time buttons (each opens the clock picker) and the days of the week as
      * round toggles, with Weekdays, Weekends and Every day as shortcuts. Done hands back the value.
      */
-    private fun editCustomTime(ui: GlanceUi, current: String?, onDone: (String) -> Unit) {
+    fun editCustomTime(ui: GlanceUi, current: String?, onDone: (String) -> Unit) {
         val context = ui.context
         val packed = GlanceWhen.parseCustom(current)
         var start = if (packed >= 0) GlanceWhen.customStart(packed) else DEFAULT_START

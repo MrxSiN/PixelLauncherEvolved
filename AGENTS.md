@@ -100,6 +100,11 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
     (the moving wallpaper layers only, no clock shift), and for app drawer organization: manual
     folders, smart categories from the Android app category, custom tabs, sorting, folder appearance,
     per-Mode folders and categories, search inside folders, and backup/restore of all of it.
+  - 2026-12-23 (stacks, wallpapers, presets): Kotlin for context-aware widget stack rotation (music,
+    battery, headphones, Mode, time, place) and bringing forward widgets whose content changed; for a
+    wallpaper per home screen or Mode, drawn by the launcher behind its icons, never written to the
+    system wallpaper; and for shareable presets and selective restore. Places use the module app's
+    location permission, asked for only when a person adds a place. All of it is off by default.
 - Every other rule in this file still applies to XAX code: behavior parity, failure isolation,
   hot-path invariants and measurement.
 

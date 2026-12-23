@@ -45,6 +45,11 @@ internal object SystemMeter {
     @Volatile var tenths = SystemLogic.UNKNOWN; private set
     /** Signed as the device reports it; see [SystemLogic.milliwatts]. */
     @Volatile var microamps = SystemLogic.UNKNOWN; private set
+    /**
+     * The most power into the battery seen since plugging in (or since this began to watch), in
+     * milliwatts. Seen, so only while the screen was on.
+     */
+    @Volatile var peakMilliwatts = SystemLogic.UNKNOWN; private set
     /** The charger's agreed maximum current (µA) and voltage (µV), from the broadcast; 0 when it gives none. */
     @Volatile var maxMicroamps = 0; private set
     @Volatile var maxMicrovolts = 0; private set
@@ -87,8 +92,13 @@ internal object SystemMeter {
             val now = current?.takeIf { it != Int.MIN_VALUE } ?: SystemLogic.UNKNOWN
             // Rounded to the minute so the shown "full by" time does not wobble every sample.
             val full = if (remaining > 0) (System.currentTimeMillis() + remaining) / 60_000L * 60_000L else 0L
-            if (now != microamps || full != fullAt) {
+            // Just after plugging in, the average still holds what the phone was using, with its sign unknown.
+            val settled = SystemClock.elapsedRealtime() - sessionStart >= SETTLE_MILLIS
+            // UNKNOWN is the smallest Int, so it never beats a reading.
+            val peak = if (charging && settled) maxOf(peakMilliwatts, SystemLogic.milliwatts(now, millivolts)) else peakMilliwatts
+            if (now != microamps || full != fullAt || peak != peakMilliwatts) {
                 microamps = now
+                peakMilliwatts = peak
                 fullAt = full
                 notifyUsers()
             }
@@ -162,8 +172,10 @@ internal object SystemMeter {
         maxMicroamps = 0
         maxMicrovolts = 0
         microamps = SystemLogic.UNKNOWN
+        peakMilliwatts = SystemLogic.UNKNOWN
         fullAt = 0L
         sessionLevel = -1
+        sessionStart = 0L
     }
 
     /** On the thread. */
@@ -178,6 +190,7 @@ internal object SystemMeter {
         val nowMaxAmps = intent.getIntExtra(EXTRA_MAX_CHARGING_CURRENT, 0)
         val nowMaxVolts = intent.getIntExtra(EXTRA_MAX_CHARGING_VOLTAGE, 0)
         val first = level < 0
+        if (nowPlugged == 0) peakMilliwatts = SystemLogic.UNKNOWN
         if (nowPlugged != 0 && plugged == 0 && !first) {
             sessionLevel = nowLevel
             sessionStart = SystemClock.elapsedRealtime()
@@ -203,6 +216,9 @@ internal object SystemMeter {
     }
 
     private const val SAMPLE_MILLIS = 5_000L
+
+    /** How long after plugging in the average current is left out of the peak. */
+    private const val SETTLE_MILLIS = 20_000L
 
     /**
      * `BatteryManager.EXTRA_MAX_CHARGING_CURRENT` / `_VOLTAGE` (µA, µV): framework keys of the

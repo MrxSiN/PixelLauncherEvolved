@@ -26,6 +26,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveGrouping
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveRole
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveShapes
 import my.github.MrxSiN.pixellauncherevolved.feature.settings.ExpressiveType
+import my.github.MrxSiN.pixellauncherevolved.focus.SharedPreferencesFocusStore
+import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
 /**
  * Create stack, Add widget and Edit stack, opened from a widget's long-press menu.
@@ -41,6 +43,8 @@ internal class StackDialogs(
     private val actions: StackActions,
     private val strings: Resources,
     private val logger: Logger,
+    /** Opens the Smart rotate page on a stack's member. */
+    private val openSmartRotate: (View, Int) -> Unit,
 ) {
 
     /** Create stack (a widget on its own) or Add widget (a stack): from the picker or the home screen. */
@@ -100,16 +104,20 @@ internal class StackDialogs(
         var dialog: Dialog? = null
         var list: LinearLayout? = null
         val rows = ArrayList<Row>(stack.members.size + 3)
+        val preferences = LauncherSettings.preferences(context)
+        val modes = SharedPreferencesFocusStore(preferences)
+        val places = StackPlaces.parse(preferences.getString(StackPlaces.KEY, null))
+        val words = StackRuleText(context, strings, modes::nameOf) { id -> places.firstOrNull { it.id == id }?.name }
 
         fun memberRow(id: Int, move: (Int, Int) -> Unit): Row {
             val now = WidgetStacks.graph.stackOf(id) ?: stack
             val index = now.indexOf(id)
-            val info = host.modelItem(launcher, id)?.let { appWidgetId(it) }?.let { manager.getAppWidgetInfo(it) }
+            val info = host.modelItem(launcher, id)?.let(host::appWidgetId)?.let { manager.getAppWidgetInfo(it) }
             val label = info?.loadLabel(context.packageManager) ?: strings.getString(R.string.widget_stacks_unnamed)
             val summary = listOfNotNull(
                 strings.getString(R.string.widget_stacks_position, index + 1, now.members.size),
                 strings.getString(R.string.widget_stacks_showing).takeIf { index == now.shown },
-                slotName(now.slots[index]),
+                words.summary(now.rules[index]),
             ).joinToString(" · ")
             return Row(label, summary, info?.let { preview(context, it) }, mover(context, now, index) { by -> move(id, by) }) {
                 dialog?.dismiss()
@@ -175,9 +183,7 @@ internal class StackDialogs(
         }
         if (index != stack.shown) row(R.string.widget_stacks_show) { swipe.showNow(anchor, stack, index) }
         if (info?.configure != null) row(R.string.widget_stacks_configure) { configure(launcher, id) }
-        row(R.string.widget_stacks_show_at, slotName(stack.slots[index]) ?: strings.getString(R.string.widget_stacks_slot_none)) {
-            slot(anchor, stack, index, label)
-        }
+        row(R.string.widget_stacks_smart_page, strings.getString(R.string.widget_stacks_smart_row_summary)) { openSmartRotate(anchor, id) }
         row(R.string.widget_stacks_extract, strings.getString(R.string.widget_stacks_extract_summary)) { actions.extract(launcher, anchor, id) }
         row(R.string.widget_stacks_remove, danger = true) {
             confirm(context, strings.getString(R.string.widget_stacks_remove), strings.getString(R.string.widget_stacks_remove_message, label)) {
@@ -191,37 +197,10 @@ internal class StackDialogs(
             .show()
     }
 
-    /** Which part of the day Smart rotate brings member [index] forward in. */
-    private fun slot(anchor: View, stack: StackGraph.Stack, index: Int, label: CharSequence) {
-        val context = anchor.context
-        val names = intArrayOf(
-            R.string.widget_stacks_slot_none, R.string.widget_stacks_slot_morning, R.string.widget_stacks_slot_afternoon,
-            R.string.widget_stacks_slot_evening, R.string.widget_stacks_slot_night,
-        )
-        var dialog: Dialog? = null
-        val rows = names.indices.map { slot ->
-            Row(strings.getString(names[slot]), strings.getString(R.string.widget_stacks_selected).takeIf { stack.slots[index] == slot }, null) {
-                dialog?.dismiss()
-                val current = WidgetStacks.graph.stackOf(stack.members[index]) ?: return@Row
-                WidgetStacks.store(
-                    WidgetStacks.graph.replace(current, current.withSlot(current.indexOf(stack.members[index]), slot)),
-                    WidgetStacks.hiddenScreens, WidgetStacks.anchors,
-                )
-            }
-        }
-        dialog = ExpressiveDialog(context)
-            .title(strings.getString(R.string.widget_stacks_show_at))
-            .message(if (WidgetStacks.smartRotate) strings.getString(R.string.widget_stacks_show_at_message, label)
-            else strings.getString(R.string.widget_stacks_show_at_off))
-            .content(list(context, rows))
-            .dismiss(context.getString(android.R.string.cancel))
-            .show()
-    }
-
     /** The provider's own settings for member [id], through the launcher's `LauncherWidgetHolder`. */
     private fun configure(launcher: Any, id: Int) {
         val item = host.modelItem(launcher, id) ?: return
-        val appWidgetId = appWidgetId(item) ?: return
+        val appWidgetId = host.appWidgetId(item) ?: return
         val holder = Reflect.method(launcher.javaClass, "getAppWidgetHolder")?.invoke(launcher) ?: return
         val start = Reflect.declared(holder.javaClass, "startConfigActivity") { it.parameterTypes.size == 3 } ?: return
         start.invoke(holder, launcher, appWidgetId, REQUEST_CONFIGURE)
@@ -260,14 +239,6 @@ internal class StackDialogs(
         WidgetStacks.store(WidgetStacks.graph.replace(current, current.moved(from, to)), WidgetStacks.hiddenScreens, WidgetStacks.anchors)
     }
 
-    private fun slotName(slot: Int): String? = when (slot) {
-        StackGraph.Slot.MORNING -> strings.getString(R.string.widget_stacks_slot_morning)
-        StackGraph.Slot.AFTERNOON -> strings.getString(R.string.widget_stacks_slot_afternoon)
-        StackGraph.Slot.EVENING -> strings.getString(R.string.widget_stacks_slot_evening)
-        StackGraph.Slot.NIGHT -> strings.getString(R.string.widget_stacks_slot_night)
-        else -> null
-    }
-
     private fun notice(context: Context, title: String, message: String) {
         ExpressiveDialog(context).title(title).message(message).dismiss(context.getString(android.R.string.ok)).show()
     }
@@ -280,8 +251,6 @@ internal class StackDialogs(
             .confirm(strings.getString(R.string.widget_stacks_remove_confirm), run)
             .show()
     }
-
-    private fun appWidgetId(item: Any): Int? = Reflect.field(item.javaClass, "appWidgetId")?.getInt(item)
 
     private fun preview(context: Context, view: View): Drawable? = (view as? android.appwidget.AppWidgetHostView)?.appWidgetInfo?.let { preview(context, it) }
 

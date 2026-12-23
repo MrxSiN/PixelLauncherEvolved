@@ -33,10 +33,6 @@ import my.github.MrxSiN.pixellauncherevolved.wallpaper.HomeBlurRadius
  */
 internal class PreviewWallpaperBlur(private val feature: FeatureContext) {
 
-    private val viewRootImpl: Method? by lazy { runCatching { View::class.java.getMethod("getViewRootImpl") }.getOrNull() }
-    private val surfaceOf: Method? by lazy {
-        runCatching { Class.forName("android.view.ViewRootImpl").getMethod("getSurfaceControl") }.getOrNull()
-    }
     private val blurBehind: Method? by lazy {
         runCatching {
             SurfaceControl.Transaction::class.java.getMethod(
@@ -100,9 +96,7 @@ internal class PreviewWallpaperBlur(private val feature: FeatureContext) {
     }
 
     private fun apply(root: View, radius: Int) {
-        val impl = viewRootImpl?.invoke(root) ?: return
-        val surface = surfaceOf?.invoke(impl) as? SurfaceControl ?: return
-        if (!surface.isValid) return
+        val surface = WindowSurface.of(root) ?: return
         val transaction = SurfaceControl.Transaction()
         blurBehind?.invoke(transaction, surface, radius) ?: return
         root.rootSurfaceControl?.applyTransactionOnDraw(transaction) ?: transaction.apply()

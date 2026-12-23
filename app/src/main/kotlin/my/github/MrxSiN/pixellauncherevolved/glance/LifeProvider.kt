@@ -1,6 +1,7 @@
 package my.github.MrxSiN.pixellauncherevolved.glance
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -9,8 +10,12 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.SystemClock
 import android.provider.ContactsContract
 import android.util.Log
 
@@ -18,6 +23,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
 import org.json.JSONObject
@@ -27,8 +33,9 @@ import my.github.MrxSiN.pixellauncherevolved.focus.FocusProvider
 
 /**
  * Answers the launcher's life sources that need something only this app holds: the network
- * (weather and places, from Open-Meteo, which needs no key), the Contacts permission (birthdays) and
- * the Nearby devices permission (Bluetooth battery). Exported, so only the launcher is answered.
+ * (weather and places, from Open-Meteo, which needs no key), the Contacts permission (birthdays), the
+ * Nearby devices permission (Bluetooth battery) and Location allowed all the time (which of a person's
+ * saved places the phone is in, for widget stacks). Exported, so only the launcher is answered.
  * Runs on the Binder thread the launcher's call arrives on, which the launcher makes off its main
  * thread; every network call has a timeout and is never retried here.
  */
@@ -45,6 +52,8 @@ class LifeProvider : ContentProvider() {
                 LifeWire.METHOD_WEATHER -> weather(arg, extras?.getBoolean(LifeWire.FAHRENHEIT) == true)
                 LifeWire.METHOD_BIRTHDAYS -> if (granted(context, Manifest.permission.READ_CONTACTS)) birthdays(context) else LifeWire.denied()
                 LifeWire.METHOD_BLUETOOTH -> if (granted(context, Manifest.permission.BLUETOOTH_CONNECT)) bluetooth(context) else LifeWire.denied()
+                LifeWire.METHOD_HERE -> if (locationAllowed(context)) here(context) else LifeWire.denied()
+                LifeWire.METHOD_INSIDE -> if (locationAllowed(context)) inside(context, extras) else LifeWire.denied()
                 else -> null
             }
         }.getOrElse {
@@ -54,6 +63,59 @@ class LifeProvider : ContentProvider() {
     }
 
     private fun granted(context: Context, permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Precise and in the background: the launcher's ask finds this app behind it. */
+    private fun locationAllowed(context: Context) =
+        granted(context, Manifest.permission.ACCESS_FINE_LOCATION) && granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+
+    private fun here(context: Context): Bundle {
+        val here = locate(context) ?: return LifeWire.failed("no location")
+        return Bundle().apply {
+            putBoolean(LifeWire.GRANTED, true)
+            putDouble(LifeWire.LATITUDE, here.latitude)
+            putDouble(LifeWire.LONGITUDE, here.longitude)
+        }
+    }
+
+    /** Which of the circles asked about hold the phone. The phone's position does not leave this process. */
+    private fun inside(context: Context, extras: Bundle?): Bundle {
+        val latitudes = extras?.getDoubleArray(LifeWire.LATITUDES) ?: DoubleArray(0)
+        val longitudes = extras?.getDoubleArray(LifeWire.LONGITUDES) ?: DoubleArray(0)
+        val radii = extras?.getIntArray(LifeWire.RADII) ?: IntArray(0)
+        val count = minOf(latitudes.size, longitudes.size, radii.size)
+        val answer = Bundle().apply { putBoolean(LifeWire.GRANTED, true) }
+        if (count == 0) return answer.apply { putBooleanArray(LifeWire.INSIDE, BooleanArray(0)) }
+        val here = locate(context) ?: return LifeWire.failed("no location")
+        val distance = FloatArray(1)
+        answer.putBooleanArray(
+            LifeWire.INSIDE,
+            BooleanArray(count) {
+                Location.distanceBetween(here.latitude, here.longitude, latitudes[it], longitudes[it], distance)
+                distance[0] <= radii[it]
+            },
+        )
+        return answer
+    }
+
+    /** The last known position when it is recent, else one fresh reading, waited for at most [LOCATE_MS]. */
+    @SuppressLint("MissingPermission")
+    private fun locate(context: Context): Location? {
+        val manager = context.getSystemService(LocationManager::class.java) ?: return null
+        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .firstOrNull { manager.hasProvider(it) && manager.isProviderEnabled(it) } ?: return null
+        manager.getLastKnownLocation(provider)
+            ?.takeIf { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < FRESH_NANOS }
+            ?.let { return it }
+        val latch = CountDownLatch(1)
+        var found: Location? = null
+        val cancel = CancellationSignal()
+        manager.getCurrentLocation(provider, cancel, Executor { it.run() }) {
+            found = it
+            latch.countDown()
+        }
+        if (!latch.await(LOCATE_MS, TimeUnit.MILLISECONDS)) cancel.cancel()
+        return found
+    }
 
     /** The first place Open-Meteo's geocoder finds for [name]. */
     private fun place(name: String?): Bundle {
@@ -184,6 +246,8 @@ class LifeProvider : ContentProvider() {
 
     private companion object {
         const val TIMEOUT_MS = 10_000
+        const val LOCATE_MS = 10_000L
+        const val FRESH_NANOS = 5 * 60 * 1_000_000_000L
         const val PROXY_WAIT_MS = 2_000L
         const val LIMIT = 2_000
         const val USER_AGENT = "PixelLauncherEvolved-glance"

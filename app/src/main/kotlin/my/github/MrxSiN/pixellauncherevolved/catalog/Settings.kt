@@ -134,6 +134,13 @@ object Settings {
      */
     val FOCUS_HOME_SCREENS = BoolSetting("focus_home_screens", default = false)
 
+    /**
+     * A picture of its own per home screen or Mode, drawn by the launcher behind its icons. The
+     * pictures and which screen has which are not here: they stay on the device
+     * ([my.github.MrxSiN.pixellauncherevolved.wallpaper.PageWallpaperStore]).
+     */
+    val HOME_PAGE_WALLPAPERS = BoolSetting("home_page_wallpapers", default = false)
+
     /** Once per launcher start, ask GitHub (through this module's app) whether a newer release exists. On by default. */
     val UPDATE_CHECK = BoolSetting("update_check", default = true)
 
@@ -153,8 +160,11 @@ object Settings {
     /** Off: a stack shows its first widget again each time home comes back. */
     val WIDGET_STACKS_REMEMBER = BoolSetting("home_widget_stacks_remember", default = true)
 
-    /** Bring forward the widget a person set for the part of the day, as home comes back. */
+    /** Bring forward the widget a person chose for what is happening: a time, the phone's state, a Mode or a place. */
     val WIDGET_STACKS_SMART_ROTATE = BoolSetting("home_widget_stacks_smart_rotate", default = false)
+
+    /** Bring forward a waiting widget whose content changed. */
+    val WIDGET_STACKS_PROMOTE = BoolSetting("home_widget_stacks_promote", default = false)
 
     /** The dots beside a stack: 0 quiet at rest, 1 always full, 2 only while swiping. */
     val WIDGET_STACKS_INDICATOR = IntSetting("home_widget_stacks_indicator", default = 0, range = 0..2)

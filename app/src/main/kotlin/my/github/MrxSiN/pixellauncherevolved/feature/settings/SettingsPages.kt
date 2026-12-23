@@ -75,7 +75,7 @@ internal object SettingsPages {
                 listOf(
                     WidgetStackRows.dependent(FeatureCatalog.WIDGET_STACKS_SIDEWAYS),
                     WidgetStackRows.dependent(FeatureCatalog.WIDGET_STACKS_REMEMBER),
-                    WidgetStackRows.dependent(FeatureCatalog.WIDGET_STACKS_SMART_ROTATE),
+                    WidgetStackRows.SmartRotate,
                 ),
             ),
             SettingsGroup(R.string.settings_group_widget_stacks_dots, listOf(WidgetStackRows.Indicator)),
@@ -90,7 +90,12 @@ internal object SettingsPages {
         groups = listOf(
             SettingsGroup(
                 R.string.settings_group_appearance,
-                listOf(ToggleRow(FeatureCatalog.HOME_BLUR_WALLPAPER, CompatibilityFeature.BLUR_WALLPAPER), BlurStrengthRow),
+                listOf(
+                    ToggleRow(FeatureCatalog.HOME_BLUR_WALLPAPER, CompatibilityFeature.BLUR_WALLPAPER),
+                    BlurStrengthRow,
+                    ToggleRow(FeatureCatalog.PAGE_WALLPAPERS, CompatibilityFeature.PAGE_WALLPAPERS),
+                    WallpapersLinkRow,
+                ),
             ),
             SettingsGroup(R.string.settings_group_dock, listOf(PageLinkRow(DOCK), PageLinkRow(SEARCH_BAR))),
             SettingsGroup(

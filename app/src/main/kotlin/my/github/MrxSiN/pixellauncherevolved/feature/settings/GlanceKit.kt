@@ -130,6 +130,8 @@ internal class GlanceChip(context: Context, label: CharSequence, private val ico
 
     private fun draw(selected: Boolean, animate: Boolean) {
         selectedChip = selected
+        // Read out by TalkBack as selected.
+        isSelected = selected
         val to = if (selected) on else 0
         val textColor = if (selected) onText else offText
         if (animate) GlanceMotion.color(surface.color, to) { surface.color = it } else surface.color = to

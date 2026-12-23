@@ -20,6 +20,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagePreviewSource
 import my.github.MrxSiN.pixellauncherevolved.feature.pages.ReorganizePagesScreen
+import my.github.MrxSiN.pixellauncherevolved.feature.wallpaper.WallpapersScreen
+import my.github.MrxSiN.pixellauncherevolved.focus.FocusFailure
 import my.github.MrxSiN.pixellauncherevolved.focus.FocusMode
 import my.github.MrxSiN.pixellauncherevolved.glance.CalendarAccessActivity
 import my.github.MrxSiN.pixellauncherevolved.focus.ProviderFocusSource
@@ -64,6 +66,30 @@ internal object BlurStrengthRow : SettingsRow {
 
     private fun summary(scope: RowScope, strength: Int): String =
         scope.string(R.string.feature_home_blur_strength_summary, strength)
+}
+
+/** Opens the page that gives each home screen and Mode its picture ([WallpapersScreen]). */
+internal object WallpapersLinkRow : SettingsRow {
+
+    override fun addTo(group: Any, scope: RowScope) {
+        val context = scope.context
+        val source = ProviderFocusSource(context.contentResolver, scope.environment.modulePackage, scope.environment.logger)
+        val row = scope.link(SettingsKeys.row("wallpapers"), R.string.wallpapers_title, scope.string(R.string.wallpapers_link_summary)) {
+            FocusPagesDialog.readThen(context, source::snapshot) { snapshot ->
+                val modes = snapshot.modes.filter(FocusMode::isEnabled)
+                val problem = when {
+                    snapshot.isReadable -> null
+                    snapshot.failure == FocusFailure.REFUSED -> R.string.feature_focus_needs_access
+                    else -> R.string.feature_focus_read_failed
+                }
+                PageHost.open(context, scope.string(R.string.wallpapers_title)) { screen ->
+                    WallpapersScreen(screen, scope.resources).show(modes, problem)
+                }
+            }
+        }
+        scope.api.add(group, row)
+        scope.requires(CompatibilityFeature.PAGE_WALLPAPERS, row)
+    }
 }
 
 /**

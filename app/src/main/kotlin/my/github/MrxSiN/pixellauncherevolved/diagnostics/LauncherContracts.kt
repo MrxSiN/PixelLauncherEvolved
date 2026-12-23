@@ -22,6 +22,7 @@ import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.HI
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.HOME_SEARCH_BAR
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.ICON_PACK
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.ORGANIZE_PAGES
+import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.PAGE_WALLPAPERS
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.OVERVIEW_ACTIONS
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.OVERVIEW_ONLY
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.SPLIT_SCREEN
@@ -32,6 +33,7 @@ import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature.WI
 /** A tweak as the compatibility page names it. */
 enum class CompatibilityFeature(@param:StringRes val titleRes: Int) {
     BLUR_WALLPAPER(R.string.feature_home_blur_wallpaper_title),
+    PAGE_WALLPAPERS(R.string.feature_page_wallpapers_title),
     FOCUS_HOME_SCREENS(R.string.feature_focus_home_screens_title),
     AT_A_GLANCE(R.string.settings_page_glance),
     WIDGET_STACKS(R.string.feature_widget_stacks_title),
@@ -156,6 +158,11 @@ object LauncherContracts {
         optional("com.android.quickstep.util.BaseDepthControllerImpl", Member.Field("mCurrentBlur"), BLUR_WALLPAPER),
         optional("com.android.quickstep.util.BaseDepthControllerImpl", Member.Field("mMaxBlurRadius"), BLUR_WALLPAPER),
 
+        // A wallpaper per home screen or Mode
+        contract(LAUNCHER, Member.Field("mWorkspace"), PAGE_WALLPAPERS),
+        contract(WORKSPACE, Member.Method("onScrollChanged"), PAGE_WALLPAPERS),
+        contract(WORKSPACE, method("getScreenIdForPageIndex", INT), PAGE_WALLPAPERS),
+
         // Focus home screens
         LauncherContract(
             Signature(MODEL_CALLBACKS, Member.Method("bindModelWithAsyncInflation")),
@@ -230,6 +237,7 @@ object LauncherContracts {
         // TalkBack, home coming back, the picker, deletes, resize, widget settings: each optional
         optional(WIDGET_HOST, method("onInitializeAccessibilityNodeInfo", "android.view.accessibility.AccessibilityNodeInfo"), WIDGET_STACKS),
         optional(LAUNCHER, method("onResume"), WIDGET_STACKS),
+        optional(LAUNCHER, method("onPause"), WIDGET_STACKS),
         optional(LAUNCHER, Member.Method("completeAddAppWidget"), WIDGET_STACKS),
         optional("com.android.launcher3.popup.WorkspaceLongPressOptions", method("openWidgetPicker", CONTEXT), WIDGET_STACKS),
         optional(WORKSPACE, method("getWidgetForAppWidgetId", INT), WIDGET_STACKS),

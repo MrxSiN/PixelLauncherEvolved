@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 
 import java.util.WeakHashMap
+import my.github.MrxSiN.pixellauncherevolved.core.AndroidLogger
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -67,7 +68,13 @@ internal object PageHost {
             return
         }
         hosting[activity] = true
-        activity.window.decorView.post { page.build(context) }
+        activity.window.decorView.post {
+            // Settings runs in the launcher: a page that cannot be built must not take home down with it.
+            runCatching { page.build(context) }.onFailure {
+                AndroidLogger.warn("A settings page could not be shown", it)
+                activity.finish()
+            }
+        }
     }
 
     /** The Settings screen [context] belongs to while it waits for its page; null otherwise. */

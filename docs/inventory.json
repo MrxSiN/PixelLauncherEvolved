@@ -224,6 +224,12 @@
    "default": "false"
   },
   {
+   "name": "HOME_PAGE_WALLPAPERS",
+   "type": "Bool",
+   "key": "home_page_wallpapers",
+   "default": "false"
+  },
+  {
    "name": "UPDATE_CHECK",
    "type": "Bool",
    "key": "update_check",
@@ -257,6 +263,12 @@
    "name": "WIDGET_STACKS_SMART_ROTATE",
    "type": "Bool",
    "key": "home_widget_stacks_smart_rotate",
+   "default": "false"
+  },
+  {
+   "name": "WIDGET_STACKS_PROMOTE",
+   "type": "Bool",
+   "key": "home_widget_stacks_promote",
    "default": "false"
   },
   {
@@ -467,6 +479,11 @@
    "id": "home_blur_wallpaper",
    "file": "feature/wallpaper/HomeWallpaperBlurFeature.kt",
    "compatibility": "BLUR_WALLPAPER"
+  },
+  {
+   "id": "home_page_wallpapers",
+   "file": "feature/wallpaper/PageWallpapersFeature.kt",
+   "compatibility": "PAGE_WALLPAPERS"
   },
   {
    "id": "update_check",
@@ -755,14 +772,16 @@
    "binder": [],
    "preferences": false
   },
-  "feature/backup/BackupRows.kt": {
+  "feature/backup/BackupUi.kt": {
    "host_classes": [],
    "host_members": [],
    "hooks": 0,
    "threads": 0,
    "root": false,
-   "binder": [],
-   "preferences": true
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
   },
   "feature/backup/DocumentRequests.kt": {
    "host_classes": [],
@@ -772,6 +791,26 @@
    "root": false,
    "binder": [],
    "preferences": false
+  },
+  "feature/backup/PresetsScreen.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/backup/TweakSession.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 2,
+   "root": false,
+   "binder": [],
+   "preferences": true
   },
   "feature/diagnostics/DiagnosticsRows.kt": {
    "host_classes": [],
@@ -2274,6 +2313,17 @@
    "binder": [],
    "preferences": false
   },
+  "feature/stacks/SmartRotateScreen.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "contentResolver.call"
+   ],
+   "preferences": true
+  },
   "feature/stacks/StackActions.kt": {
    "host_classes": [
     "com.android.launcher3.WorkspaceLayoutManager",
@@ -2303,14 +2353,13 @@
   "feature/stacks/StackDialogs.kt": {
    "host_classes": [],
    "host_members": [
-    "appWidgetId",
     "getAppWidgetHolder"
    ],
    "hooks": 0,
    "threads": 0,
    "root": false,
    "binder": [],
-   "preferences": false
+   "preferences": true
   },
   "feature/stacks/StackDrop.kt": {
    "host_classes": [
@@ -2341,6 +2390,7 @@
     "com.android.launcher3.AbstractFloatingView",
     "com.android.launcher3.CellLayout",
     "com.android.launcher3.Workspace",
+    "com.android.launcher3.dragndrop.DragView",
     "com.android.launcher3.model.data.ItemInfo",
     "com.android.launcher3.util.ItemInflater",
     "com.android.launcher3.views.ActivityContext",
@@ -2348,6 +2398,7 @@
     "com.android.launcher3.widget.util.WidgetSizeHandler"
    ],
    "host_members": [
+    "appWidgetId",
     "getModelWriter"
    ],
    "hooks": 0,
@@ -2355,6 +2406,17 @@
    "root": false,
    "binder": [],
    "preferences": false
+  },
+  "feature/stacks/StackSmart.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "contentResolver.call"
+   ],
+   "preferences": true
   },
   "feature/stacks/StackSwipe.kt": {
    "host_classes": [],
@@ -2391,9 +2453,10 @@
    ],
    "host_members": [
     "close",
+    "onPause",
     "onResume"
    ],
-   "hooks": 12,
+   "hooks": 14,
    "threads": 0,
    "root": false,
    "binder": [],
@@ -2447,6 +2510,32 @@
    "binder": [],
    "preferences": false
   },
+  "feature/wallpaper/PageWallpaperPictures.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 2,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/wallpaper/PageWallpapersFeature.kt": {
+   "host_classes": [
+    "com.android.launcher3.Launcher",
+    "com.android.launcher3.Workspace"
+   ],
+   "host_members": [
+    "getScreenIdForPageIndex",
+    "onScrollChanged"
+   ],
+   "hooks": 1,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
   "feature/wallpaper/PreviewWallpaperBlur.kt": {
    "host_classes": [
     "com.android.launcher3.preview.PreviewSurfaceRenderer",
@@ -2458,6 +2547,17 @@
    "root": false,
    "binder": [],
    "preferences": false
+  },
+  "feature/wallpaper/WallpapersScreen.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": true
   },
   "focus/FocusProvider.kt": {
    "host_classes": [
@@ -2836,6 +2936,15 @@
     "getSystemService"
    ],
    "preferences": false
+  },
+  "wallpaper/PageWallpaperStore.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
   }
  }
 }

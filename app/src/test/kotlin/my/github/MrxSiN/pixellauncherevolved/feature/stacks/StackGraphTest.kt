@@ -18,7 +18,7 @@ class StackGraphTest {
     fun `round trips and rejects what it cannot read`() {
         val graph = StackGraph.parse("2;1:10@0,11@3,12@0|0:20@1,21@0")
         assertEquals("2;1:10@0,11@3,12@0|0:20@1,21@0", graph.format())
-        assertTrue(StackGraph.parse("3;0:1,2").stacks.isEmpty())
+        assertTrue(StackGraph.parse("4;0:1,2").stacks.isEmpty())
         assertTrue(StackGraph.parse("garbage").stacks.isEmpty())
         assertTrue(StackGraph.parse(null).stacks.isEmpty())
         // A stack of one, or one whose shown index is out of range, is dropped.
@@ -73,24 +73,49 @@ class StackGraphTest {
     }
 
     @Test
-    fun `taking a member out keeps the one on show and the others' slots`() {
-        val stack = StackGraph.Stack(intArrayOf(1, 2, 3), 2, intArrayOf(1, 2, 3))
+    fun `taking a member out keeps the one on show and the others' rules`() {
+        val stack = StackGraph.Stack(intArrayOf(1, 2, 3), 2, listOf(listOf("music"), listOf("wifi"), listOf("night")))
         val left = stack.without(2)!!
         assertArrayEquals(intArrayOf(1, 3), left.members)
-        assertArrayEquals(intArrayOf(1, 3), left.slots)
+        assertEquals(listOf(listOf("music"), listOf("night")), left.rules)
         assertEquals(3, left.shownId)
         assertEquals(null, StackGraph.Stack(intArrayOf(1, 2), 0).without(2))
     }
 
     @Test
-    fun `moving a member keeps the one on show and carries its slot`() {
-        val stack = StackGraph.Stack(intArrayOf(1, 2, 3), 1, intArrayOf(0, 4, 2))
+    fun `moving a member keeps the one on show and carries its rule`() {
+        val stack = StackGraph.Stack(intArrayOf(1, 2, 3), 1, listOf(emptyList(), listOf("night"), listOf("music")))
         val moved = stack.moved(2, 0)
         assertArrayEquals(intArrayOf(3, 1, 2), moved.members)
-        assertArrayEquals(intArrayOf(2, 0, 4), moved.slots)
+        assertEquals(listOf(listOf("music"), emptyList(), listOf("night")), moved.rules)
         assertEquals(2, moved.shownId)
-        assertArrayEquals(intArrayOf(3, 1, 2, 9), moved.plus(9).members)
-        assertEquals(StackGraph.Slot.EVENING, moved.withSlot(0, StackGraph.Slot.EVENING).slots[0])
+        assertEquals(listOf(emptyList<String>()), moved.plus(9).rules.takeLast(1))
+        assertEquals(listOf("evening"), moved.withRule(0, listOf("evening", "evening")).rules[0])
+    }
+
+    @Test
+    fun `version 2 while every rule is one part of the day, else version 3`() {
+        val two = StackGraph(listOf(StackGraph.Stack(intArrayOf(1, 2), 0, listOf(listOf("evening"), emptyList()))))
+        assertEquals("2;0:1@3,2@0", two.format())
+        val three = StackGraph(listOf(StackGraph.Stack(intArrayOf(1, 2), 0, listOf(listOf("evening", "music"), emptyList()))))
+        assertEquals("3;0:1@evening+music,2@", three.format())
+        assertEquals("3;0:1@evening+music,2@", StackGraph.parse(three.format()).format())
+    }
+
+    @Test
+    fun `odd ids and values this build does not know survive a round trip`() {
+        val rules = listOf(listOf("mode:a,b|c:d@e+f;g %h", "place:\u00e9 1"), listOf("something_new", StackRules.QUIET))
+        val text = StackGraph(listOf(StackGraph.Stack(intArrayOf(1, 2), 1, rules))).format()
+        val read = StackGraph.parse(text)
+        assertEquals(rules, read.stacks.single().rules)
+        assertEquals(text, read.format())
+        assertEquals(-1, StackRules.rank("something_new"))
+    }
+
+    @Test
+    fun `validation carries rules`() {
+        val resolved = StackGraph.parse("3;0:1@music,2@wifi+vpn").validate(at(1 to alone(0), 2 to alone(9)))
+        assertEquals("3;0:1@music,2@wifi+vpn", resolved.graph.format())
     }
 
     @Test
@@ -102,24 +127,19 @@ class StackGraphTest {
         assertEquals(StackGraph.Slot.NIGHT, StackGraph.Slot.at(22))
     }
     @Test
-    fun `smart rotate uses the set part of the day, else shares the day out`() {
-        val S = StackGraph.Slot
-        val two = StackGraph.Stack(intArrayOf(1, 2), 0)
-        assertEquals(listOf(0, 0, 1, 1), (S.MORNING..S.NIGHT).map(two::rotateTo))
-        val three = StackGraph.Stack(intArrayOf(1, 2, 3), 0)
-        assertEquals(listOf(0, 0, 1, 2), (S.MORNING..S.NIGHT).map(three::rotateTo))
-        val six = StackGraph.Stack(intArrayOf(1, 2, 3, 4, 5, 6), 0)
-        assertEquals(listOf(0, 1, 2, 3), (S.MORNING..S.NIGHT).map(six::rotateTo))
-        val set = three.withSlot(2, S.EVENING)
-        assertEquals(listOf(-1, -1, 2, -1), (S.MORNING..S.NIGHT).map(set::rotateTo))
-        assertEquals(-1, two.rotateTo(S.NONE))
+    fun `a stack with no conditions shares the day out`() {
+        val day = StackGraph.Slot.MORNING..StackGraph.Slot.NIGHT
+        assertEquals(listOf(0, 0, 1, 1), day.map(StackGraph.Stack(intArrayOf(1, 2), 0)::shareOfDay))
+        assertEquals(listOf(0, 0, 1, 2), day.map(StackGraph.Stack(intArrayOf(1, 2, 3), 0)::shareOfDay))
+        assertEquals(listOf(0, 1, 2, 3), day.map(StackGraph.Stack(intArrayOf(1, 2, 3, 4, 5, 6), 0)::shareOfDay))
+        assertEquals(-1, StackGraph.Stack(intArrayOf(1, 2), 0).shareOfDay(StackGraph.Slot.NONE))
     }
 
     @Test
     fun `sameAs agrees with comparing the stored text`() {
         val texts = listOf(
             "", "2;0:1@0,2@0", "2;1:1@0,2@0", "2;0:1@0,2@1", "2;0:2@0,1@0", "2;0:1@0,2@0,3@0",
-            "2;0:1@0,2@0|0:3@0,4@0", "2;0:3@0,4@0|0:1@0,2@0", "1;0:1,2",
+            "2;0:1@0,2@0|0:3@0,4@0", "2;0:3@0,4@0|0:1@0,2@0", "1;0:1,2", "3;0:1@music,2@", "3;0:1@music+wifi,2@",
         )
         for (a in texts) for (b in texts) {
             val x = StackGraph.parse(a)

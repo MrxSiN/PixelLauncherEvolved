@@ -37,14 +37,20 @@ import my.github.MrxSiN.pixellauncherevolved.labels.AppLabelFormat
  * its default, because the file is the whole configuration; a name this version
  * does not know is ignored, so a file from a newer module of the same format
  * version still imports.
+ *
+ * A preset ([Preset]) is the same file holding only some sections' names, with `"preset": {name,
+ * note, sections}` and version 2: a module from before presets would give every missing name its
+ * default, so it must refuse the file instead.
  */
 object SettingsBackupFormat {
 
     const val VERSION: Int = 1
+    const val PRESET_VERSION: Int = 2
 
     /** The file a switch is written under. Every catalogue switch has one; a test holds that. */
     val SWITCHES: Map<String, BoolSetting> = linkedMapOf(
         "blur" to Settings.HOME_BLUR_WALLPAPER,
+        "pageWallpapers" to Settings.HOME_PAGE_WALLPAPERS,
         "modesHomeScreens" to Settings.FOCUS_HOME_SCREENS,
         "glanceAllScreens" to Settings.HOME_GLANCE_ALL_SCREENS,
         "updateCheck" to Settings.UPDATE_CHECK,
@@ -52,6 +58,7 @@ object SettingsBackupFormat {
         "widgetStacksSideways" to Settings.WIDGET_STACKS_SIDEWAYS,
         "widgetStacksRemember" to Settings.WIDGET_STACKS_REMEMBER,
         "widgetStacksSmartRotate" to Settings.WIDGET_STACKS_SMART_ROTATE,
+        "widgetStacksPromote" to Settings.WIDGET_STACKS_PROMOTE,
         "doubleTapToSleep" to Settings.HOME_DOUBLE_TAP_TO_SLEEP,
         "statusBarDoubleTapToSleep" to Settings.STATUS_BAR_DOUBLE_TAP_TO_SLEEP,
         "searchBarOpensAppSearch" to Settings.HOME_SEARCH_OPENS_DRAWER,
@@ -80,6 +87,10 @@ object SettingsBackupFormat {
     )
 
     private const val KEY_VERSION = "version"
+    private const val KEY_PRESET = "preset"
+    private const val KEY_PRESET_NAME = "name"
+    private const val KEY_PRESET_NOTE = "note"
+    private const val KEY_PRESET_SECTIONS = "sections"
     private const val KEY_BLUR_STRENGTH = "blurStrength"
     private const val KEY_DOCK_ICONS = "dockIcons"
     private const val KEY_STACK_INDICATOR = "widgetStacksIndicator"
@@ -120,7 +131,25 @@ object SettingsBackupFormat {
     private const val KEY_OVERRIDE_PACK = "pack"
     private const val PERCENT = 100.0
 
-    fun write(snapshot: SettingsSnapshot): String = JSONObject().apply {
+    fun write(snapshot: SettingsSnapshot): String = toJson(snapshot).toString(INDENT)
+
+    /** [preset]'s own sections and nothing else. */
+    fun writePreset(preset: Preset): String {
+        val json = toJson(preset.values)
+        val kept = preset.sections.flatMapTo(HashSet()) { it.names }
+        for (name in json.keys().asSequence().toList()) if (name !in kept) json.remove(name)
+        json.put(KEY_VERSION, PRESET_VERSION)
+        json.put(
+            KEY_PRESET,
+            JSONObject()
+                .put(KEY_PRESET_NAME, preset.name)
+                .put(KEY_PRESET_NOTE, preset.note)
+                .put(KEY_PRESET_SECTIONS, JSONArray(preset.sections.sorted().map { it.key })),
+        )
+        return json.toString()
+    }
+
+    private fun toJson(snapshot: SettingsSnapshot): JSONObject = JSONObject().apply {
         put(KEY_VERSION, VERSION)
         for ((name, setting) in SWITCHES) put(name, snapshot.switches[setting] ?: setting.default)
         put(KEY_BLUR_STRENGTH, snapshot.blurStrength / PERCENT)
@@ -143,7 +172,7 @@ object SettingsBackupFormat {
             })
         })
         put(KEY_DRAWER, writeDrawer(snapshot.drawerOrganization))
-    }.toString(INDENT)
+    }
 
     /** `{"everywhere": {...}, "modes": {"<modeId>": {...}}}`, each organization as [DrawerOrganizationFormat] writes it. */
     private fun writeDrawer(organizations: DrawerOrganizations) = JSONObject().apply {
@@ -274,16 +303,44 @@ object SettingsBackupFormat {
     }
 
     /** @throws BackupException when [text] is not a settings file this version can read. */
-    fun read(text: String): SettingsSnapshot {
+    fun read(text: String): SettingsSnapshot = open(text).snapshot
+
+    /** A backup or a preset. @throws BackupException when [text] is neither, or a newer kind. */
+    fun open(text: String): BackupFile {
         val json = try {
             JSONObject(text)
         } catch (error: JSONException) {
             throw BackupException(BackupException.Reason.NOT_A_BACKUP, error)
+        } catch (error: StackOverflowError) {
+            // The parser recurses: nothing this module writes nests deep enough for that.
+            throw BackupException(BackupException.Reason.NOT_A_BACKUP, error)
         }
         val version = json.optInt(KEY_VERSION, -1)
         if (version < 1) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
-        if (version > VERSION) throw BackupException(BackupException.Reason.NEWER_VERSION)
+        val preset = json.optJSONObject(KEY_PRESET)
+        if (version > PRESET_VERSION || (version == PRESET_VERSION && preset == null)) {
+            throw BackupException(BackupException.Reason.NEWER_VERSION)
+        }
+        val snapshot = snapshotOf(json)
+        if (version == VERSION) return BackupFile(snapshot, null)
+        return presetOf(requireNotNull(preset), snapshot).let { BackupFile(it.values, it) }
+    }
 
+    /** Only the sections the preset names count, and of those only the ones this module knows. */
+    private fun presetOf(json: JSONObject, snapshot: SettingsSnapshot): Preset {
+        val named = json.optJSONArray(KEY_PRESET_SECTIONS)
+        val sections = (0 until (named?.length() ?: 0)).mapNotNull { BackupSection.of(named?.optString(it)) }.toSet()
+        if (sections.isEmpty()) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
+        val values = BackupSection.merge(SettingsSnapshot.DEFAULTS, snapshot, sections)
+        return Preset(
+            Preset.clean(json.optString(KEY_PRESET_NAME), Preset.MAX_NAME),
+            Preset.clean(json.optString(KEY_PRESET_NOTE), Preset.MAX_NOTE),
+            sections,
+            values.copy(drawerOrganization = values.drawerOrganization.copy(modes = emptyMap())),
+        )
+    }
+
+    private fun snapshotOf(json: JSONObject): SettingsSnapshot {
         val defaults = SettingsSnapshot.DEFAULTS
         val strength = Settings.HOME_BLUR_STRENGTH
         return SettingsSnapshot(
@@ -319,6 +376,9 @@ object SettingsBackupFormat {
 
     private const val INDENT = 2
 }
+
+/** What a file or a code held. [preset] is null for a full backup. */
+data class BackupFile(val snapshot: SettingsSnapshot, val preset: Preset?)
 
 class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
     enum class Reason { NOT_A_BACKUP, NEWER_VERSION }

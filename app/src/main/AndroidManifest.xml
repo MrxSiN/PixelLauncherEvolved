@@ -18,6 +18,14 @@
     <!-- At a Glance birthdays and headphone battery, read here for the launcher (LifeProvider); asked only when those sources are on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!--
+        Widget stacks' saved places: this app says which of them the phone is in (LifeProvider), while
+        the launcher is in front of it, so it needs Location all the time. Asked only when a person adds
+        a place.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <!--
         Every tweak is in the launcher's own Home settings, beside the launcher

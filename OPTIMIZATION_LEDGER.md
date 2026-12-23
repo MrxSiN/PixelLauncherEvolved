@@ -1051,3 +1051,20 @@ entries 1–6 together as one candidate, not one change at a time.
 - **Memory (Pixel 8 Pro):** launcher PSS 381, 357, 357 MB over three rounds of drawer, categories and pages:
   level. The rise from ~230 MB after a start is GPU cache (Graphics), most of it purgeable.
 - **Known difference:** search results that tie on relevance sort by the app's own name, not the new one.
+
+## 58. Smart rotate, a wallpaper per screen, presets — ACCEPTED (features; no measurable scroll cost while off)
+
+- **Hypothesis:** with everything off, the new code costs home screen scrolling nothing measurable.
+- **Mechanism:** the new features are off by default; Smart rotate watches only what a stored rule names;
+  scrolling with pictures sets layer alphas from pictures prepared beforehand.
+- **Measured (`dumpsys gfxinfo`, 24 page swipes per run, release builds, Pixel 11 Pro, CP4A.261205.008.B2;
+  runs were in blocks, not interleaved):**
+  | build | frames | legacy janky | p95 | p99 |
+  |---|---|---|---|---|
+  | before | 1087 / 1091 / 1088 | 10 / 10 / 10 | 5 / 5 / 5 ms | 7 / 7 / 8 ms |
+  | after, wallpapers off | 1084 / 1090 / 1080 | 10 / 10 / 12 | 5 / 5 / 5 ms | 8 / 7 / 8 ms |
+  | after, two pictures, blur on | 1315 / 1315 / 1326 | 1 / 0 / 0 | 6 / 6 / 6 ms | 7 / 7 / 7 ms |
+  Before and after with the feature off: no clear change. The run with pictures was later, on a later build
+  and with other settings and pages, so its lower jank is not an improvement; it shows only that frames
+  were on time there.
+- **Not measured:** allocations per scroll callback, memory of the pictures, battery.

@@ -30,6 +30,11 @@ object FeatureCatalog {
         titleRes = R.string.feature_home_blur_wallpaper_title,
         summaryRes = R.string.feature_home_blur_wallpaper_summary,
     )
+    val PAGE_WALLPAPERS = CatalogEntry(
+        setting = Settings.HOME_PAGE_WALLPAPERS,
+        titleRes = R.string.feature_page_wallpapers_title,
+        summaryRes = R.string.feature_page_wallpapers_summary,
+    )
     val FOCUS_HOME_SCREENS = CatalogEntry(
         setting = Settings.FOCUS_HOME_SCREENS,
         titleRes = R.string.feature_focus_home_screens_title,
@@ -64,6 +69,11 @@ object FeatureCatalog {
         setting = Settings.WIDGET_STACKS_SMART_ROTATE,
         titleRes = R.string.feature_widget_stacks_smart_rotate_title,
         summaryRes = R.string.feature_widget_stacks_smart_rotate_summary,
+    )
+    val WIDGET_STACKS_PROMOTE = CatalogEntry(
+        setting = Settings.WIDGET_STACKS_PROMOTE,
+        titleRes = R.string.feature_widget_stacks_promote_title,
+        summaryRes = R.string.feature_widget_stacks_promote_summary,
     )
     val DOUBLE_TAP_TO_SLEEP = CatalogEntry(
         setting = Settings.HOME_DOUBLE_TAP_TO_SLEEP,
@@ -168,6 +178,7 @@ object FeatureCatalog {
 
     val entries: List<CatalogEntry> = listOf(
         HOME_BLUR_WALLPAPER,
+        PAGE_WALLPAPERS,
         UPDATE_CHECK,
         FOCUS_HOME_SCREENS,
         GLANCE_ALL_SCREENS,
@@ -175,6 +186,7 @@ object FeatureCatalog {
         WIDGET_STACKS_SIDEWAYS,
         WIDGET_STACKS_REMEMBER,
         WIDGET_STACKS_SMART_ROTATE,
+        WIDGET_STACKS_PROMOTE,
         DOUBLE_TAP_TO_SLEEP,
         STATUS_BAR_DOUBLE_TAP_TO_SLEEP,
         SEARCH_OPENS_DRAWER,
