@@ -251,7 +251,7 @@ class SettingsBackupTest {
     }
 }
 
-private class FakeSettings : SettingsStore {
+internal class FakeSettings : SettingsStore {
     private val values = mutableMapOf<String, Any>()
 
     override fun get(setting: BoolSetting): Boolean = values[setting.key] as? Boolean ?: setting.default
@@ -267,7 +267,7 @@ private class FakeSettings : SettingsStore {
     }
 }
 
-private class FakeHiddenApps : HiddenAppsStore {
+internal class FakeHiddenApps : HiddenAppsStore {
     private var apps = emptySet<String>()
 
     override fun hidden(): Set<String> = apps
@@ -277,7 +277,7 @@ private class FakeHiddenApps : HiddenAppsStore {
     }
 }
 
-private class FakeWebSearchApp : WebSearchAppStore {
+internal class FakeWebSearchApp : WebSearchAppStore {
     private var chosen: String? = null
 
     override fun chosen(): String? = chosen
