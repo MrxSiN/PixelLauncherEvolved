@@ -586,6 +586,8 @@ internal class SmartRotateScreen(private val ui: GlanceUi, private val settings:
             }.getOrNull()
             val allowed = answer?.getBoolean(LifeWire.GRANTED) == true
             main.post {
+                // The page was left meanwhile: no dialog can open on it.
+                if (worker == null) return@post
                 locationAllowed = allowed
                 updateBanner()
                 val id = addingPlaceFor
@@ -670,6 +672,7 @@ internal class SmartRotateScreen(private val ui: GlanceUi, private val settings:
             val here = LifeWire.ok(answer)
             main.post {
                 if (here == null) {
+                    if (worker == null) return@post
                     ExpressiveDialog(context)
                         .title(ui.string(R.string.widget_stacks_add_place))
                         .message(ui.string(R.string.widget_stacks_place_failed))
