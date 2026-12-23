@@ -59,7 +59,7 @@ import my.github.MrxSiN.pixellauncherevolved.wallpaper.WallpaperSpec
  *
  * @param context the themed Settings screen's.
  */
-internal class WallpapersScreen(private val context: Context, private val resources: Resources) {
+internal class WallpapersScreen(private val context: Context, private val strings: Resources) {
 
     private val preferences = LauncherSettings.preferences(context)
     private val settings = LauncherSettings.store(context)
@@ -128,7 +128,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
             column.addView(
                 GlanceButtonGroup(
                     context,
-                    listOf(resources.getString(R.string.wallpapers_tab_screens), resources.getString(R.string.wallpapers_tab_modes)),
+                    listOf(strings.getString(R.string.wallpapers_tab_screens), strings.getString(R.string.wallpapers_tab_modes)),
                     if (onModesTab) 1 else 0,
                 ) { tab ->
                     onModesTab = tab == 1
@@ -148,9 +148,9 @@ internal class WallpapersScreen(private val context: Context, private val resour
         }
 
         ExpressivePage(context)
-            .title(resources.getString(R.string.wallpapers_title))
-            .description(resources.getString(R.string.wallpapers_description))
-            .backLabel(resources.getString(R.string.action_navigate_up))
+            .title(strings.getString(R.string.wallpapers_title))
+            .description(strings.getString(R.string.wallpapers_description))
+            .backLabel(strings.getString(R.string.action_navigate_up))
             .content(column)
             .onClose {
                 column.removeCallbacks(hideUndo)
@@ -173,7 +173,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
                 screen?.let { Item(it, mode, mode.name) }
             }
         } else {
-            order.mapIndexed { index, screen -> Item(screen, null, resources.getString(R.string.feature_focus_page, index + 1)) }
+            order.mapIndexed { index, screen -> Item(screen, null, strings.getString(R.string.feature_focus_page, index + 1)) }
         }
         if (items.isEmpty()) {
             body.addView(emptyText(modesProblem ?: R.string.wallpapers_empty_modes), margins(32f, 48f, 32f, 0f))
@@ -246,7 +246,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
         }
         val card = carousel.card(index) ?: return
         card.contentDescription = item.name
-        card.stateDescription = resources.getString(if (spec == null) R.string.wallpapers_status_none else R.string.wallpapers_status_own)
+        card.stateDescription = strings.getString(if (spec == null) R.string.wallpapers_status_none else R.string.wallpapers_status_own)
         // Not ready: what the card shows stays until it is. A card with nothing yet shows the page alone.
         if (spec != null && thumb == null && card.childCount > 0) return
         val preview = plain.getValue(item.screen)
@@ -266,16 +266,16 @@ internal class WallpapersScreen(private val context: Context, private val resour
         titleIcon.visibility = if (icon == null) View.GONE else View.VISIBLE
         titleIcon.setImageDrawable(icon?.mutate()?.apply { setTint(ExpressiveRole.ON_SURFACE.of(context)) })
         status.text = when {
-            item.mode != null && own != null -> resources.getString(R.string.wallpapers_status_mode_own)
-            item.mode != null -> resources.getString(R.string.wallpapers_status_mode_none)
-            own != null -> resources.getString(R.string.wallpapers_status_own)
-            spec != null -> resources.getString(
+            item.mode != null && own != null -> strings.getString(R.string.wallpapers_status_mode_own)
+            item.mode != null -> strings.getString(R.string.wallpapers_status_mode_none)
+            own != null -> strings.getString(R.string.wallpapers_status_own)
+            spec != null -> strings.getString(
                 R.string.wallpapers_status_from_mode,
-                modes.firstOrNull { it.id == ownerOf(item.screen) }?.name ?: resources.getString(R.string.wallpapers_tab_modes),
+                modes.firstOrNull { it.id == ownerOf(item.screen) }?.name ?: strings.getString(R.string.wallpapers_tab_modes),
             )
-            else -> resources.getString(R.string.wallpapers_status_none)
+            else -> strings.getString(R.string.wallpapers_status_none)
         }
-        choose.text = resources.getString(
+        choose.text = strings.getString(
             when {
                 reading -> R.string.wallpapers_reading
                 own != null -> R.string.wallpapers_change
@@ -333,8 +333,8 @@ internal class WallpapersScreen(private val context: Context, private val resour
                 if (spec == null) {
                     refresh(animate = true)
                     ExpressiveDialog(context)
-                        .title(resources.getString(R.string.wallpapers_failed_title))
-                        .message(resources.getString(R.string.wallpapers_failed))
+                        .title(strings.getString(R.string.wallpapers_failed_title))
+                        .message(strings.getString(R.string.wallpapers_failed))
                         .dismiss(context.getString(android.R.string.ok))
                         .show()
                     return@execute
@@ -368,7 +368,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
             column.post {
                 if (context.activityOrNull()?.isFinishing == true) return@post
                 val icons = FocusPageRenderer.picture(item.screen)
-                WallpaperAdjustDialog(context, resources, picture, icons, width, height, blur, spec) { adjusted ->
+                WallpaperAdjustDialog(context, strings, picture, icons, width, height, blur, spec) { adjusted ->
                     save(item, adjusted)
                     PageWallpaperPictures.thumb(context, adjusted) { if (items.getOrNull(index) === item) redraw() }?.let { redraw() }
                 }.show()
@@ -394,9 +394,9 @@ internal class WallpapersScreen(private val context: Context, private val resour
         }
         if (replaced == 0) return apply()
         ExpressiveDialog(context)
-            .title(resources.getString(R.string.wallpapers_everywhere_title))
-            .message(resources.getQuantityString(R.plurals.wallpapers_everywhere_message, replaced, replaced))
-            .confirm(resources.getString(R.string.wallpapers_replace)) { apply() }
+            .title(strings.getString(R.string.wallpapers_everywhere_title))
+            .message(strings.getQuantityString(R.plurals.wallpapers_everywhere_message, replaced, replaced))
+            .confirm(strings.getString(R.string.wallpapers_replace)) { apply() }
             .dismiss(context.getString(android.R.string.cancel))
             .show()
     }
@@ -433,7 +433,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
 
     private fun offerUndo(message: Int, action: () -> Unit) {
         undo = action
-        undoText.text = resources.getString(message)
+        undoText.text = strings.getString(message)
         TransitionManager.beginDelayedTransition(column)
         undoBar.visibility = View.VISIBLE
         if (ValueAnimator.areAnimatorsEnabled()) {
@@ -454,7 +454,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
         background = Surface(context, ExpressiveRole.TERTIARY_CONTAINER.of(context), dp(28f).toFloat()).fill
         visibility = if (settings[Settings.HOME_PAGE_WALLPAPERS]) View.GONE else View.VISIBLE
         addView(TextView(context).apply {
-            text = resources.getString(R.string.wallpapers_off)
+            text = strings.getString(R.string.wallpapers_off)
             ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_TERTIARY_CONTAINER)
         })
         val card = this
@@ -508,7 +508,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
     }
 
     private fun button(label: Int, fill: ExpressiveRole?, text: ExpressiveRole, onClick: (View) -> Unit) = TextView(context).apply {
-        this.text = resources.getString(label)
+        this.text = strings.getString(label)
         ExpressiveType.LABEL_LARGE.applyTo(this, text)
         gravity = Gravity.CENTER
         minHeight = dp(48f)
@@ -522,7 +522,7 @@ internal class WallpapersScreen(private val context: Context, private val resour
     }
 
     private fun emptyText(id: Int) = TextView(context).apply {
-        text = resources.getString(id)
+        text = strings.getString(id)
         ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
         gravity = Gravity.CENTER
     }

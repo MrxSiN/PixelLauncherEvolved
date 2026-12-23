@@ -56,7 +56,7 @@ import my.github.MrxSiN.pixellauncherevolved.wallpaper.WallpaperSpec
  */
 internal class WallpaperAdjustDialog(
     private val context: Context,
-    private val resources: Resources,
+    private val strings: Resources,
     private val picture: Bitmap,
     private val icons: Bitmap?,
     private val screenWidth: Int,
@@ -166,7 +166,7 @@ internal class WallpaperAdjustDialog(
                 icons?.let { canvas.drawBitmap(it, null, bounds, paint) }
             }
         })
-        contentDescription = resources.getString(R.string.wallpapers_adjust_picture)
+        contentDescription = strings.getString(R.string.wallpapers_adjust_picture)
     }
 
     @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -274,7 +274,7 @@ internal class WallpaperAdjustDialog(
         val bar = SeekBar(context).apply {
             max = to - from
             progress = at - from
-            contentDescription = resources.getString(label)
+            contentDescription = strings.getString(label)
             stateDescription = percent(at)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -290,16 +290,16 @@ internal class WallpaperAdjustDialog(
         column.addView(bar, row(top = 0f))
     }
 
-    private fun percent(value: Int): CharSequence = resources.getString(R.string.wallpapers_percent, value)
+    private fun percent(value: Int): CharSequence = strings.getString(R.string.wallpapers_percent, value)
 
     private fun text(id: Int, type: ExpressiveType, role: ExpressiveRole) = TextView(context).apply {
-        text = resources.getString(id)
+        text = strings.getString(id)
         type.applyTo(this, role)
     }
 
     private fun pill(label: Int, filled: Boolean, onClick: (View) -> Unit) = TextView(context).apply {
         // Cancel is the platform's own word, read from the launcher's resources; the rest are this module's.
-        text = if (label == android.R.string.cancel) context.getString(label) else resources.getString(label)
+        text = if (label == android.R.string.cancel) context.getString(label) else strings.getString(label)
         ExpressiveType.LABEL_LARGE.applyTo(this, if (filled) ExpressiveRole.ON_PRIMARY else ExpressiveRole.PRIMARY)
         gravity = Gravity.CENTER
         minHeight = dp(48f)

@@ -88,7 +88,6 @@ internal object WallpapersLinkRow : SettingsRow {
             }
         }
         scope.api.add(group, row)
-        scope.dependOn(FeatureCatalog.PAGE_WALLPAPERS, row)
         scope.requires(CompatibilityFeature.PAGE_WALLPAPERS, row)
     }
 }
