@@ -30,7 +30,7 @@ enum class BackupSection(
         listOf(
             Settings.HOME_BLUR_WALLPAPER, Settings.FOCUS_HOME_SCREENS, Settings.HOME_DOUBLE_TAP_TO_SLEEP,
             Settings.STATUS_BAR_DOUBLE_TAP_TO_SLEEP, Settings.HOME_SEARCH_OPENS_DRAWER, Settings.DOCK_HIDDEN,
-            Settings.DOCK_MOVE_TO_HOME,
+            Settings.DOCK_MOVE_TO_HOME, Settings.HOME_PAGE_WALLPAPERS,
         ),
     ),
     GRID("grid", R.string.backup_section_grid, listOf("grid"), emptyList()),
@@ -38,7 +38,7 @@ enum class BackupSection(
         "widgetStacks", R.string.backup_section_widget_stacks, listOf("widgetStacksIndicator"),
         listOf(
             Settings.WIDGET_STACKS, Settings.WIDGET_STACKS_SIDEWAYS, Settings.WIDGET_STACKS_REMEMBER,
-            Settings.WIDGET_STACKS_SMART_ROTATE,
+            Settings.WIDGET_STACKS_SMART_ROTATE, Settings.WIDGET_STACKS_PROMOTE,
         ),
     ),
     GLANCE("glance", R.string.backup_section_glance, listOf("glance"), listOf(Settings.HOME_GLANCE_ALL_SCREENS)),

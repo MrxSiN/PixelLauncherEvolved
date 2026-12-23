@@ -259,6 +259,7 @@ N	London
 N	MANUAL_RULE
 N	MMMd
 N	MODEL_EXECUTOR
+N	MissingPermission
 N	NORMAL
 N	OVERRIDE_ACTIVATE
 N	OVERRIDE_DEACTIVATE
@@ -327,6 +328,7 @@ N	android
 N	animateIconsForReveal
 N	animateViewIntoPosition
 N	api
+N	appDrawer
 N	appDrawerColumns
 N	appIconSize
 N	appLabels
@@ -368,7 +370,9 @@ N	available
 N	background
 N	backup_export
 N	backup_import
+N	backup_presets
 N	backup_reset
+N	backup_undo
 N	barSizePx
 N	bars
 N	baseIntent
@@ -580,6 +584,7 @@ N	focus_pages_
 N	focus_priority
 N	focus_search_hide_
 N	focus_shade_
+N	focus_wallpaper_
 N	focus_with_ordinary_
 N	folderIconOffsetYPx
 N	folderProfile
@@ -689,6 +694,7 @@ N	heat
 N	height
 N	heightPx
 N	heightSpecs
+N	here
 N	hidden
 N	hiddenApps
 N	hidden_apps
@@ -707,6 +713,7 @@ N	hideTaskbarAppDrawerButton
 N	hideWebSearch
 N	hide_after
 N	high
+N	homeScreen
 N	home_app_labels
 N	home_app_labels_home_only
 N	home_blur_strength
@@ -730,12 +737,14 @@ N	home_icons_generation
 N	home_icons_overrides
 N	home_icons_pack
 N	home_icons_use_pack
+N	home_page_wallpapers
 N	home_preview_card
 N	home_screen
 N	home_search_bar
 N	home_search_opens_drawer
 N	home_widget_stacks
 N	home_widget_stacks_indicator
+N	home_widget_stacks_promote
 N	home_widget_stacks_remember
 N	home_widget_stacks_sideways
 N	home_widget_stacks_smart_rotate
@@ -776,6 +785,7 @@ N	icon_pack
 N	icon_size
 N	icon_style_option2
 N	iconpack
+N	iconsAndLabels
 N	id
 N	idp_grid_name
 N	ids
@@ -790,6 +800,7 @@ N	initSpans
 N	initiateSplitSelect
 N	insertNewWorkspaceScreen
 N	insets
+N	inside
 N	installed
 N	int
 N	integer
@@ -821,8 +832,10 @@ N	labels
 N	labels_hide_drawer
 N	labels_hide_folders
 N	labels_hide_home
+N	lat
 N	latest
 N	latitude
+N	latitudes
 N	launchWithAnimation
 N	launcher
 N	launcher_ple_
@@ -835,6 +848,7 @@ N	levels
 N	limit
 N	link
 N	live
+N	lng
 N	location
 N	lock
 N	locked
@@ -842,6 +856,7 @@ N	london
 N	long
 N	longPressHelper
 N	longitude
+N	longitudes
 N	low
 N	low_battery
 N	mActivity
@@ -988,6 +1003,7 @@ N	name
 N	name_
 N	names
 N	nav_button
+N	new
 N	newDPBuilder
 N	newIcon
 N	new_app
@@ -1049,6 +1065,7 @@ N	onPause
 N	onPreDragEnd
 N	onProgressUpdated
 N	onResume
+N	onScrollChanged
 N	onSmartspaceTargetsUpdated
 N	onStartTrackingTouch
 N	onStateSetEnd
@@ -1067,6 +1084,7 @@ N	options
 N	order
 N	organize_apps
 N	originalView
+N	other
 N	overrides
 N	overview
 N	overviewBubble
@@ -1095,7 +1113,9 @@ N	pack_label
 N	package
 N	packages
 N	pageSpacing
+N	pageWallpapers
 N	page_
+N	page_wallpaper_
 N	parseWeightedPredefinedDisplayOption
 N	pauseBlursOnWindows
 N	pause_app_label
@@ -1144,12 +1164,16 @@ N	preDragCondition
 N	precipitation_probability
 N	prefix
 N	prepareDrawDragView
+N	preset
 N	preview_count
 N	private
 N	productivity
 N	profile
 N	progress
 N	query
+N	quiet
+N	radii
+N	radius
 N	reapplyState
 N	rebindCallbacks
 N	recent_task_option_split_screen
@@ -1190,6 +1214,7 @@ N	scrollToPosition
 N	scrollToTop
 N	searchBarOpensAppSearch
 N	sectionName
+N	sections
 N	selftest
 N	session
 N	setActiveRV
@@ -1307,6 +1332,7 @@ N	unit
 N	unknown
 N	unregisterAudioPolicy
 N	updateActionButtonsVisibility
+N	updateAppWidget
 N	updateCheck
 N	updateExpectedHeight
 N	updateForGroupedTask
@@ -1328,10 +1354,12 @@ N	value
 N	valueFrom
 N	valueTo
 N	version
+N	viewDataChanged
 N	viewType
 N	visualizer
 N	vpn
 N	walking
+N	wallpapers
 N	wave
 N	weather
 N	weather_code
@@ -1343,12 +1371,15 @@ N	when
 N	widget
 N	widgetStacks
 N	widgetStacksIndicator
+N	widgetStacksPromote
 N	widgetStacksRemember
 N	widgetStacksSideways
 N	widgetStacksSmartRotate
 N	widgetView
+N	widget_stack_places
 N	widget_stacks
 N	widget_stacks_restore
+N	widget_stacks_smart_page
 N	widgets_24px
 N	width
 N	widthPx
