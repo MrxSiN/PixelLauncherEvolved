@@ -2,7 +2,7 @@
 <resources>
     <!-- Music -->
     <string name="glance_life_now_playing_title">Now playing</string>
-    <string name="glance_life_now_playing_description">The song playing now, with its cover and a visualizer of the sound; tap to open the player. The visualizer asks for Record audio: it reads what the phone plays, not the microphone</string>
+    <string name="glance_life_now_playing_description">The song playing now, with its cover and a visualizer of the sound; tap to open the player. The visualizer reads what the phone plays and never uses the microphone</string>
     <string name="glance_life_music_title">Music</string>
     <string name="glance_life_music_description">The song playing now, beside the date</string>
     <string name="glance_life_music_byline">%1$s · %2$s</string>

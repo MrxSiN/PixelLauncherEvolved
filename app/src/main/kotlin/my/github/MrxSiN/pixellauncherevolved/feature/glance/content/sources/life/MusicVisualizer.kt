@@ -1,16 +1,17 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life
 
-import android.content.ComponentName
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.ServiceConnection
+import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.SweepGradient
-import android.os.IBinder
+import android.os.Binder
+import android.os.Bundle
 import android.os.Parcel
 import android.os.SharedMemory
 import android.os.SystemClock
@@ -20,17 +21,17 @@ import android.view.ViewGroup
 import java.nio.ByteBuffer
 
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.bridge.Bridge
+import my.github.MrxSiN.pixellauncherevolved.bridge.VisualizerWire
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
-import my.github.MrxSiN.pixellauncherevolved.glance.VisualizerService
-import my.github.MrxSiN.pixellauncherevolved.glance.VisualizerWire
 
 /**
  * The Now playing card's visualizer, drawn from the music actually playing.
  *
  * The card is remote views, which cannot hold a view that draws every frame, so its layout keeps an
  * empty frame ([R.id.glance_music_viz]) and [attach] adds a [VisualizerView] to it from the
- * launcher's At a Glance layout pass. The levels come from this module's app ([VisualizerService]),
- * which holds the Record audio permission Pixel Launcher lacks: it is bound only while a
+ * launcher's At a Glance layout pass. The levels come from SystemUI, which can hear what plays
+ * without the microphone and Pixel Launcher cannot ([VisualizerWire]): it is asked only while a
  * visualizer is on screen, and writes into shared memory the view reads each frame.
  */
 object MusicVisualizer {
@@ -47,7 +48,6 @@ object MusicVisualizer {
     @Volatile var darkText = false
     @Volatile private var wanted = false
 
-    private var modulePackage = ""
     private var logger: Logger? = null
 
     /**
@@ -55,9 +55,8 @@ object MusicVisualizer {
      * searched a few times over the next seconds, as the launcher binds the card's page after the
      * targets arrive and on its own schedule.
      */
-    fun want(on: Boolean, modulePackage: String, logger: Logger, main: android.os.Handler) {
+    fun want(on: Boolean, logger: Logger, main: android.os.Handler) {
         wanted = on
-        this.modulePackage = modulePackage
         this.logger = logger
         cardShown(main)
     }
@@ -144,47 +143,42 @@ object MusicVisualizer {
         return null
     }
 
-    // ---- The link to this module's app ------------------------------------------------------
+    // ---- The link to SystemUI ---------------------------------------------------------------
 
-    /** The levels as the module's app writes them; null while not linked. */
+    /** The levels as SystemUI writes them; null while no visualizer is on screen. */
     @Volatile var levels: ByteBuffer? = null
         private set
 
     private var users = 0
     private var worker: android.os.Handler? = null
     private var context: Context? = null
-    private var memory: SharedMemory? = null
+    private var link: Link? = null
+    private var answering = false
 
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            // The module app starts Android's visualizer before it answers: off the main thread, on
-            // the At a Glance worker rather than a new thread each time the card shows.
-            worker?.post { link(service) }
+    /**
+     * What SystemUI is handed to ask for the memory with, one per time on screen. [release] and a
+     * late [VisualizerWire.TAKE] on a binder thread take the same lock, so a closed memory is never
+     * written to a reply.
+     */
+    private class Link(private val memory: SharedMemory) : Binder() {
+        private var released = false
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code != VisualizerWire.TAKE || reply == null) return super.onTransact(code, data, reply, flags)
+            synchronized(this) {
+                if (released) {
+                    reply.writeInt(0)
+                } else {
+                    reply.writeInt(1)
+                    memory.writeToParcel(reply, 0)
+                }
+            }
+            return true
         }
 
-        override fun onServiceDisconnected(name: ComponentName) = unmap()
-    }
-
-    private fun link(service: IBinder) {
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        try {
-            if (!service.transact(VisualizerWire.START, data, reply, 0) || reply.readInt() != 1) {
-                logger?.warn("The music visualizer is off: this module's app may not read audio (Record audio permission)")
-                return
-            }
-            val shared = SharedMemory.CREATOR.createFromParcel(reply)
-            synchronized(this) {
-                if (users == 0) return shared.close()
-                memory = shared
-                levels = shared.mapReadOnly()
-                logger?.info("Music visualizer linked to this module's app")
-            }
-        } catch (e: Exception) {
-            logger?.warn("The music visualizer could not link to this module's app", e)
-        } finally {
-            data.recycle()
-            reply.recycle()
+        fun release() = synchronized(this) {
+            released = true
+            memory.close()
         }
     }
 
@@ -192,38 +186,56 @@ object MusicVisualizer {
     fun acquire(context: Context) {
         if (users++ > 0) return
         val app = context.applicationContext
-        this.context = app
-        worker = GlanceWorker.acquire()
-        val intent = Intent().setComponent(ComponentName(modulePackage, VisualizerService::class.java.name))
-        val bound = runCatching { app.bindService(intent, connection, Context.BIND_AUTO_CREATE or Context.BIND_INCLUDE_CAPABILITIES) }
-            .onFailure { logger?.warn("The music visualizer service could not be bound", it) }.getOrDefault(false)
-        if (!bound) {
-            users = 0
-            this.context = null
-            stopWorker()
-        }
+        runCatching {
+            val memory = SharedMemory.create("ple-visualizer", VisualizerWire.SIZE)
+            levels = memory.mapReadWrite().apply { putInt(VisualizerWire.WANTED, 1) }
+            link = Link(memory)
+            this.context = app
+            worker = GlanceWorker.acquire()
+            ask()
+            answerSystemUi(app)
+        }.onFailure { logger?.warn("The music visualizer could not be set up", it) }
     }
 
     /** Main thread: a view left the screen. */
     fun release() {
         if (users == 0 || --users > 0) return
-        runCatching { context?.unbindService(connection) }
-        context = null
-        stopWorker()
-        unmap()
-    }
-
-    private fun stopWorker() {
-        if (worker == null) return
-        worker = null
-        GlanceWorker.release(this)
-    }
-
-    private fun unmap() = synchronized(this) {
-        levels?.let { SharedMemory.unmap(it) }
+        levels?.let {
+            it.putInt(VisualizerWire.WANTED, 0)
+            SharedMemory.unmap(it)
+        }
         levels = null
-        memory?.close()
-        memory = null
+        link?.release()
+        link = null
+        context = null
+        if (worker != null) {
+            worker = null
+            GlanceWorker.release(this)
+        }
+    }
+
+    /** Asks SystemUI to listen, off the main thread. */
+    private fun ask() {
+        val context = context ?: return
+        val link = link ?: return
+        worker?.post {
+            val intent = Intent(Bridge.VISUALIZER)
+                .setPackage(Bridge.SYSTEM_UI_PACKAGE)
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtras(Bundle().apply { putBinder(Bridge.EXTRA_LINK, link) })
+            runCatching { context.sendBroadcast(intent) }
+                .onFailure { logger?.warn("SystemUI could not be asked for the music visualizer", it) }
+        }
+    }
+
+    /** SystemUI restarts on its own sometimes ([Bridge.ASK]): a card on screen then asks again. Registered once. */
+    private fun answerSystemUi(context: Context) {
+        if (answering) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = ask()
+        }
+        context.registerReceiver(receiver, IntentFilter(Bridge.ASK), Bridge.PERMISSION, null, Context.RECEIVER_EXPORTED)
+        answering = true
     }
 }
 
@@ -368,7 +380,7 @@ class VisualizerView(context: Context) : View(context) {
 
     /**
      * The spectrum as one smooth line rising from a baseline at the bottom, as the bars stand, read as
-     * a frequency response: 20 Hz on the left to 20 kHz on the right on a log scale, its height at each
+     * a frequency response: 20 Hz on the left to 8 kHz on the right on a log scale, its height at each
      * point the level of the band there. In silence it is a straight line.
      */
     private fun wave(canvas: Canvas, alpha: Int) {

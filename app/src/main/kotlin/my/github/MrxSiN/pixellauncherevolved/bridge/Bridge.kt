@@ -4,10 +4,11 @@ package my.github.MrxSiN.pixellauncherevolved.bridge
  * The words the two processes this module lives in use to talk to each other.
  *
  * Everything the module offers is installed in the launcher. SystemUI is
- * entered for the two things the launcher cannot do: draw the screen off, and
- * see a touch on the status bar. Neither process can read the other's memory,
- * and the settings file belongs to the launcher, so what crosses is a
- * broadcast.
+ * entered for the three things the launcher cannot do: draw the screen off,
+ * see a touch on the status bar, and hear what plays without the microphone.
+ * Neither process can read the other's memory, and the settings file belongs
+ * to the launcher, so what crosses is a broadcast; only the visualizer's
+ * levels cross in shared memory, which a broadcast asks for.
  *
  * Broadcasts rather than a bound service or a provider: each message is one
  * way, none is worth waiting on, and a message that arrives too late to matter
@@ -56,4 +57,12 @@ object Bridge {
      * than keep a second copy of a setting the launcher owns, it asks.
      */
     const val ASK: String = "my.github.MrxSiN.pixellauncherevolved.action.ASK"
+
+    /**
+     * Launcher to SystemUI: the Now playing card's visualizer is on screen, and
+     * here is the binder that hands over its memory ([VisualizerWire]). A binder
+     * in a Bundle, because a broadcast refuses file descriptors.
+     */
+    const val VISUALIZER: String = "my.github.MrxSiN.pixellauncherevolved.action.VISUALIZER"
+    const val EXTRA_LINK: String = "link"
 }

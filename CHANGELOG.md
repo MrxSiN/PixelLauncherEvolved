@@ -23,14 +23,15 @@
   **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
   sound itself: bars, mirrored bars, wave, dots or circle wave in your Material You colours, or
   off; long song titles scroll once when the card shows and when you return home. Wave draws
-  the spectrum as a frequency response from 20 Hz to 20 kHz, circle wave the same spectrum round a
+  the spectrum as a frequency response from 20 Hz to 8 kHz, circle wave the same spectrum round a
   ring, and both rest still in silence. The **Add** sheet is a bottom sheet with search, filter chips and the sources
   grouped (Music, Time & date, Plans & people, Weather & travel, Your phone, Apps & notifications)
   and sorted by name; add several in one go. At a Glance animates its changes with Material
   3 Expressive springs: cards spring in, changed pages fade through, and a new song's cover, title,
   artist and play button move in one after another. The
-  visualizer reads what the phone plays (not the microphone) through this module's app, which asks
-  for Record audio when the visualizer is on, and runs only while the card is on screen. A **Music**
+  visualizer hears what the phone plays itself and never uses the microphone, so it asks for no
+  permission and also moves with Microphone access turned off; it runs only while the card is on
+  screen. After updating, restart the phone once for it to work. A **Music**
   extra, from the phone's media sessions through Pixel Launcher's own notification access.
   **Resume music** ("Continue listening") for a while after music stops, with a play button. Both
   cards size their cover and text to fill the space At a Glance gives them. **Pixel's Now Playing** shows

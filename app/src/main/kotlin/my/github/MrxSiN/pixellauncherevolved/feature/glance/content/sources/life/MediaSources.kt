@@ -12,7 +12,6 @@ import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.app.WallpaperColors
 import android.app.WallpaperManager
-import android.Manifest
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -378,19 +377,16 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
         ),
     )
 
-    override fun moduleAccess(option: (String) -> String?): String? =
-        if (option(VISUALIZER) == MusicVisualizer.OFF) null else Manifest.permission.RECORD_AUDIO
-
     override fun build(track: MediaWatch.Track): GlanceItem? {
         val style = option(VISUALIZER) ?: MusicVisualizer.BARS
         val shown = track.playing && style != MusicVisualizer.OFF
         MusicVisualizer.style = style
-        host.main.post { MusicVisualizer.want(shown, host.modulePackage, host.logger, host.main) }
+        host.main.post { MusicVisualizer.want(shown, host.logger, host.main) }
         return if (track.playing) card(track, track.app, playing = true, play = null, visualizer = style.takeIf { shown }) else null
     }
 
     override fun onStop() {
-        host.main.post { MusicVisualizer.want(false, host.modulePackage, host.logger, host.main) }
+        host.main.post { MusicVisualizer.want(false, host.logger, host.main) }
         super.onStop()
     }
 

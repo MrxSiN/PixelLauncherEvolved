@@ -21,7 +21,7 @@ class CalendarAccessActivity : Activity() {
 
     companion object {
         const val EXTRA_PERMISSIONS = "permissions"
-        val ALLOWED = setOf(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.RECORD_AUDIO)
+        val ALLOWED = setOf(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS, Manifest.permission.BLUETOOTH_CONNECT)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) = finish()
