@@ -3718,3 +3718,15 @@ Replaces the module app's `VisualizerService` and `Visualizer(0)` described abov
   from the shared memory, kept changing. In an earlier 4.6 s overlap the lock icon's visualizer moved too. That
   longer stop ended in an ANR that restarted the launcher; the capture closed when its process died.
 - NOT RUN: SystemUI asking again (`Bridge.ASK`) with the card on screen, offloaded and MMAP players, Pixel 8 Pro.
+
+### Visualizer styles from Pixel Lockscreen Evolved (EXECUTED 2026-12-23 on the Pixel 11 Pro, CP4A.261205.008.B2)
+
+- Bloom, Spectrum and Circular bars (`bloom`, `spectrum`, `ring_bars` in `glance_option_now_playing_visualizer`),
+  from `VisualizerPainter`, without its always-on, unlock and size settings. Drawing only: no new hook, same levels.
+  Its rippling Wave was not taken, as that look was dropped from this card earlier.
+- Bloom and Circular bars use Circle wave's square frame, Spectrum the bars' strip. Bloom turns only while levels
+  move; Spectrum's peaks (`VisualizerPeaks`) hold 350 ms, then fall. In silence the view goes back to its idle polling.
+- EXECUTED (YouTube Music, media volume 0, signed CI build): each changed between four screenshots, none clipped.
+- MEASURED (`dumpsys gfxinfo`, one run of about 4 s each): Bloom 0 late of 263 frames, p99 6 ms; Spectrum 0 of 257,
+  6 ms; Circular bars 0 of 268, 7 ms.
+- NOT RUN: Pixel 8 Pro, dark text on a light wallpaper, animations off, allocation counts (none by reading the code).

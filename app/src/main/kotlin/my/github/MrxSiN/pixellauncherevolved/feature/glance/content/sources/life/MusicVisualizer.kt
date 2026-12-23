@@ -20,6 +20,11 @@ import android.view.ViewGroup
 
 import java.nio.ByteBuffer
 
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.bridge.Bridge
 import my.github.MrxSiN.pixellauncherevolved.bridge.VisualizerWire
@@ -42,6 +47,12 @@ object MusicVisualizer {
     const val WAVE = "wave"
     const val DOTS = "dots"
     const val CIRCLE = "circle"
+    const val BLOOM = "bloom"
+    const val SPECTRUM = "spectrum"
+    const val RING_BARS = "ring_bars"
+
+    /** Whether [style] is round, so its frame is a square rather than a wide strip. */
+    fun round(style: String): Boolean = style == CIRCLE || style == BLOOM || style == RING_BARS
 
     /** Set by the Now playing card; read by the views. */
     @Volatile var style: String = BARS
@@ -255,6 +266,11 @@ class VisualizerView(context: Context) : View(context) {
         strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
+
+    /** The spectrum's peak caps, one per column; the circular bars' ends; how far Bloom has turned, in radians. */
+    private val peaks = VisualizerPeaks(bands)
+    private val lines = FloatArray(MAX_RING_BARS * 4)
+    private var drift = 0f
     private val density = resources.displayMetrics.density
     private var linked = false
     private var lastSequence = -1
@@ -340,6 +356,11 @@ class VisualizerView(context: Context) : View(context) {
             MusicVisualizer.WAVE -> wave(canvas, alpha)
             MusicVisualizer.DOTS -> dots(canvas, alpha)
             MusicVisualizer.CIRCLE -> circle(canvas, alpha)
+            // Bloom turns only while the music moves, so silence is as still as in the other styles.
+            MusicVisualizer.BLOOM -> bloom(canvas, alpha, if (moving && !reduced) dt else 0f)
+            // Frames go on while a peak is still falling.
+            MusicVisualizer.SPECTRUM -> if (spectrum(canvas, alpha, dt, reduced)) moving = true
+            MusicVisualizer.RING_BARS -> ringBars(canvas, alpha)
             else -> bars(canvas, mirror = false, alpha)
         }
         // Silent or not linked yet: look again a few times a second rather than every frame.
@@ -359,8 +380,8 @@ class VisualizerView(context: Context) : View(context) {
     private fun bars(canvas: Canvas, mirror: Boolean, alpha: Int) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val gap = 3f * density
-        val count = ((w + gap) / (BAR_DP * density + gap)).toInt().coerceIn(4, bands)
+        val gap = BAR_GAP_DP * density
+        val count = columns(w, gap)
         val bar = (w - gap * (count - 1)) / count
         val per = bands / count.toFloat()
         val radius = bar / 2f
@@ -376,6 +397,123 @@ class VisualizerView(context: Context) : View(context) {
             paint.alpha = alpha
             canvas.drawRoundRect(left, top, left + bar, top + height, radius, radius, paint)
         }
+    }
+
+    /** How many pill columns fit [width] at a comfortable width, [gap] apart. */
+    private fun columns(width: Float, gap: Float): Int = ((width + gap) / (BAR_DP * density + gap)).toInt().coerceIn(4, bands)
+
+    /**
+     * An analyser: the bars' columns as stacks of pill segments, brighter the higher, the floor one always lit, and
+     * over each a peak cap that holds where the column reached and then falls. True while a cap is still falling.
+     */
+    private fun spectrum(canvas: Canvas, alpha: Int, dt: Float, reduced: Boolean): Boolean {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val gap = BAR_GAP_DP * density
+        val count = columns(w, gap)
+        val bar = (w - gap * (count - 1)) / count
+        val per = bands / count.toFloat()
+        val segmentGap = SEGMENT_GAP_DP * density
+        val pitch = SEGMENT_DP * density + segmentGap
+        // One slot above the columns is left for the cap of a full one.
+        val rows = VisualizerPeaks.segmentCount(h - pitch, pitch)
+        val step = h / (rows + 1)
+        val tall = step - segmentGap
+        var falling = false
+        for (i in 0 until count) {
+            val along = if (count <= 1) 0f else i / (count - 1f)
+            val level = average((i * per).toInt(), ((i + 1) * per).toInt())
+            if (peaks.step(i, level, dt, reduced)) falling = true
+            val shown = reveal(along)
+            val lit = (VisualizerPeaks.litSegments(level, rows) * shown).roundToInt()
+            if (lit == 0) continue
+            val left = i * (bar + gap)
+            paint.color = color(i, count)
+            for (row in 0 until lit) {
+                paint.alpha = (alpha * (SEGMENT_ALPHA + (1f - SEGMENT_ALPHA) * row / rows)).toInt()
+                pill(canvas, left, h - row * step, bar, tall)
+            }
+            paint.alpha = alpha
+            val cap = maxOf(lit.toFloat(), peaks.at[i] * rows * shown)
+            pill(canvas, left, h - cap * step, bar, tall * CAP_SHARE)
+        }
+        return falling
+    }
+
+    private fun pill(canvas: Canvas, left: Float, bottom: Float, width: Float, height: Float) {
+        val radius = minOf(width, height) / 2f
+        canvas.drawRoundRect(left, bottom - height, left + width, bottom, radius, radius, paint)
+    }
+
+    /**
+     * Three translucent cookies layered on one centre, back to front: the bass a big one of few scallops, the mids,
+     * the treble a small one of many, each swelling and deepening with its own bands. [step] ms turn each against
+     * its neighbour, faster as the music grows.
+     */
+    private fun bloom(canvas: Canvas, alpha: Int, step: Float) {
+        // Each layer turns a whole number of times per turn of the drift, so wrapping it is unseen.
+        drift = (drift + step / 1000f * (DRIFT_REST + DRIFT_ENERGY * average(0, bands))) % TWO_PI
+        val cx = width / 2f
+        val cy = height / 2f
+        val outer = minOf(cx, cy)
+        for (k in BLOOM_LOBES.indices) {
+            var level = 0f
+            for (b in BLOOM_BANDS[k] until BLOOM_BANDS[k + 1]) level = maxOf(level, shown[b])
+            val crest = outer * (BLOOM_REST + (BLOOM_LOBES.size - 1 - k) * BLOOM_SPREAD + BLOOM_SWELL * level)
+            val depth = outer * (BLOOM_LOBE_DEPTH + BLOOM_LOBE_DEEPEN * level) * BLOOM_DEPTH[k]
+            val lobes = BLOOM_LOBES[k]
+            val steps = lobes * LOBE_STEPS
+            path.rewind()
+            for (i in 0 until steps) {
+                val angle = TWO_PI * i / steps
+                val along = minOf(angle, TWO_PI - angle) / (TWO_PI / 2f)
+                val r = (crest - depth * (1f - softLobe(lobes * (angle - BLOOM_TURNS[k] * drift)))) * reveal(along)
+                val x = cx + r * sin(angle)
+                val y = cy - r * cos(angle)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            paint.color = when (k) {
+                0 -> to
+                1 -> mid
+                else -> from
+            }
+            paint.alpha = (alpha * BLOOM_ALPHA[k]).toInt()
+            canvas.drawPath(path, paint)
+        }
+    }
+
+    /** Pill bars standing out from an inner ring, mirrored about its top: the bass meets itself there, the treble below. */
+    private fun ringBars(canvas: Canvas, alpha: Int) {
+        val cx = width / 2f
+        val cy = height / 2f
+        stroke.strokeWidth = RING_BAR_DP * density
+        val outer = minOf(cx, cy)
+        val inner = outer * RING_BARS_INNER
+        // Half a stroke: the shortest bar, and the room its round cap takes past a bar's end.
+        val cap = stroke.strokeWidth / 2f
+        val reach = outer - inner - cap
+        // An even number, so the two halves mirror.
+        val n = ((TWO_PI * inner / (RING_BAR_PITCH_DP * density)).toInt() / 2 * 2).coerceIn(MIN_RING_BARS, MAX_RING_BARS)
+        val half = n / 2
+        var j = 0
+        for (i in 0 until n) {
+            val along = (if (i < half) i else n - 1 - i).toFloat() / (half - 1)
+            val shown = reveal(along)
+            if (shown <= 0f) continue
+            val angle = TWO_PI * (i + 0.5f) / n
+            val x = sin(angle)
+            val y = -cos(angle)
+            val length = maxOf(cap, reach * level(along)) * shown
+            lines[j++] = cx + x * inner
+            lines[j++] = cy + y * inner
+            lines[j++] = cx + x * (inner + length)
+            lines[j++] = cy + y * (inner + length)
+        }
+        shaders()
+        stroke.shader = ringShader
+        stroke.alpha = alpha
+        canvas.drawLines(lines, 0, j, stroke)
     }
 
     /**
@@ -494,6 +632,7 @@ class VisualizerView(context: Context) : View(context) {
         const val IDLE_GAP_MS = 100L
         const val FRAME_MS = 16f
         const val BAR_DP = 6f
+        const val BAR_GAP_DP = 3f
         const val DOT_DP = 12f
         const val DOT_GAP_DP = 1.5f
         const val TWO_PI = (Math.PI * 2).toFloat()
@@ -508,6 +647,46 @@ class VisualizerView(context: Context) : View(context) {
         val RING_SIN = FloatArray(RING_POINTS + 1) { Math.sin(TWO_PI.toDouble() * it / RING_POINTS).toFloat() }
         val RING_COS = FloatArray(RING_POINTS + 1) { Math.cos(TWO_PI.toDouble() * it / RING_POINTS).toFloat() }
         const val RING_BLUR = 0.06f
+
+        /** The analyser: segment height and gap, how faint the floor segment is, and the cap's height in segments. */
+        const val SEGMENT_DP = 4f
+        const val SEGMENT_GAP_DP = 2f
+        const val SEGMENT_ALPHA = 0.55f
+        const val CAP_SHARE = 0.7f
+
+        /** Bloom's layers, back to front: scallops each, the bands each follows, and turns per turn of the drift. */
+        val BLOOM_LOBES = intArrayOf(6, 9, 12)
+        val BLOOM_BANDS = intArrayOf(0, 8, 20, VisualizerWire.BANDS)
+        val BLOOM_TURNS = floatArrayOf(1f, -1f, 2f)
+        val BLOOM_DEPTH = floatArrayOf(1f, 0.85f, 0.65f)
+        val BLOOM_ALPHA = floatArrayOf(0.28f, 0.4f, 0.66f)
+
+        /**
+         * Shares of the view's radius: the front cookie at rest, how much further each layer behind stands, and the
+         * swell, so the back one at full level reaches the edge; then the scallops' depth at rest and deepening.
+         */
+        const val BLOOM_REST = 0.45f
+        const val BLOOM_SPREAD = 0.1f
+        const val BLOOM_SWELL = 0.35f
+        const val BLOOM_LOBE_DEPTH = 0.1f
+        const val BLOOM_LOBE_DEEPEN = 0.12f
+        const val LOBE_STEPS = 16
+        const val LOBE_ROUNDING = 0.12f
+        const val DRIFT_REST = 0.2f
+        const val DRIFT_ENERGY = 0.6f
+
+        /** Circular bars: their width, their spacing round the inner ring, and that ring's share of the radius. */
+        const val RING_BAR_DP = 3f
+        const val RING_BAR_PITCH_DP = 6f
+        const val RING_BARS_INNER = 0.5f
+        const val MIN_RING_BARS = 16
+        const val MAX_RING_BARS = 64
+
+        /** A cookie's edge at [angle] through one scallop, 1 on its crown and 0 in the valley: broad crowns, soft narrow valleys. */
+        fun softLobe(angle: Float): Float {
+            val low = sqrt(LOBE_ROUNDING)
+            return (sqrt((1f + cos(angle)) / 2 + LOBE_ROUNDING) - low) / (sqrt(1f + LOBE_ROUNDING) - low)
+        }
 
         /** Coming in: [ARRIVE_MS] for the whole sweep, [SWEEP] of it the front running from bass to treble. */
         const val ARRIVE_MS = 650f

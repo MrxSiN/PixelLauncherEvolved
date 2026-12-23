@@ -386,6 +386,7 @@ N	bindModelWithAsyncInflation
 N	bindViewHolder
 N	birthdays
 N	bitmap
+N	bloom
 N	bluetooth
 N	blur
 N	blurStrength
@@ -1172,6 +1173,7 @@ N	restart_launcher
 N	restore
 N	results
 N	resume
+N	ring_bars
 N	root
 N	rowSpacing
 N	rows
@@ -1240,6 +1242,7 @@ N	spacing_x
 N	spacing_y
 N	spanX
 N	spanY
+N	spectrum
 N	stagePosition
 N	startActivitySafely
 N	startConfigActivity

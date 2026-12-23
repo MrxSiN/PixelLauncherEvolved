@@ -21,8 +21,9 @@
   read, and "Not charging" while plugged in does not say why, because Android does not.
 - **At a Glance: music, day and life sources** (all off until you switch them on).
   **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
-  sound itself: bars, mirrored bars, wave, dots or circle wave in your Material You colours, or
-  off; long song titles scroll once when the card shows and when you return home. Wave draws
+  sound itself: bars, mirrored bars, wave, dots, circle wave, or Pixel Lockscreen Evolved's bloom
+  (soft shapes that swell and turn), spectrum (stacked segments under peaks that hold and fall) and
+  circular bars, in your Material You colours, or off; long song titles scroll once when the card shows and when you return home. Wave draws
   the spectrum as a frequency response from 20 Hz to 8 kHz, circle wave the same spectrum round a
   ring, and both rest still in silence. The **Add** sheet is a bottom sheet with search, filter chips and the sources
   grouped (Music, Time & date, Plans & people, Weather & travel, Your phone, Apps & notifications)
