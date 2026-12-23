@@ -48,11 +48,6 @@
    "exported": "true"
   },
   {
-   "kind": "service",
-   "name": ".glance.VisualizerService",
-   "exported": "true"
-  },
-  {
    "kind": "provider",
    "name": ".update.UpdateProvider",
    "authorities": "${applicationId}.update",
@@ -2817,6 +2812,17 @@
    "root": false,
    "binder": [
     "contentResolver.call"
+   ],
+   "preferences": false
+  },
+  "visualizer/PlaybackCapture.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 2,
+   "root": false,
+   "binder": [
+    "getSystemService"
    ],
    "preferences": false
   },

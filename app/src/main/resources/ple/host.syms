@@ -267,6 +267,8 @@ N	OVERVIEW_MODAL_TASK
 N	OVERVIEW_SPLIT_SELECT
 N	On
 N	PixelLauncherEvolved
+N	ROUTE_FLAG_LOOP_BACK_RENDER
+N	RULE_MATCH_ATTRIBUTE_USAGE
 N	Rename
 N	STATE_TRUE
 N	STATE_UNKNOWN
@@ -302,8 +304,10 @@ N	addFolderContent
 N	addInScreen
 N	addInScreenFromBind
 N	addItemToDatabase
+N	addMix
 N	addOnChangeListener
 N	addPreference
+N	addRule
 N	addToWorkspace
 N	addViewToCellLayout
 N	advanced
@@ -315,6 +319,7 @@ N	all
 N	allAppsProfile
 N	all_apps_icon
 N	allocateInstance
+N	allowPrivilegedPlaybackCapture
 N	alpha
 N	ambient_music
 N	ambientmusic
@@ -477,6 +482,7 @@ N	context
 N	contextual_mode
 N	countdown
 N	create
+N	createAudioRecordSink
 N	createDeviceProperties
 N	createHardwareBitmap
 N	createThemedBitmap
@@ -826,6 +832,7 @@ N	layout_mode_
 N	lead
 N	levels
 N	limit
+N	link
 N	live
 N	location
 N	lock
@@ -1149,6 +1156,7 @@ N	recents_clear_all
 N	recreatePreviewRenderer
 N	recycle
 N	refresh_icons
+N	registerAudioPolicy
 N	removeExtraEmptyScreenDelayed
 N	removeItem
 N	removeItems
@@ -1189,6 +1197,7 @@ N	setColorFilter
 N	setCurrentDropLayout
 N	setCurrentGrid
 N	setDragMode
+N	setFormat
 N	setFullscreenProgress
 N	setIcon
 N	setInsets
@@ -1198,6 +1207,7 @@ N	setPreferenceScreen
 N	setRevealAmountOnScrim
 N	setRevealGradientBounds
 N	setRevealGradientEndColorAlpha
+N	setRouteFlags
 N	setSearchResults
 N	setState
 N	setStateWithAnimation
@@ -1292,6 +1302,7 @@ N	type
 N	unchanged
 N	unit
 N	unknown
+N	unregisterAudioPolicy
 N	updateActionButtonsVisibility
 N	updateCheck
 N	updateExpectedHeight

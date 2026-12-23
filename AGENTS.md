@@ -90,6 +90,10 @@ Build-time Gradle Kotlin DSL, shell, Python and generator tooling may remain.
     bars, wave, dots, or off): the module app holds Record audio and runs Android's Visualizer in a
     service the launcher binds while the card shows; the launcher draws the levels in its own view.
     The owner also asked to hide Pixel's own At a Glance pages while one of our cards shows.
+  - 2026-12-23: Kotlin for the Now playing card's visualizer without the microphone, ported from Pixel
+    Lockscreen Evolved: SystemUI copies what plays through an audio policy of its own and shares the
+    levels with the launcher. It replaces the module app's Visualizer service and its Record audio
+    permission (2026-12-11, later).
   - 2026-12-18: Kotlin for the home screen depth wallpaper motion ported from Pixel Lockscreen Evolved
     (the moving wallpaper layers only, no clock shift), and for app drawer organization: manual
     folders, smart categories from the Android app category, custom tabs, sorting, folder appearance,

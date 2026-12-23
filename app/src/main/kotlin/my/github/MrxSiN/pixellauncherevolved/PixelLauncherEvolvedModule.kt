@@ -26,6 +26,7 @@ import my.github.MrxSiN.pixellauncherevolved.picker.IconPackPicker
 import my.github.MrxSiN.pixellauncherevolved.reveal.SleepRevealOrigin
 import my.github.MrxSiN.pixellauncherevolved.reveal.SleepRevealScrim
 import my.github.MrxSiN.pixellauncherevolved.statusbar.StatusBarSleep
+import my.github.MrxSiN.pixellauncherevolved.visualizer.VisualizerListener
 import my.github.MrxSiN.pixellauncherevolved.safemode.CrashGuard
 import my.github.MrxSiN.pixellauncherevolved.safemode.SharedPreferencesSafeModeStore
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
@@ -40,8 +41,9 @@ import my.github.MrxSiN.pixellauncherevolved.settings.SharedPreferencesStore
  * decision about what to change in the launcher lives in a feature class.
  *
  * Three packages are scoped. Every tweak is installed in the launcher; SystemUI
- * is entered for the two things the launcher cannot do — draw the screen off
- * ([SleepRevealScrim]) and see a touch on the status bar ([StatusBarSleep]);
+ * is entered for the three things the launcher cannot do — draw the screen off
+ * ([SleepRevealScrim]), see a touch on the status bar ([StatusBarSleep]) and
+ * hear what plays without the microphone ([VisualizerListener]);
  * Wallpaper & style for choosing the icon pack ([IconPackPicker]).
  *
  * A new build of the module is not hot reloaded into a running launcher, whose
@@ -128,14 +130,16 @@ class PixelLauncherEvolvedModule : XposedModule() {
     }
 
     /**
-     * Both halves share one point: whichever gesture asked for the screen off
-     * leaves the spot it was taken at, and the reveal draws around it.
+     * Both halves of the screen off share one point: whichever gesture asked for
+     * it leaves the spot it was taken at, and the reveal draws around it.
      */
     private fun installSystemUi(application: Application, classLoader: ClassLoader, logger: Logger) {
         Host.init(application, classLoader, moduleApplicationInfo.sourceDir, logger)
         val origin = SleepRevealOrigin(now = SystemClock::uptimeMillis)
 
         SleepRevealScrim(this, classLoader, application, logger, origin).install()
+        // Before the status bar, which asks the launcher to say everything again as it starts.
+        VisualizerListener(application, logger).install()
         StatusBarSleep(this, classLoader, application, logger, origin).install()
         Host.settle()
     }
