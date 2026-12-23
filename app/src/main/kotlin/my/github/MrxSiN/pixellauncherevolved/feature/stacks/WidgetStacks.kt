@@ -72,21 +72,29 @@ internal object WidgetStacks {
     @Volatile
     var restoreAll: (() -> Int?)? = null
 
-    /** When the person last chose a widget in each stack, by member id; UI thread only. */
-    private val chosenAt = android.util.SparseLongArray()
+    @Volatile
+    @JvmField
+    var promote: Boolean = false
+
+    /** What each stack should show and why; UI thread only. */
+    val rotation = StackRotation()
+
+    /** The ids of the saved places the phone was last found in. */
+    @Volatile
+    var inside: Set<String> = emptySet()
+
+    /** One member as the Smart rotate page draws it. */
+    class Member(val id: Int, val info: android.appwidget.AppWidgetProviderInfo?, val spanX: Int, val spanY: Int)
+
+    /** Member [id]'s widget, or null with no home screen to read it from; set while a launcher runs. */
+    @Volatile
+    var member: ((Int) -> Member?)? = null
 
     /** The person has just chosen what [stack] shows. */
-    fun chosen(stack: StackGraph.Stack) {
-        val now = android.os.SystemClock.elapsedRealtime()
-        for (id in stack.members) chosenAt.put(id, now)
-    }
+    fun chosen(stack: StackGraph.Stack) = rotation.chosen(stack, android.os.SystemClock.elapsedRealtime())
 
     /** How long ago the person last chose what [stack] shows; a long time when never in this process. */
-    fun sinceChosen(stack: StackGraph.Stack): Long {
-        var latest = 0L
-        for (id in stack.members) latest = maxOf(latest, chosenAt.get(id))
-        return if (latest == 0L) Long.MAX_VALUE else android.os.SystemClock.elapsedRealtime() - latest
-    }
+    fun sinceChosen(stack: StackGraph.Stack): Long = rotation.sinceChosen(stack, android.os.SystemClock.elapsedRealtime())
 
     /** "Widget stack. Calendar. 2 of 4.", for TalkBack; set by the feature with its own strings. */
     @Volatile

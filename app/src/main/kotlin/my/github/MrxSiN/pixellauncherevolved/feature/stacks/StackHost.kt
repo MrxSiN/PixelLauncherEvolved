@@ -43,7 +43,25 @@ internal class StackHost(
     val container: Field,
     val minSpans: MinSpans,
     private val updateSizeRanges: Method?,
+    /** The launcher's menus, resize frame and other floating views, and the icon under a drag. */
+    private val floating: List<Class<*>>,
 ) {
+
+    /** Whether something is over [anchor]'s page: a menu, a resize frame, a folder or a drag. */
+    fun covered(anchor: View): Boolean {
+        if (!anchor.isAttachedToWindow || anchor.visibility != View.VISIBLE) return true
+        var parent = anchor.parent
+        while (parent is ViewGroup && !parent.javaClass.name.endsWith("DragLayer")) parent = parent.parent
+        val layer = parent as? ViewGroup ?: return false
+        for (i in 0 until layer.childCount) {
+            val child = layer.getChildAt(i)
+            for (type in floating) if (type.isInstance(child)) return true
+        }
+        return false
+    }
+
+    /** The widget id of [item], or null. */
+    fun appWidgetId(item: Any): Int? = Reflect.field(item.javaClass, "appWidgetId")?.getInt(item)
 
     fun launcher(view: View): Any? = activityContext.get(view)
 
@@ -175,6 +193,7 @@ internal class StackHost(
         private const val INFLATE_DEFAULTS = 6
         private const val INFLATE = "inflateItem"
         private const val FLOATING_VIEW = "com.android.launcher3.AbstractFloatingView"
+        private const val DRAG_VIEW = "com.android.launcher3.dragndrop.DragView"
         private const val ACTIVITY_CONTEXT = "com.android.launcher3.views.ActivityContext"
 
         fun resolve(classLoader: ClassLoader): StackHost {
@@ -199,6 +218,7 @@ internal class StackHost(
                 spanY = Reflect.declaredField(itemInfo, "spanY"),
                 itemType = Reflect.declaredField(itemInfo, "itemType"),
                 container = Reflect.declaredField(itemInfo, "container"),
+                floating = listOfNotNull(Host.cls(classLoader, FLOATING_VIEW), Host.cls(classLoader, DRAG_VIEW)),
                 minSpans = MinSpans(classLoader),
                 updateSizeRanges = runCatching {
                     Reflect.declaredMethod(
