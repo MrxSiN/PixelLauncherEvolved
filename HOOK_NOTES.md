@@ -3711,5 +3711,10 @@ Replaces the module app's `VisualizerService` and `Visualizer(0)` described abov
 - With Pixel Lockscreen Evolved in the same SystemUI, its lock icon visualizer and this one each opened in turn.
 - MEASURED: the capture thread used 12 clock ticks in 10 s, about 1.2 % of one core (one sample).
 - A new module build reaches SystemUI only when SystemUI restarts; until then the visualizer rests.
-- NOT RUN: both captures open at the same moment, SystemUI asking again (`Bridge.ASK`) with the card on screen,
-  the new build with the media volume muted, offloaded and MMAP players, other styles than Dots.
+- Styles (media volume 1): Bars, Mirrored bars, Wave and Circle wave each changed between four screenshots.
+- Media volume 0 (muted): the dots still changed between four screenshots.
+- Both captures at once: the launcher was stopped with SIGSTOP so its capture stayed open while the phone was
+  locked and woken, as it otherwise ends on locking. For 1.7 s both were open: this one's sequence and levels, read
+  from the shared memory, kept changing. In an earlier 4.6 s overlap the lock icon's visualizer moved too. That
+  longer stop ended in an ANR that restarted the launcher; the capture closed when its process died.
+- NOT RUN: SystemUI asking again (`Bridge.ASK`) with the card on screen, offloaded and MMAP players, Pixel 8 Pro.
