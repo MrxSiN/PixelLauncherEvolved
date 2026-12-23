@@ -22,6 +22,9 @@
     <string name="glance_system_ma">%1$d mA</string>
     <string name="glance_system_battery_temperature">Battery %1$s</string>
     <string name="glance_system_charger">Charger up to %1$s (%2$s, %3$s)</string>
+    <string name="glance_system_power_now">%1$s now</string>
+    <string name="glance_system_power_peak">%1$s peak</string>
+    <string name="glance_system_power_charger">%1$s charger</string>
     <string name="glance_system_session">+%1$d%% in %2$d min</string>
     <string name="glance_system_warm">Phone is warm</string>
     <string name="glance_system_hot">Phone is hot</string>
@@ -35,8 +38,11 @@
     <string name="glance_option_charging_detail_temperature">Battery temperature</string>
     <string name="glance_option_charging_detail_session">Since plugged in</string>
     <string name="glance_option_charging_detail_charger">What the charger can supply</string>
+    <string name="glance_option_charging_detail_all">Now, peak and charger</string>
+    <string name="glance_option_power_now">Power now</string>
+    <string name="glance_option_power_peak">Peak power since plugged in</string>
     <string name="glance_option_speed_title">Show</string>
-    <string name="glance_option_speed_watts">Watts</string>
+    <string name="glance_option_speed_watts">Power now</string>
     <string name="glance_option_speed_ma">Milliamps</string>
     <string name="glance_option_speed_full_by">Full-by time</string>
     <string name="glance_option_heat_title">Battery temperature</string>

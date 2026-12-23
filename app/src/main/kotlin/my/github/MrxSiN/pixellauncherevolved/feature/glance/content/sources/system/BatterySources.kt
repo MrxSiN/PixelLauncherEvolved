@@ -69,6 +69,19 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
 
     protected fun watts(milliwatts: Int): String = String.format(Locale.getDefault(), "%.1f W", milliwatts / 1000f)
 
+    /** Watts into the battery now, or null without a reading. */
+    protected fun power(): String? =
+        SystemLogic.milliwatts(SystemMeter.microamps, SystemMeter.millivolts).takeIf { it != SystemLogic.UNKNOWN }?.let(::watts)
+
+    /** The most watts into the battery since plugging in. */
+    protected fun peak(): String? =
+        SystemMeter.peakMilliwatts.takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_power_peak, watts(it)) }
+
+    /** The most watts the charger agreed to supply. */
+    protected fun charger(): String? =
+        SystemLogic.chargerMilliwatts(SystemMeter.maxMicroamps, SystemMeter.maxMicrovolts).takeIf { it != SystemLogic.UNKNOWN }
+            ?.let { host.string(R.string.glance_system_power_charger, watts(it)) }
+
     protected fun clock(wall: Long): String = DateFormat.getTimeFormat(host.context).format(Date(wall))
 
     protected fun celsius(tenths: Int): String = String.format(Locale.getDefault(), "%.1f °C", tenths / 10f)
@@ -80,10 +93,11 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
 /**
  * While plugged in: Charging, Charging wirelessly, Not charging or Charged, with the percent, and a
  * second line the person picks: power into the battery and Android's full-by estimate (the default),
- * current and voltage, battery temperature, what this plug-in added so far, or what the charger can supply.
+ * that power alone, its peak since plugging in, what the charger can supply, those three together,
+ * current and voltage, battery temperature, or what this plug-in added so far.
  *
- * Watts, milliamps, volts and °C are the battery's own readings, so the battery side only: what the
- * charger supplies is not readable. "Not charging" while plugged in says only that: Android does
+ * Watts, milliamps, volts and °C are the battery's own readings, so the battery side only. The
+ * charger's number is the most it agreed to supply, not what flows. "Not charging" while plugged in says only that: Android does
  * not say why (adaptive charging, a charge limit, heat), so the card does not guess.
  */
 class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_charging_title, R.string.glance_system_charging_description) {
@@ -92,10 +106,13 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
         GlanceOption(
             DETAIL, R.string.glance_option_charging_detail_title, GlanceOption.Type.CHOICE, R.string.glance_option_charging_detail_power,
             listOf(
+                GlanceOption.Choice(NOW, R.string.glance_option_power_now),
+                GlanceOption.Choice(PEAK, R.string.glance_option_power_peak),
+                GlanceOption.Choice(CHARGER, R.string.glance_option_charging_detail_charger),
+                GlanceOption.Choice(ALL, R.string.glance_option_charging_detail_all),
                 GlanceOption.Choice(CURRENT, R.string.glance_option_charging_detail_current),
                 GlanceOption.Choice(TEMPERATURE, R.string.glance_option_charging_detail_temperature),
                 GlanceOption.Choice(SESSION, R.string.glance_option_charging_detail_session),
-                GlanceOption.Choice(CHARGER, R.string.glance_option_charging_detail_charger),
             ),
         ),
     )
@@ -148,6 +165,13 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
                 parts.joinToString(" · ").ifEmpty { null }
             }
             TEMPERATURE -> m.tenths.takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_battery_temperature, celsius(it)) }
+            NOW -> if (m.charging) power()?.let { host.string(R.string.glance_system_into_battery, it) } else null
+            PEAK -> if (m.charging) peak() else null
+            ALL -> {
+                if (!m.charging) return null
+                val now = power()?.let { host.string(R.string.glance_system_power_now, it) }
+                listOfNotNull(now, peak(), charger()).joinToString(" · ").ifEmpty { null }
+            }
             CHARGER -> {
                 val mw = SystemLogic.chargerMilliwatts(m.maxMicroamps, m.maxMicrovolts)
                 if (mw == SystemLogic.UNKNOWN) return null
@@ -164,8 +188,7 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
             }
             else -> {
                 if (!m.charging) return null
-                val mw = SystemLogic.milliwatts(m.microamps, m.millivolts)
-                val power = if (mw != SystemLogic.UNKNOWN) host.string(R.string.glance_system_into_battery, watts(mw)) else null
+                val power = power()?.let { host.string(R.string.glance_system_into_battery, it) }
                 val by = if (m.fullAt > 0) host.string(R.string.glance_system_full_by, clock(m.fullAt)) else null
                 listOfNotNull(power, by).joinToString(" · ").ifEmpty { null }
             }
@@ -174,6 +197,9 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
 
     private companion object {
         const val DETAIL = "detail"
+        const val NOW = "now"
+        const val PEAK = "peak"
+        const val ALL = "all"
         const val CURRENT = "current"
         const val TEMPERATURE = "temperature"
         const val SESSION = "session"
@@ -181,13 +207,15 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
     }
 }
 
-/** While charging, beside the date: the watts going into the battery (default), milliamps, or Android's full-by time. */
+/** While charging, beside the date: the watts going into the battery (default), their peak, the charger's, milliamps, or Android's full-by time. */
 class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_system_speed_title, R.string.glance_system_speed_description) {
 
     override val options = listOf(
         GlanceOption(
             SHOW, R.string.glance_option_speed_title, GlanceOption.Type.CHOICE, R.string.glance_option_speed_watts,
             listOf(
+                GlanceOption.Choice(PEAK, R.string.glance_option_power_peak),
+                GlanceOption.Choice(CHARGER, R.string.glance_option_charging_detail_charger),
                 GlanceOption.Choice(MILLIAMPS, R.string.glance_option_speed_ma),
                 GlanceOption.Choice(FULL_BY, R.string.glance_option_speed_full_by),
             ),
@@ -206,7 +234,9 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
         val title = when (show) {
             MILLIAMPS -> SystemLogic.milliamps(m.microamps).takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_ma, it) }
             FULL_BY -> m.fullAt.takeIf { it > 0 }?.let { host.string(R.string.glance_system_full_by_short, clock(it)) }
-            else -> SystemLogic.milliwatts(m.microamps, m.millivolts).takeIf { it != SystemLogic.UNKNOWN }?.let { watts(it) }
+            PEAK -> peak()
+            CHARGER -> charger()
+            else -> power()
         } ?: return null
         return GlanceItem(title = title, icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
     }
@@ -219,6 +249,8 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
 
     private companion object {
         const val SHOW = "show"
+        const val PEAK = "peak"
+        const val CHARGER = "charger"
         const val MILLIAMPS = "ma"
         const val FULL_BY = "full_by"
     }

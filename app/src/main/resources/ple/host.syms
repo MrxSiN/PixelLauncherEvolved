@@ -1119,6 +1119,7 @@ N	page_wallpaper_
 N	parseWeightedPredefinedDisplayOption
 N	pauseBlursOnWindows
 N	pause_app_label
+N	peak
 N	performAccessibilityAction
 N	performClick
 N	performLongClick

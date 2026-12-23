@@ -3731,6 +3731,16 @@ Replaces the module app's `VisualizerService` and `Visualizer(0)` described abov
   6 ms; Circular bars 0 of 268, 7 ms.
 - NOT RUN: Pixel 8 Pro, dark text on a light wallpaper, animations off, allocation counts (none by reading the code).
 
+### Charging power: now, peak, charger (2026-12-23)
+
+Three numbers that differ. MEASURED on a Pixel 8 Pro charging over USB at 62 % (one sitting, six samples):
+`max_charging_current` times `max_charging_voltage` from the battery broadcast is 3.0 A at 5.0 V, 15.0 W,
+and never moved; the USB port's own reading (`/sys/class/power_supply/usb`, root only) is about 2.1 A at
+4.6 V, 9.8 W; `BATTERY_PROPERTY_CURRENT_AVERAGE` times `EXTRA_VOLTAGE` is about 2.05 A at 4.19 V, 8.6 W.
+So the first is the charger's limit and only the last is what the battery gets. `SystemMeter` keeps the
+highest of the last since plugging in, sampled while the screen is on, and leaves out the first 20 s
+after a plug-in: the average still holds the discharge then, and its sign cannot be trusted.
+
 ## Smart rotate, a wallpaper per screen, presets (EXECUTED 2026-12-23 on the Pixel 11 Pro, CP4A.261205.008.B2, launcher 907)
 
 ### Layers behind the launcher's content

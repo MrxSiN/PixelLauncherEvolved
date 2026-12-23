@@ -30,14 +30,15 @@
   added. Animations are skipped when animations are off.
 - **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
   plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
-  line you choose: power into the battery and Android's full-by estimate, current and voltage,
-  battery temperature, or what this plug-in added. **Charging speed** puts watts, milliamps or the
-  full-by time beside the date. **Phone temperature** says the phone is warm or hot (Android's
+  line you choose: power into the battery and Android's full-by estimate, that power alone, its peak
+  since plugging in, the most the charger can supply, those three together, current and voltage,
+  battery temperature, or what this plug-in added. **Charging speed** puts the power now, its peak,
+  the charger's, milliamps or the full-by time beside the date. **Phone temperature** says the phone is warm or hot (Android's
   thermal status, or the battery at 40, 43, 45 °C or a number you type). **Free storage** shows
   when free space is at or below 10, 5 or 20% (or always). **Connection problems** shows "No internet"
   or "Sign in to network" when the connected network has no working internet.
-  Watts, milliamps, volts and °C are the battery's own readings; what the charger supplies cannot be
-  read, and "Not charging" while plugged in does not say why, because Android does not.
+  Watts, milliamps, volts and °C are the battery's own readings, and the peak counts only while the
+  screen is on. The charger's number is its limit, not what flows, and "Not charging" while plugged in does not say why, because Android does not.
 - **At a Glance: music, day and life sources** (all off until you switch them on).
   **Now playing** (cover, app, song and artist; tap opens the player) with a **visualizer** of the
   sound itself: bars, mirrored bars, wave, dots, circle wave, or Pixel Lockscreen Evolved's bloom
