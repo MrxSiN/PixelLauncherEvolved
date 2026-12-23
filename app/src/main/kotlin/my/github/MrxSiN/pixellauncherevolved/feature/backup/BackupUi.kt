@@ -78,13 +78,17 @@ internal fun pillButton(
     setOnClickListener(onClick)
 }
 
-/** Enabled or not, shown as Material shows it. */
+/** Enabled or not. Dimmed with the page's color rather than faded, so text it floats over does not show through. */
 internal fun View.usable(value: Boolean) {
     isEnabled = value
-    alpha = shownAlpha()
+    foreground = if (value) null else ExpressiveShapes.rounded(
+        ExpressiveRole.SURFACE_CONTAINER.of(context) and 0xFFFFFF or DIMMED,
+        context.dpOf(100f).toFloat(),
+    )
 }
 
-private fun View.shownAlpha() = if (isEnabled) 1f else 0.38f
+/** 62% of the page's color, which leaves 38% of the button, as Material shows a disabled one. */
+private const val DIMMED = 0x9E000000.toInt()
 
 /** The text leaves upwards and the new one arrives from below, as a counter rolls. */
 internal fun TextView.roll(value: CharSequence) {
@@ -93,14 +97,14 @@ internal fun TextView.roll(value: CharSequence) {
     if (text.toString() == value.toString() || !isLaidOut || !ValueAnimator.areAnimatorsEnabled()) {
         text = value
         translationY = 0f
-        alpha = shownAlpha()
+        alpha = 1f
         return
     }
     val travel = height * 0.35f
     animate().translationY(-travel).alpha(0f).setDuration(90L).withEndAction {
         text = value
         translationY = travel
-        animate().translationY(0f).alpha(shownAlpha()).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.SPRING).start()
+        animate().translationY(0f).alpha(1f).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.SPRING).start()
     }.start()
 }
 
