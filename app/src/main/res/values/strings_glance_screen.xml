@@ -68,7 +68,7 @@
     <string name="glance_short_half_battery" formatted="false">Below 50%</string>
     <string name="glance_short_hot">Phone hot</string>
     <string name="glance_short_bluetooth">Bluetooth audio</string>
-    <string name="glance_short_call">On a call</string>
+    <string name="glance_short_call">Ongoing call</string>
     <string name="glance_short_silent">Silent</string>
     <string name="glance_short_vibrate">Vibrate</string>
     <string name="glance_short_torch">Torch on</string>
@@ -76,12 +76,12 @@
     <string name="glance_short_low_storage">Low storage</string>
     <string name="glance_short_sign_in">Sign-in needed</string>
     <string name="glance_short_roaming">Roaming</string>
-    <string name="glance_short_alarm">Alarm soon</string>
-    <string name="glance_short_event">Event soon</string>
+    <string name="glance_short_alarm">Upcoming alarm</string>
+    <string name="glance_short_event">Upcoming event</string>
     <string name="glance_short_notification">Notifications</string>
-    <string name="glance_short_navigation">Directions</string>
-    <string name="glance_short_timer">Timer</string>
-    <string name="glance_short_progress">Downloading</string>
+    <string name="glance_short_navigation">Navigation</string>
+    <string name="glance_short_timer">Active timer</string>
+    <string name="glance_short_progress">Active download</string>
     <string name="glance_short_morning">Morning</string>
     <string name="glance_short_afternoon">Afternoon</string>
     <string name="glance_short_evening">Evening</string>
@@ -107,10 +107,10 @@
     <string name="glance_when_group_power">Power</string>
     <string name="glance_when_group_network">Network</string>
     <string name="glance_when_group_phone">Phone</string>
-    <string name="glance_when_group_happening">Happening now</string>
+    <string name="glance_when_group_happening">Activity</string>
     <string name="glance_when_group_modes">Modes</string>
     <string name="glance_when_group_places">Places</string>
-    <string name="glance_when_happening_note">Directions, Timer, Downloading and Notifications need notification dots on. Event soon needs the calendar access the Calendar card asks for.</string>
+    <string name="glance_when_happening_note">Navigation, Active timer, Active download, and Notifications require notification dots, which you can turn on in Home settings. Upcoming event requires calendar access, which you can allow from the Calendar card.</string>
     <string name="glance_when_at">At %1$s</string>
     <string name="glance_when_mode">%1$s mode</string>
     <string name="glance_when_place_gone">A removed place</string>

@@ -39,7 +39,7 @@
   wireless charging, below 50%, phone hot, Bluetooth audio, on a call, silent, vibrate, torch on, dark
   theme, low storage, sign-in needed, roaming, an alarm within 12 hours, an event now or within an hour,
   directions, a timer, a download, a notification waiting, weekdays, weekends, your saved places, and your
-  Modes, each with its own icon (with **Use Mode-specific home screens** on). The last four of the "happening" group need
+  Modes, each with its own icon (with **Use Mode-specific home screens** on). The last four of the **Activity** group need
   notification dots, and events need the calendar access the Calendar card asks for. A shared preset leaves out Modes and places.
 - **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
   now come forward for a time you set, music, headphones, charging, low battery and the other phone
