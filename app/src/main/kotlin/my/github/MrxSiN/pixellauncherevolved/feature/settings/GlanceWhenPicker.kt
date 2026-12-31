@@ -31,6 +31,7 @@ import kotlin.math.sin
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.catalog.Settings
 import my.github.MrxSiN.pixellauncherevolved.core.ExpressiveMotion
+import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusModeIcons
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceRule
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
@@ -114,7 +115,7 @@ internal class GlanceWhenCard(private val ui: GlanceUi, stored: String?, private
                     rim(ExpressiveRole.SURFACE_BRIGHT.of(context), context.dpOf(2f).toFloat())
                 }
                 addView(ImageView(context).apply {
-                    setImageDrawable(ui.drawable(WhenLook.icon(value))?.mutate())
+                    setImageDrawable(WhenLook.drawable(ui, value))
                     imageTintList = ColorStateList.valueOf(glyph.of(context))
                 }, FrameLayout.LayoutParams(context.dpOf(22f), context.dpOf(22f), Gravity.CENTER))
             }
@@ -203,8 +204,9 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
         FocusPagesDialog.readThen(context, source::snapshot) { snapshot ->
             val names = SharedPreferencesFocusStore(preferences)
             val listed = snapshot.modes.filter { it.isEnabled }.takeIf { snapshot.isReadable }.orEmpty().map { mode ->
-                // Kept so the sentence can name it without reading the Modes again.
+                // Kept so the sentence can name it, and its shape draw it, without reading the Modes again.
                 if (names.nameOf(mode.id) != mode.name) names.rememberName(mode.id, mode.name)
+                if (names.iconOf(mode.id) != mode.icon) names.rememberIcon(mode.id, mode.icon)
                 GlanceWhen.MODE_PREFIX + mode.id to mode.name as CharSequence
             }
             modes(listed)
@@ -401,7 +403,15 @@ private class DayPair(ui: GlanceUi, onToggle: (String) -> Unit) : LinearLayout(u
 private object WhenLook {
     val SPRING = ExpressiveMotion.spatialSpring(GlanceMotion.LONG)
 
-    fun icon(value: String?): Int = when (value) {
+    fun drawable(ui: GlanceUi, value: String?): Drawable? {
+        val mode = value?.takeIf { it.startsWith(GlanceWhen.MODE_PREFIX) }?.removePrefix(GlanceWhen.MODE_PREFIX)
+            ?: return ui.drawable(icon(value))?.mutate()
+        // The one Settings shows beside it.
+        val name = SharedPreferencesFocusStore(LauncherSettings.preferences(ui.context)).iconOf(mode)
+        return (FocusModeIcons.load(ui.context, name) ?: ui.drawable(R.drawable.ic_when_mode))?.mutate()
+    }
+
+    private fun icon(value: String?): Int = when (value) {
         null -> R.drawable.ic_glance_check
         GlanceWhen.MUSIC -> R.drawable.ic_glance_music
         GlanceWhen.HEADPHONES -> R.drawable.ic_glance_headphones
@@ -440,7 +450,6 @@ private object WhenLook {
         GlanceWhen.PROGRESS -> R.drawable.ic_when_download
         GlanceWhen.WEEKDAYS, GlanceWhen.WEEKENDS -> R.drawable.ic_glance_card_date
         else -> when {
-            value.startsWith(GlanceWhen.MODE_PREFIX) -> R.drawable.ic_when_mode
             value.startsWith(GlanceWhen.PLACE_PREFIX) -> R.drawable.ic_when_place
             else -> R.drawable.ic_glance_card_clock
         }
@@ -522,7 +531,7 @@ private class WhenTile(ui: GlanceUi, value: String, name: CharSequence) : Linear
         isFocusable = true
         addView(FrameLayout(context).apply {
             background = shape
-            addView(icon.apply { setImageDrawable(ui.drawable(WhenLook.icon(value))?.mutate()) },
+            addView(icon.apply { setImageDrawable(WhenLook.drawable(ui, value)) },
                 FrameLayout.LayoutParams(context.dpOf(24f), context.dpOf(24f), Gravity.CENTER))
         }, LayoutParams(context.dpOf(60f), context.dpOf(60f)))
         addView(TextView(context).apply {
@@ -685,7 +694,7 @@ internal class DayWave(ui: GlanceUi, private val onScrub: ((Int) -> Unit)? = nul
         orientation = HORIZONTAL
         setWillNotDraw(false)
         for (part in parts) {
-            part.icon = ImageView(context).apply { setImageDrawable(ui.drawable(WhenLook.icon(part.value))?.mutate()) }
+            part.icon = ImageView(context).apply { setImageDrawable(WhenLook.drawable(ui, part.value)) }
             part.label = TextView(context).apply {
                 text = ui.string(GlanceSourceDialog.shortLabel(part.value))
                 ExpressiveType.LABEL_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
