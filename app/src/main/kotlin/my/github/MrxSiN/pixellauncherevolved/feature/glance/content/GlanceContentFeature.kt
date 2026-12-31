@@ -19,6 +19,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.Glance
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneDraw
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
+import my.github.MrxSiN.pixellauncherevolved.feature.stacks.StackPlaces
+import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
 import my.github.MrxSiN.pixellauncherevolved.hook.LauncherFeature
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
@@ -101,6 +103,12 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
     private var refreshPosted = false
 
+    /** Which of [active] the lists last handed out let show ([held]), and whether some view may have been handed another answer. */
+    @Volatile
+    private var heldBy = 0L
+    @Volatile
+    private var mixed = false
+
     /** [GlanceHost.cardSize] as last measured (main thread writes), and the pager and dots view ids (-1 not looked up, 0 absent). */
     @Volatile
     private var cardSize: android.util.Size? = null
@@ -131,7 +139,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         preferences = LauncherSettings.preferences(context.appContext)
         host = Host(context.appContext, context.moduleResources, context.xposed.moduleApplicationInfo.packageName, main, context.logger)
         scenes = SceneDraw(host, ::refreshLater)
-        conditions = GlanceConditions(context.appContext, main, ::refresh)
+        conditions = GlanceConditions(context.appContext, main, host.modulePackage, context.logger, ::conditionsChanged)
 
         context.xposed.hook(updated).intercept { chain ->
             val owner = chain.thisObject as? View
@@ -141,6 +149,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 if (!seen) main.post {
                     owner.addOnLayoutChangeListener(measurer)
                     MusicVisualizer.watch(owner)
+                    // Home is back: a place the phone has since reached or left is asked about.
+                    owner.viewTreeObserver.addOnWindowFocusChangeListener { focused -> if (focused) conditions.homeBack() }
                     GlanceScenes.watch(owner)
                 }
             }
@@ -171,7 +181,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences, key: String?) {
         if (key == null) return
-        if (key.startsWith(GlanceSources.KEY_PREFIX) || key.startsWith(GlanceWhen.KEY_PREFIX) || key == GlancePrefs.ORDER) {
+        if (key.startsWith(GlanceSources.KEY_PREFIX) || key.startsWith(GlanceWhen.KEY_PREFIX) || key == GlancePrefs.ORDER || key == StackPlaces.KEY) {
             main.post { sync() }
         } else if (key.startsWith(GlanceOptions.KEY_PREFIX)) {
             main.post {
@@ -233,17 +243,43 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         main.postDelayed(expire, (at - now).coerceAtLeast(0L))
     }
 
+    /** A bit for each of [sources] (fewer than 64, as a test checks) whose "When to show" holds now. */
+    private fun held(sources: List<GlanceSource>, whens: Map<String, GlanceRule>): Long {
+        var bits = 0L
+        var clock = -1
+        for (i in sources.indices) {
+            val rule = whens[sources[i].id]
+            if (rule != null) {
+                if (clock < 0 && rule.needsClock) clock = conditions.clock()
+                if (!conditions.holds(rule, clock.coerceAtLeast(0))) continue
+            }
+            bits = bits or (1L shl i)
+        }
+        return bits
+    }
+
+    /** A condition in use may have flipped: hands the lists again only when that lets another source show or hides one. */
+    private fun conditionsChanged() {
+        if (mixed || held(active, whenOf) != heldBy) refresh()
+    }
+
     private fun merge(given: List<*>): List<*> {
         val cards = ArrayList<SmartspaceTarget>()
         val extras = ArrayList<Pair<String, GlanceItem>>()
-        val whens = whenOf
+        val sources = active
+        val held = held(sources, whenOf)
+        if (held != heldBy) {
+            heldBy = held
+            mixed = true
+        }
         val hides = hideOf
         val before = beforeStock
         var lead = 0
         val now = System.currentTimeMillis()
         var soonest = GlanceHideAfter.NEVER
-        for (source in active) {
-            if (!conditions.holds(whens[source.id])) continue
+        for (i in sources.indices) {
+            if (held and (1L shl i) == 0L) continue
+            val source = sources[i]
             // One source failing, in its own code or in the framework's builders, leaves out only its content.
             runCatching {
                 val item = source.content()
@@ -310,7 +346,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val before = beforeStock
         var lead = 0
         for (source in active) {
-            if (!moment.holds(whens[source.id])) continue
+            if (!moment.holds(whens[source.id], ModeOverrides.activeModes, conditions.inside)) continue
             runCatching {
                 val item = source.preview(moment) ?: return@runCatching
                 val id = source.targetId
@@ -354,9 +390,11 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         main.post {
             refreshPosted = false
             val views = synchronized(handed) { handed.entries.map { it.key to it.value } }
-            for ((view, given) in views) {
+            views.forEachIndexed { index, (view, given) ->
                 runCatching { update.invoke(view, given) }
                     .onFailure { host.logger.warn("At a Glance could not be refreshed", it) }
+                // The first settles the answer; one that differs for a later view leaves them mixed.
+                if (index == 0) mixed = false
             }
         }
     }

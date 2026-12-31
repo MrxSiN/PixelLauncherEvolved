@@ -162,18 +162,21 @@ class ExpressiveDialog(private val context: Context) {
         return min(screen - dp(SCREEN_MARGIN_DP) * 2, dp(MAX_WIDTH_DP))
     }
 
-    private fun maxHeight(): Int = (context.resources.displayMetrics.heightPixels * CONTENT_HEIGHT_SHARE).roundToInt()
+    private fun maxHeight(): Int = maxHeight(context)
 
     private fun dp(value: Float): Int = (value * context.resources.displayMetrics.density).roundToInt()
 
-    private companion object {
-        const val PADDING_DP = 24f
-        const val ICON_DP = 24f
-        const val BUTTON_HEIGHT_DP = 40f
-        const val BUTTON_MIN_WIDTH_DP = 64f
-        const val SCREEN_MARGIN_DP = 24f
-        const val MAX_WIDTH_DP = 560f
-        const val CONTENT_HEIGHT_SHARE = 0.6f
+    companion object {
+        /** The tallest a dialog's content is before it scrolls. */
+        fun maxHeight(context: Context): Int = (context.resources.displayMetrics.heightPixels * CONTENT_HEIGHT_SHARE).roundToInt()
+
+        private const val PADDING_DP = 24f
+        private const val ICON_DP = 24f
+        private const val BUTTON_HEIGHT_DP = 40f
+        private const val BUTTON_MIN_WIDTH_DP = 64f
+        private const val SCREEN_MARGIN_DP = 24f
+        private const val MAX_WIDTH_DP = 560f
+        private const val CONTENT_HEIGHT_SHARE = 0.6f
     }
 }
 

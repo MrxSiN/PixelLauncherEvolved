@@ -9,6 +9,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.glance.CalendarWire
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -105,6 +106,8 @@ class GlanceOptionsTest {
     fun everySourceIsListedUnderItsOwnId() {
         for (entry in GlanceSources.entries) assertEquals(entry.source.id, entry.id)
         assertEquals(GlanceSources.entries.size, GlanceSources.entries.map { it.id }.toSet().size)
+        // The content feature keeps a bit for each in a Long.
+        assertTrue(GlanceSources.entries.size <= 64)
         for (entry in GlanceSources.entries) assertEquals(GlanceSources.key(entry.source), entry.key)
     }
 

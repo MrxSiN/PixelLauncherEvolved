@@ -10,8 +10,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
  * which is no condition: that member is never brought forward for new content.
  */
 internal object StackRules {
-    const val MODE = "mode:"
-    const val PLACE = "place:"
+    const val MODE = GlanceWhen.MODE_PREFIX
+    const val PLACE = GlanceWhen.PLACE_PREFIX
     const val QUIET = "quiet"
 
     /** A pick made for new content, never stored in a rule. */
@@ -19,6 +19,9 @@ internal object StackRules {
 
     /** The parts of the day, in [StackGraph.Slot] order from morning. */
     val PARTS = listOf(GlanceWhen.MORNING, GlanceWhen.AFTERNOON, GlanceWhen.EVENING, GlanceWhen.NIGHT)
+
+    /** The states of the phone a widget can come forward for; At a Glance offers more. */
+    val STATES = GlanceWhen.stateValues.let { it.subList(0, it.indexOf(GlanceWhen.DND) + 1) }
 
     private const val RANK_PLACE = 8
     private const val RANK_MODE = 7

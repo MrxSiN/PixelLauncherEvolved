@@ -347,6 +347,7 @@ N	all_apps_icon
 N	allocateInstance
 N	allowPrivilegedPlaybackCapture
 N	alpha
+N	always
 N	ambient_music
 N	ambientmusic
 N	amount
@@ -553,6 +554,7 @@ N	customization_option_entry_singleton_background
 N	customization_option_entry_top_background
 N	customization_picker2_toolbar
 N	daily
+N	dark
 N	date
 N	date_short
 N	dates
@@ -659,6 +661,7 @@ N	focus_pages_
 N	focus_priority
 N	focus_search_hide_
 N	focus_shade_
+N	focus_symbol_
 N	focus_wallpaper_
 N	focus_with_ordinary_
 N	folderIconOffsetYPx
@@ -674,6 +677,7 @@ N	friendly_name
 N	from
 N	fromBitmap
 N	fromProviderInfo
+N	full
 N	fullTablet
 N	full_by
 N	gadget_setup_text
@@ -774,6 +778,7 @@ N	grid_options
 N	grid_title
 N	groupOfSpecs
 N	gutter
+N	half_battery
 N	hand
 N	handleUpdate
 N	handler
@@ -848,6 +853,7 @@ N	hooks_fallback
 N	hooks_resolved
 N	host_
 N	host_token
+N	hot
 N	hotseatProfile
 N	hourly
 N	hours
@@ -964,6 +970,7 @@ N	longitude
 N	longitudes
 N	low
 N	low_battery
+N	low_storage
 N	mActivity
 N	mActivityContext
 N	mAdapter
@@ -1114,6 +1121,7 @@ N	name_
 N	named
 N	names
 N	nav_button
+N	navigation
 N	nearby
 N	network
 N	new
@@ -1124,6 +1132,8 @@ N	next
 N	night
 N	none
 N	note
+N	notification
+N	notification_badging
 N	notifications
 N	notifyChanged
 N	notifyUpdate
@@ -1336,6 +1346,7 @@ N	results
 N	resume
 N	ring_bars
 N	rise
+N	roaming
 N	rocket
 N	root
 N	round
@@ -1396,6 +1407,8 @@ N	showComposePopup
 N	showForMenuItems
 N	showKeyboard
 N	shutter
+N	sign_in
+N	silent
 N	since
 N	skip
 N	sleeps
@@ -1474,6 +1487,7 @@ N	tickColorActive
 N	tickColorInactive
 N	time
 N	time_left
+N	timer
 N	title
 N	titles
 N	toArray
@@ -1496,6 +1510,7 @@ N	undelivered
 N	unit
 N	unit_of_measurement
 N	unknown
+N	unplugged
 N	unregisterAudioPolicy
 N	until
 N	updateActionButtonsVisibility
@@ -1529,6 +1544,7 @@ N	values
 N	van
 N	vehicle
 N	version
+N	vibrate
 N	viewDataChanged
 N	viewType
 N	visualizer
@@ -1544,6 +1560,8 @@ N	webSearchApp
 N	web_search_app
 N	week
 N	week_number
+N	weekdays
+N	weekends
 N	weeks
 N	wellbeing
 N	wellbeing_time
@@ -1568,6 +1586,7 @@ N	wifi
 N	wind
 N	wind_speed_10m
 N	window
+N	wireless_charging
 N	withAdditionalValues
 N	word
 N	work

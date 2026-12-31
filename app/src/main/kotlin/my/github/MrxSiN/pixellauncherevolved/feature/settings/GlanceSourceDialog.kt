@@ -28,6 +28,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.CalendarBridge
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationPick
+import my.github.MrxSiN.pixellauncherevolved.feature.stacks.StackPlaces
+import my.github.MrxSiN.pixellauncherevolved.focus.SharedPreferencesFocusStore
 import my.github.MrxSiN.pixellauncherevolved.glance.CalendarList
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
@@ -77,18 +79,25 @@ internal object GlanceSourceDialog {
     /** A whole "When to show" in words: "Always", "Morning or Charging", "Morning or Evening, and Charging". */
     fun ruleText(ui: GlanceUi, rule: GlanceRule): String {
         val or = ListFormatter.getInstance(ULocale.getDefault(), ListFormatter.Type.OR, ListFormatter.Width.WIDE)
-        val times = rule.times.map { whenText(ui, it) }
-        val states = rule.states.map { whenText(ui, it) }
         return when {
             rule.values.isEmpty() -> ui.string(R.string.glance_short_always)
-            !rule.all || !rule.canMatchAll -> or.format(times + states)
+            !rule.all || !rule.canMatchAll -> or.format(rule.values.map { whenText(ui, it) })
             else -> ListFormatter.getInstance(ULocale.getDefault(), ListFormatter.Type.AND, ListFormatter.Width.WIDE)
-                .format((if (times.isEmpty()) emptyList() else listOf(or.format(times))) + states)
+                .format(rule.groups.map { group -> or.format(group.map { whenText(ui, it) }) })
         }
     }
 
-    /** One "When to show" value as shown: a word or two, or a custom time's range and days. */
+    /** One "When to show" value as shown: a word or two, a Mode or place by name, or a custom time's range and days. */
     fun whenText(ui: GlanceUi, value: String?): String {
+        if (value != null && value.startsWith(GlanceWhen.MODE_PREFIX)) {
+            val name = SharedPreferencesFocusStore(LauncherSettings.preferences(ui.context)).nameOf(value.removePrefix(GlanceWhen.MODE_PREFIX))
+            return if (name == null) ui.string(R.string.widget_stacks_a_mode) else ui.string(R.string.glance_when_mode, name)
+        }
+        if (value != null && value.startsWith(GlanceWhen.PLACE_PREFIX)) {
+            val name = StackPlaces.parse(LauncherSettings.preferences(ui.context).getString(StackPlaces.KEY, null))
+                .firstOrNull { GlanceWhen.PLACE_PREFIX + it.id == value }?.name
+            return if (name == null) ui.string(R.string.glance_when_place_gone) else ui.string(R.string.glance_when_at, name)
+        }
         val custom = GlanceWhen.parseCustom(value)
         if (custom < 0) return ui.string(shortLabel(value))
         val range = ui.string(R.string.glance_custom_range, clock(ui.context, GlanceWhen.customStart(custom)), clock(ui.context, GlanceWhen.customEnd(custom) % (24 * 60)))
@@ -140,6 +149,28 @@ internal object GlanceSourceDialog {
         GlanceWhen.VPN -> R.string.glance_short_vpn
         GlanceWhen.AIRPLANE -> R.string.glance_short_airplane
         GlanceWhen.DND -> R.string.glance_short_dnd
+        GlanceWhen.UNPLUGGED -> R.string.glance_short_unplugged
+        GlanceWhen.FULL -> R.string.glance_short_full
+        GlanceWhen.WIRELESS -> R.string.glance_short_wireless_charging
+        GlanceWhen.HALF_BATTERY -> R.string.glance_short_half_battery
+        GlanceWhen.HOT -> R.string.glance_short_hot
+        GlanceWhen.BLUETOOTH -> R.string.glance_short_bluetooth
+        GlanceWhen.CALL -> R.string.glance_short_call
+        GlanceWhen.SILENT -> R.string.glance_short_silent
+        GlanceWhen.VIBRATE -> R.string.glance_short_vibrate
+        GlanceWhen.TORCH -> R.string.glance_short_torch
+        GlanceWhen.DARK -> R.string.glance_short_dark
+        GlanceWhen.LOW_STORAGE -> R.string.glance_short_low_storage
+        GlanceWhen.SIGN_IN -> R.string.glance_short_sign_in
+        GlanceWhen.ROAMING -> R.string.glance_short_roaming
+        GlanceWhen.ALARM -> R.string.glance_short_alarm
+        GlanceWhen.EVENT -> R.string.glance_short_event
+        GlanceWhen.NOTIFICATION -> R.string.glance_short_notification
+        GlanceWhen.NAVIGATION -> R.string.glance_short_navigation
+        GlanceWhen.TIMER -> R.string.glance_short_timer
+        GlanceWhen.PROGRESS -> R.string.glance_short_progress
+        GlanceWhen.WEEKDAYS -> R.string.glance_days_weekdays
+        GlanceWhen.WEEKENDS -> R.string.glance_days_weekends
         GlanceWhen.MORNING -> R.string.glance_short_morning
         GlanceWhen.AFTERNOON -> R.string.glance_short_afternoon
         GlanceWhen.EVENING -> R.string.glance_short_evening

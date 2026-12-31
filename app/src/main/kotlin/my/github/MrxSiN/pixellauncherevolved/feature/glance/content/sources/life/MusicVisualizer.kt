@@ -29,6 +29,7 @@ import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.bridge.Bridge
 import my.github.MrxSiN.pixellauncherevolved.bridge.VisualizerWire
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScenes
 
 /**
  * The Now playing card's visualizer, drawn from the music actually playing.
@@ -122,7 +123,7 @@ object MusicVisualizer {
         val frame = find(root, R.id.glance_music_viz) as? ViewGroup ?: return
         frames[root] = frame
         if (frame.childCount != 0) return
-        frame.addView(VisualizerView(frame.context), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        GlanceScenes.put(frame, VisualizerView(frame.context))
         if (!announced) {
             announced = true
             logger?.info("Music visualizer view added to the Now playing card")
@@ -132,7 +133,7 @@ object MusicVisualizer {
     /** Main thread: fills the visualizer frame of a music card shown in Settings; a [demo] moves by itself, without any sound read. */
     fun fill(card: View, demo: Boolean) {
         val frame = find(card, R.id.glance_music_viz) as? ViewGroup ?: return
-        if (frame.visibility == View.VISIBLE && frame.childCount == 0) frame.addView(VisualizerView(frame.context, demo), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (frame.visibility == View.VISIBLE && frame.childCount == 0) GlanceScenes.put(frame, VisualizerView(frame.context, demo))
     }
 
     private var announced = false
@@ -165,6 +166,12 @@ object MusicVisualizer {
     /** The levels as SystemUI writes them; null while no visualizer is on screen. */
     @Volatile var levels: ByteBuffer? = null
         private set
+
+    /** The view last on screen, which one built in its place carries on from. Main thread. */
+    internal var last = java.lang.ref.WeakReference<VisualizerView>(null)
+
+    private val drop = Runnable { if (users == 0) close() }
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     private var users = 0
     private var worker: android.os.Handler? = null
@@ -201,7 +208,8 @@ object MusicVisualizer {
 
     /** Main thread: a view came on screen. */
     fun acquire(context: Context) {
-        if (users++ > 0) return
+        main.removeCallbacks(drop)
+        if (users++ > 0 || levels != null) return
         val app = context.applicationContext
         runCatching {
             val memory = SharedMemory.create("ple-visualizer", VisualizerWire.SIZE)
@@ -214,9 +222,13 @@ object MusicVisualizer {
         }.onFailure { logger?.warn("The music visualizer could not be set up", it) }
     }
 
-    /** Main thread: a view left the screen. */
+    /** Main thread: a view left the screen. The link stays a moment, for a view built in its place. */
     fun release() {
         if (users == 0 || --users > 0) return
+        main.postDelayed(drop, GlanceScenes.REBUILT_MS)
+    }
+
+    private fun close() {
         levels?.let {
             it.putInt(VisualizerWire.WANTED, 0)
             SharedMemory.unmap(it)
@@ -309,14 +321,28 @@ class VisualizerView(context: Context, private val demo: Boolean = false) : View
 
     private fun color(index: Int, count: Int): Int = blend(from, to, if (count <= 1) 0f else index / (count - 1f))
 
+    private var leftAt = 0L
+
+    /** Goes on from the view this one was built to replace, rather than coming in again. */
+    private fun carryOn() {
+        val last = MusicVisualizer.last.get()
+        MusicVisualizer.last = java.lang.ref.WeakReference(this)
+        if (last == null || last === this || !last.linked && SystemClock.uptimeMillis() - last.leftAt > GlanceScenes.REBUILT_MS) return
+        last.shown.copyInto(shown)
+        presence = last.presence
+        drift = last.drift
+    }
+
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         if (isVisible && isAttachedToWindow && !linked) {
+            carryOn()
             linked = true
             if (!demo) MusicVisualizer.acquire(context)
             postInvalidateOnAnimation()
         } else if (!isVisible && linked) {
             linked = false
+            leftAt = SystemClock.uptimeMillis()
             if (!demo) MusicVisualizer.release()
         }
     }
@@ -324,6 +350,7 @@ class VisualizerView(context: Context, private val demo: Boolean = false) : View
     override fun onDetachedFromWindow() {
         if (linked) {
             linked = false
+            leftAt = SystemClock.uptimeMillis()
             if (!demo) MusicVisualizer.release()
         }
         super.onDetachedFromWindow()

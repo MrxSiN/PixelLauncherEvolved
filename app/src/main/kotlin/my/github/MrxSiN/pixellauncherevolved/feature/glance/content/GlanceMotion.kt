@@ -17,9 +17,9 @@ import my.github.MrxSiN.pixellauncherevolved.R
  * Material 3 Expressive motion for At a Glance: what changes in it moves in on springs instead of
  * snapping.
  *
- * - A card coming or going (the list of pages changed): every page springs in from smaller, bouncy.
- * - A page's content changing (Pixel's own pages: weather, date, events): the page fades through,
- *   rising a little and settling.
+ * - A card coming: its page springs in from smaller, bouncy. The pages already there stay as they are.
+ * - A page's content changing (Pixel's own pages: weather, date, events): that page rises a little and
+ *   settles, never fading, as its old words are already gone. A designed card moves its own picture.
  * - The music cards: a new song or a play/pause swap brings the cover in on a bouncy spring, then
  *   the caption, title and artist rise in one after the other, then the play button pops.
  *   (The visualizer sweeps in by itself, [sources.life.VisualizerView].)
@@ -58,19 +58,24 @@ internal object GlanceMotion {
         }
         val before = seen.put(owner, Seen(ids, looks))
         if (!ValueAnimator.areAnimatorsEnabled()) return
-        val pagesChanged = before != null && !before.ids.contentEquals(ids)
-        val contentChanged = before != null && !pagesChanged && !before.looks.contentEquals(looks)
-        // The same list again: nothing to move, unless a music card may be built anew ([RESTART_MS]).
-        if (before != null && !pagesChanged && !contentChanged) {
+        // Nothing to move, unless a music card may be built anew ([RESTART_MS]).
+        if (before != null && before.ids.contentEquals(ids) && before.looks.contentEquals(looks)) {
             val last = music[owner]
             if (last == null || android.os.SystemClock.uptimeMillis() - last.at >= RESTART_MS) return
+        }
+        // What the changed pages say, which is how they are found again among the pager's views.
+        val came = HashSet<String>()
+        val changed = HashSet<String>()
+        if (before != null) for (i in 0 until n) {
+            val at = before.ids.indexOf(ids[i])
+            if (at < 0) words(targets[i], came) else if (before.looks[at] != looks[i]) words(targets[i], changed)
         }
         // A music card is told apart by its own text, below; the first list a view gets is not a change.
         val observer = owner.viewTreeObserver
         observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 if (owner.viewTreeObserver.isAlive) owner.viewTreeObserver.removeOnPreDrawListener(this)
-                runCatching { animate(owner, pagerId, pagesChanged, contentChanged, before == null) }
+                runCatching { animate(owner, pagerId, came, changed, before == null) }
                 return true
             }
         })
@@ -86,15 +91,28 @@ internal object GlanceMotion {
         return h
     }
 
-    private fun animate(owner: View, pagerId: Int, pagesChanged: Boolean, contentChanged: Boolean, first: Boolean) {
-        val pages = pages(owner, pagerId)
-        if (pages != null && (pagesChanged || contentChanged)) {
-            for (i in 0 until pages.childCount) {
-                val page = pages.getChildAt(i)
-                // Music cards move their own parts.
-                if (find(page, R.id.glance_music_root) != null && !pagesChanged) continue
-                if (pagesChanged) arrive(page) else fadeThrough(page)
-            }
+    private fun words(target: Any?, into: MutableSet<String>) {
+        if (target !is SmartspaceTarget) return
+        val data = target.templateData
+        for (text in arrayOf(target.headerAction?.title, target.headerAction?.subtitle, data?.primaryItem?.text?.text, data?.subtitleItem?.text?.text)) {
+            if (!text.isNullOrEmpty()) into += text.toString()
+        }
+    }
+
+    private fun says(view: View, words: Set<String>): Boolean {
+        if (view is TextView) return view.text.toString() in words
+        if (view !is ViewGroup) return false
+        for (i in 0 until view.childCount) if (says(view.getChildAt(i), words)) return true
+        return false
+    }
+
+    private fun animate(owner: View, pagerId: Int, came: Set<String>, changed: Set<String>, first: Boolean) {
+        val pages = if (came.isEmpty() && changed.isEmpty()) null else pages(owner, pagerId)
+        if (pages != null) for (i in 0 until pages.childCount) {
+            val page = pages.getChildAt(i)
+            if (came.isNotEmpty() && says(page, came)) arrive(page)
+            // Designed and music cards move their own parts.
+            else if (changed.isNotEmpty() && find(page, R.id.glance_scene_root) == null && find(page, R.id.glance_music_root) == null && says(page, changed)) settle(page)
         }
         musicCards(owner, first)
     }
@@ -106,7 +124,7 @@ internal object GlanceMotion {
         return list as? ViewGroup ?: pager as? ViewGroup
     }
 
-    /** A card came or went: the pages spring in from smaller, with a bounce. */
+    /** A card came: its page springs in from smaller, with a bounce. */
     private fun arrive(page: View) {
         page.animate().cancel()
         page.scaleX = 0.86f
@@ -116,14 +134,14 @@ internal object GlanceMotion {
         page.animate().alpha(1f).setInterpolator(EMPHASIZED_DECELERATE).setDuration(FADE_MS)
     }
 
-    /** A page's content changed: it fades through, rising a little and settling. */
-    private fun fadeThrough(page: View) {
+    /** A page's content changed: it rises a little and settles. */
+    private fun settle(page: View) {
         page.animate().cancel()
-        page.alpha = 0f
+        page.alpha = 1f
         page.translationY = RISE_DP * page.resources.displayMetrics.density
         page.scaleX = 0.96f
         page.scaleY = 0.96f
-        page.animate().setStartDelay(0).alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+        page.animate().setStartDelay(0).translationY(0f).scaleX(1f).scaleY(1f)
             .setInterpolator(DEFAULT).setDuration(DEFAULT.duration).start()
     }
 

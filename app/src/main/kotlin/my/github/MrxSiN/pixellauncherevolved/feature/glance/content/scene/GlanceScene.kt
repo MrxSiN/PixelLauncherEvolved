@@ -73,6 +73,50 @@ internal object GlanceScenes {
 
     private val shown = ConcurrentHashMap<String, Shown>()
 
+    /**
+     * One card's movement, kept outside its views: the launcher builds a card's views anew at every
+     * update, and the new ones go on from where the old ones were instead of starting over. Main thread.
+     */
+    class Run {
+        private var views = 0
+        private var hiddenAt = 0L
+
+        /** When the current movement began; 0 at rest. */
+        var movedAt = 0L
+            private set
+
+        /** How far the waves had rolled when it began, so they never jump back. */
+        private var rolled = 0f
+
+        fun start(now: Long) {
+            rolled = roll(now)
+            movedAt = now
+        }
+
+        /** Eases to a stop, so the waves come to rest rather than being cut off. */
+        fun roll(now: Long): Float {
+            val left = 1f - ((now - movedAt).coerceAtLeast(0L) / SceneView.ROLL_MS.toFloat()).coerceAtMost(1f)
+            return rolled + (1f - left * left * left) * SceneView.TURNS
+        }
+
+        /** A view of the card came on screen; true when none was a moment ago, so it is back rather than built anew. */
+        fun show(now: Long): Boolean = views++ == 0 && now - hiddenAt > REBUILT_MS
+
+        fun hide(now: Long) {
+            views--
+            hiddenAt = now
+        }
+    }
+
+    private val runs = ConcurrentHashMap<String, Run>()
+
+    fun run(key: String): Run = runs.getOrPut(key) { Run() }
+
+    /** [key]'s scene makes its entrance again at its next draw. */
+    fun replay(key: String) {
+        shown.computeIfPresent(key) { _, now -> Shown(now.scene, null, SystemClock.uptimeMillis()) }
+    }
+
     fun put(key: String, scene: GlanceScene) {
         val now = shown[key]
         if (now?.scene != scene) shown[key] = Shown(scene, now?.scene, SystemClock.uptimeMillis())
@@ -82,6 +126,7 @@ internal object GlanceScenes {
 
     fun forget(key: String) {
         shown.remove(key)
+        runs.remove(key)
     }
 
     /**
@@ -128,12 +173,26 @@ internal object GlanceScenes {
         for (id in FRAMES) {
             val frame = card.findViewById<ViewGroup>(id) ?: continue
             if (frame.childCount != 0) continue
-            frame.addView(
-                SceneView(frame.context, key, strip = id == R.id.glance_scene_strip),
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-            )
+            put(frame, SceneView(frame.context, key, strip = id == R.id.glance_scene_strip))
         }
     }
+
+    /**
+     * [view] filling [frame]. A frame already laid out lays it out at once: this runs after the window's
+     * layout and before its draw, so waiting for the next layout would leave the frame empty for one frame.
+     */
+    fun put(frame: ViewGroup, view: View) {
+        frame.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (frame.width == 0 || frame.height == 0) return
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(frame.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(frame.height, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, frame.width, frame.height)
+    }
+
+    /** Views gone for less than this were replaced by an update, not left. */
+    const val REBUILT_MS = 500L
 
     private val FRAMES = intArrayOf(R.id.glance_scene_art, R.id.glance_scene_strip)
 }

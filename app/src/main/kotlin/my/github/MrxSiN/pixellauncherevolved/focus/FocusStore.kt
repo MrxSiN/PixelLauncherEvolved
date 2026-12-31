@@ -168,7 +168,7 @@ class SharedPreferencesFocusStore(
 
     /** Stored as `screens|name`: the screens first, because a name can hold any character. */
     override fun keepOrphan(modeId: String, orphan: Orphan) {
-        val editor = preferences.edit().remove(NAME + modeId)
+        val editor = preferences.edit().remove(NAME + modeId).remove(ICON + modeId)
         if (orphan.screens.isEmpty()) {
             editor.remove(ORPHAN + modeId)
         } else {
@@ -181,6 +181,18 @@ class SharedPreferencesFocusStore(
 
     override fun rememberName(modeId: String, name: String) {
         preferences.edit().putString(NAME + modeId, name).apply()
+    }
+
+    /** The icon [modeId] had when it was last listed ([FocusMode.icon]), to draw it without reading the Modes. */
+    fun iconOf(modeId: String): String? = preferences.getString(ICON + modeId, null)
+
+    /** Keeps the name and icon of each of [modes], in one write and only when any is new. */
+    fun remember(modes: List<FocusMode>) {
+        val news = modes.filter { nameOf(it.id) != it.name || iconOf(it.id) != it.icon }
+        if (news.isEmpty()) return
+        val editor = preferences.edit()
+        for (mode in news) editor.putString(NAME + mode.id, mode.name).putString(ICON + mode.id, mode.icon)
+        editor.apply()
     }
 
     override fun withOrdinary(modeId: String): Boolean = preferences.getBoolean(WITH_ORDINARY + modeId, false)
@@ -212,6 +224,7 @@ class SharedPreferencesFocusStore(
         const val PRIORITY = "focus_priority"
         const val ORPHAN = "focus_orphan_"
         const val NAME = "focus_name_"
+        const val ICON = "focus_symbol_"
         const val WITH_ORDINARY = "focus_with_ordinary_"
         const val NAME_SEPARATOR = "|"
         const val SEPARATOR = ","

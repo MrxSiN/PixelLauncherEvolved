@@ -35,6 +35,12 @@
   draws the day as a hill whose hours fill as you pick them, with the sun standing at now and a custom
   time along the ridge, and the phone's states as circles that turn into their own shapes. What you chose is
   written out in words. Choices made before keep working.
+- **At a Glance: many more conditions for When to show**, in titled groups: unplugged, fully charged,
+  wireless charging, below 50%, phone hot, Bluetooth audio, on a call, silent, vibrate, torch on, dark
+  theme, low storage, sign-in needed, roaming, an alarm within 12 hours, an event now or within an hour,
+  directions, a timer, a download, a notification waiting, weekdays, weekends, your saved places, and your
+  Modes, each with its own icon (with **Use Mode-specific home screens** on). The last four of the **Activity** group need
+  notification dots, and events need calendar access; the picker offers to turn on whichever is missing. A shared preset leaves out Modes and places.
 - **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
   now come forward for a time you set, music, headphones, charging, low battery and the other phone
   states, a Mode, or a place. Its new page shows each stack as a deck of cards; tap what is
@@ -138,6 +144,10 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **At a Glance no longer flickers.** A card's picture and strip vanished for one frame each time any card
+  updated (every few seconds while charging), their waves started over, and every page faded when one changed.
+- **A card's page: the preview no longer flickers** when you change a setting. The change shows in place, in
+  one frame; tap the preview to play the card's entrance.
 - **At a Glance settings: Demo's controls no longer leave a large empty space.** They faded out where they stood
   when you scrolled; now they slide under the preview as every other row does. Switching between Live and Demo,
   and turning cards on or off there, closes the gap while the rows fade instead of afterwards.

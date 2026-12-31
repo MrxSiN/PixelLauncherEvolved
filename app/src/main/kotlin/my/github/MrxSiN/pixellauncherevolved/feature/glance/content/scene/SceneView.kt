@@ -71,8 +71,7 @@ internal class SceneView(context: Context, private val key: String, private val 
     private var gradient: Shader? = null
     private var gradientHeight = 0
 
-    /** When the current movement began; far in the past at rest. */
-    private var movedAt = if (ValueAnimator.areAnimatorsEnabled()) SystemClock.uptimeMillis() else 0L
+    private val run = GlanceScenes.run(key)
     private var shown = false
 
     /** The scene last drawn; what is worked out once for it ([fresh]) is only drawn again after that. */
@@ -85,29 +84,41 @@ internal class SceneView(context: Context, private val key: String, private val 
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
-        if (isVisible && !shown && ValueAnimator.areAnimatorsEnabled()) {
-            movedAt = SystemClock.uptimeMillis()
-            invalidate()
-        }
-        shown = isVisible
+        show(isVisible)
+    }
+
+    override fun onDetachedFromWindow() {
+        show(false)
+        super.onDetachedFromWindow()
+    }
+
+    private fun show(visible: Boolean) {
+        if (visible == shown) return
+        shown = visible
+        val now = SystemClock.uptimeMillis()
+        if (!visible) return run.hide(now)
+        if (run.show(now) && ValueAnimator.areAnimatorsEnabled()) run.start(now)
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         val now = GlanceScenes.get(key) ?: return
         val scene = now.scene
-        if (now.still && now.drawnAt == 0L && movedAt - now.at < JUST_MS) movedAt = 0L
-        val elapsed = (SystemClock.uptimeMillis() - movedAt).coerceAtLeast(0L)
+        val time = SystemClock.uptimeMillis()
+        if (now.drawnAt == 0L) {
+            now.drawnAt = time
+            if (!now.still && ValueAnimator.areAnimatorsEnabled()) run.start(time)
+        }
+        val movedAt = run.movedAt
+        val elapsed = (time - movedAt).coerceAtLeast(0L)
         // How far in: past 1 while the spring overshoots.
-        if (now.drawnAt == 0L) now.drawnAt = SystemClock.uptimeMillis()
         val recent = movedAt - now.drawnAt < JUST_MS
         val sprung = if (recent) SPRING.getInterpolation(min(1f, elapsed / SPRING.duration.toFloat())) else 1f
         val enter = if (now.arrives) sprung else 1f
         // Levels start from the scene before only if it just gave way; otherwise they fill from empty.
         val from = if (now.before != null && now.drawnAt - now.at < JUST_MS) now.before.progress.coerceAtLeast(0f) else 0f
         val level = from + (scene.progress - from) * sprung
-        // Eases to a stop, so the waves come to rest rather than being cut off.
-        val left = 1f - min(1f, elapsed / ROLL_MS.toFloat())
-        val roll = (1f - left * left * left) * TURNS
+        val roll = run.roll(time)
 
         fresh = drawnOf !== scene
         if (fresh) {
@@ -820,7 +831,7 @@ internal class SceneView(context: Context, private val key: String, private val 
 
     private fun degrees(radians: Float): Float = radians * 180f / PI.toFloat()
 
-    private companion object {
+    internal companion object {
         val SPRING = GlanceMotion.Spring(0.6f, 120f)
         const val ROLL_MS = 2_200L
         const val JUST_MS = 1_000L

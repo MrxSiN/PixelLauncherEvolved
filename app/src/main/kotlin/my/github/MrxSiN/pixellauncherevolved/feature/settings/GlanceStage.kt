@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -21,8 +20,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life
 /**
  * One card or extra over the home wallpaper, as the home screen will show it, at the top of its
  * customization page ([GlanceStudio]). It shows what the source has now ("Live"), or an example made
- * from the same options ("Example"), and follows each change: the old look leaves, the new one springs
- * in, and the wallpaper drifts a little behind it. A tap plays the card's entrance again.
+ * from the same options ("Example"), and follows each change in place, in one frame: only what a change
+ * moves in the card's picture springs, the rest stays put. A tap plays the card's entrance again.
  */
 internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceSource, private val isOn: () -> Boolean) : FrameLayout(ui.context) {
 
@@ -37,10 +36,7 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
     /** The option last changed: an example that shows it stands in for content that does not. */
     private var editing: String? = null
 
-    /** When the person last changed something: what the source answers right after it animates in. */
-    private var touchedAt = 0L
-
-    private val follow = Runnable { update(animate = SystemClock.uptimeMillis() - touchedAt < ANSWER_MS) }
+    private val follow = Runnable { update() }
 
     init {
         background = backdrop
@@ -61,9 +57,9 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
             topMargin = context.dpOf(16f); marginEnd = context.dpOf(16f)
         })
         isClickable = true
-        setOnClickListener { render(shown, GlancePreview.of(source, editing), animate = true) }
+        setOnClickListener { GlancePreview.replay(source); render(GlancePreview.of(source, editing), animate = true) }
         GlanceMotion.pressable(this, 0.98f)
-        update(animate = false)
+        update()
     }
 
     /** A page's own buttons are for the home screen: every touch here is the stage's. */
@@ -84,26 +80,23 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
     /** An option was stored: shows it now, and again as a running source answers from its own thread. */
     fun touched(option: GlanceOption? = null) {
         editing = option?.name
-        touchedAt = SystemClock.uptimeMillis()
         removeCallbacks(follow)
-        update(animate = true)
+        update()
         for (delay in ANSWERS) postDelayed(follow, delay)
     }
 
-    private fun update(animate: Boolean) {
+    private fun update() {
         val on = isOn()
         val look = GlancePreview.of(source, editing)
         badge.text = ui.string(if (!on) R.string.studio_badge_off else if (look?.real == true) R.string.studio_badge_live else R.string.studio_badge_example)
         holder.animate().alpha(if (on) 1f else OFF_ALPHA).setDuration(GlanceMotion.MEDIUM).start()
         val item = look?.item
         if (item == shown && holder.childCount > 0) return
-        // Text that ticks by itself (watts, minutes) is swapped in place; anything the person did is played.
-        val before = shown
         shown = item
-        render(before, look, animate)
+        render(look, animate = false)
     }
 
-    private fun render(before: GlanceItem?, look: GlancePreview.Look?, animate: Boolean) {
+    private fun render(look: GlancePreview.Look?, animate: Boolean) {
         val item = look?.item
         val view = runCatching {
             when {
@@ -114,11 +107,9 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
         }.onFailure { ui.logger.warn("The customization preview could not draw ${source.id}", it) }.getOrNull() ?: return
         contentDescription = ui.string(R.string.studio_stage, listOfNotNull(item?.title, item?.subtitle).joinToString(", "))
         val old = (0 until holder.childCount).map(holder::getChildAt)
+        if (!animate) old.forEach(holder::removeView)
         holder.addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        if (!animate || before == null) {
-            old.forEach(holder::removeView)
-            return
-        }
+        if (!animate) return
         val rise = context.dpOf(14f).toFloat()
         for (gone in old) gone.animate().alpha(0f).translationY(-rise).scaleX(0.94f).scaleY(0.94f).setDuration(GlanceMotion.SHORT)
             .setInterpolator(GlanceMotion.MOVE).withEndAction { holder.removeView(gone) }.start()
@@ -140,8 +131,7 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
         const val DRIFT = 0.08f
         const val DRIFT_MS = 900L
 
-        /** How long after a change a source's answer still belongs to it, and when to look for one. */
-        const val ANSWER_MS = 1_500L
+        /** When after a change to look for what a running source made of it. */
         val ANSWERS = longArrayOf(80L, 350L, 1_000L)
     }
 }

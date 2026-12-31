@@ -113,9 +113,8 @@ object ModeOverrides {
     /** The Modes that were on at the last read, for what follows Modes without being one of these settings. */
     val activeModes: Set<String> get() = active.keys
 
-    /** Told on any thread when [activeModes] changes. */
-    @Volatile
-    var onActiveChanged: (() -> Unit)? = null
+    /** Each told on any thread when [activeModes] changes: widget stacks and At a Glance both follow. */
+    val onActiveChanged = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
     /** Told on any thread when [shade] changes, so the home state can be applied again. */
     @Volatile
@@ -137,7 +136,7 @@ object ModeOverrides {
         val changed = active.keys != this.active.keys
         this.active = active
         recompute(preferences, saved = false)
-        if (changed) onActiveChanged?.invoke()
+        if (changed) for (listener in onActiveChanged) listener()
     }
 
     /** After a Mode's settings are saved ([saved]): it may now change something, or nothing. */

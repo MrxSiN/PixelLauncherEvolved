@@ -31,7 +31,6 @@ import kotlin.math.roundToInt
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlancePreview
-import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceTargets
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 
 /**
@@ -70,7 +69,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
     private var pages: List<SmartspaceTarget> = emptyList()
     private var signature = ""
 
-    /** [signature] without live cards' ticking text ([GlanceTargets.live]): a change only there redraws unanimated. */
+    /** The pages shown, by id: a change inside them is drawn in place, unanimated. */
     private var shape = ""
     private var moment: GlanceMoment? = null
 
@@ -292,12 +291,12 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         val next = list.filterIsInstance<SmartspaceTarget>().filter { it.remoteViews != null || it.templateData != null || it.headerAction != null }
         val sign = next.joinToString("\u0001") { describe(it) }
         if (sign == signature && pager.childCount > 0) return
-        val outline = next.joinToString("\u0001") { if (GlanceTargets.live(it)) it.smartspaceTargetId else describe(it) }
-        val ticked = outline == shape && pager.childCount > 0
+        val outline = next.joinToString("\u0001") { it.smartspaceTargetId }
+        val same = outline == shape && pager.childCount > 0
         signature = sign
         shape = outline
         pages = next
-        pager.fill(animate && !ticked)
+        pager.fill(animate && !same)
     }
 
     /** What a page shows, to tell a real change from the same list handed again. */

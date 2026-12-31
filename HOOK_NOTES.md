@@ -3890,3 +3890,28 @@ page, so only the panel is pinned. Rows that come and go move and fade together 
 `ACTION_BATTERY_CHANGED`. EXECUTED: Demo scrolled down and up, both switches, sun and state tiles, Add, When to show and
 Plugins opened; the page of each card with its picture; a time format reaching the home screen at once; a faked battery
 level on Devices; a stack swipe staying put. NOT RUN: Pixel 11 Pro; real data for the cards listed above.
+
+## More When to show conditions (2027-01-01)
+
+No new hook. `GlanceConditions` watches only what a stored rule names: the battery broadcast and the thermal
+status listener, `AudioDeviceCallback`, `OnModeChangedListener`, the default network's capabilities, the
+system broadcasts (ringer mode and configuration added), `CameraManager.TorchCallback`,
+`ACTION_NEXT_ALARM_CLOCK_CHANGED`, `StatFs` as the screen comes on, the module app's calendar
+provider (`CalendarBridge`), the launcher's notification listener (`NotificationFeed`, read at most
+twice a second) and, for `place:<id>`, `PlaceAsker` (shared with widget stacks, at most every 5 minutes, or at
+once when the places change). `mode:<id>` reads `ModeOverrides.activeModes`, which is only filled while
+"Use Mode-specific home screens" is on. An older module version reads a new value as always.
+
+EXECUTED (Pixel 8 Pro, `CP4A.261205.008.B2`), each on a card of its own while the state was flipped: vibrate, silent,
+unplugged, below 50%, fully charged, wireless charging and phone hot (faked with `dumpsys battery`), torch, dark theme,
+weekdays, weekends, Do Not Disturb, the Do Not Disturb Mode, a Mode that is gone (never holds), and "all" of night,
+weekdays and charging. NOT RUN on a device: call, Bluetooth audio, roaming, sign-in needed, low storage, alarm, event,
+places, and the four that need notification dots (off on this phone); Pixel 11 Pro.
+
+### Why At a Glance flickered
+
+The launcher builds a card's remote views anew at every update. `GlanceScenes.attach` runs from the window's
+global layout listener, after layout and before draw, so a picture added there had no size until the next frame:
+one blank frame per update. `GlanceScenes.put` now lays it out at once. The movement is kept per card
+(`GlanceScenes.Run`), not per view, so a rebuilt picture goes on instead of starting over; the visualizer does the same
+and keeps its link to SystemUI for half a second.
