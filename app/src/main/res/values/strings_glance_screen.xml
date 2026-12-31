@@ -71,7 +71,12 @@
     <string name="glance_short_hide">Hides after %1$s</string>
 
     <string name="glance_menu_settings">Customize</string>
-    <string name="glance_when_custom">Custom time…</string>
+    <string name="glance_when_custom">Set a custom time</string>
+    <string name="glance_when_custom_clear">Remove custom time</string>
+    <string name="glance_when_hint">Always, until you pick something below</string>
+    <string name="glance_when_any">Any of these</string>
+    <string name="glance_when_all">All of these</string>
+    <string name="glance_when_reset">Always show</string>
     <string name="glance_when_custom_title">Custom time</string>
     <string name="glance_custom_from">From</string>
     <string name="glance_custom_to">To</string>

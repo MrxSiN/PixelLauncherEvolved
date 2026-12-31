@@ -16,7 +16,7 @@ data class GlanceMoment(
     /** The [GlanceWhen.stateValues] that hold, as [GlanceWhen.bit]s. */
     val state: Int = 0,
 ) {
-    fun holds(value: String?): Boolean = GlanceWhen.holds(value, minuteOfDay, state, dayOfWeek)
+    internal fun holds(rule: GlanceRule?): Boolean = rule == null || rule.holds(minuteOfDay, state, dayOfWeek)
 
     /** Whether the state [value] ([GlanceWhen.stateValues]) holds. */
     fun has(value: String): Boolean = state and GlanceWhen.bit(value) != 0

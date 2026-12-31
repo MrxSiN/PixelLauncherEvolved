@@ -4,6 +4,11 @@
 
 ### Added
 
+- **At a Glance: When to show takes any number of conditions**, and says whether **any** or **all** of
+  them have to hold. With all, one of the chosen times is enough. The chips are gone: a new picker
+  draws the day as a hill whose hours fill as you pick them, with the sun standing at now and a custom
+  time along the ridge, and the phone's states as circles that turn into their own shapes. What you chose is
+  written out in words. Choices made before keep working.
 - **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
   now come forward for a time you set, music, headphones, charging, low battery and the other phone
   states, a Mode, or a place. Its new page shows each stack as a deck of cards; tap what is

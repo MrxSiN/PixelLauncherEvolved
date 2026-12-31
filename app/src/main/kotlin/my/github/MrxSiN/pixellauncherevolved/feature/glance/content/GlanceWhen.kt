@@ -7,7 +7,7 @@ package my.github.MrxSiN.pixellauncherevolved.feature.glance.content
  * name, which needs location), and, beyond Smartspacer, charging, headphones, low battery, Battery
  * Saver, no internet, VPN, airplane mode and Do Not Disturb.
  *
- * Stored per source as `glance_when_<id>`: absent is always, otherwise one of [values]. Pure, so it
+ * Stored per source as `glance_when_<id>`: absent is always, otherwise some of [values] ([GlanceRule]). Pure, so it
  * is tested without a launcher; [GlanceConditions] supplies the state it reads.
  */
 internal object GlanceWhen {

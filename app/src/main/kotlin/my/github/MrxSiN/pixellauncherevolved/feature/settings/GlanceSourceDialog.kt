@@ -5,6 +5,8 @@ import android.graphics.drawable.Drawable
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.icu.text.ListFormatter
+import android.icu.util.ULocale
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -22,6 +24,7 @@ import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceRule
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSources
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
@@ -32,7 +35,7 @@ import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
 /**
  * One At a Glance source's own sheet: its icon, name and what it shows; a main switch; "When to
- * show" as a row of chips ([GlanceWhen], `glance_when_<id>`, absent is always); then its options
+ * show" in words, opening its picker ([GlanceWhenCard], `glance_when_<id>`, absent is always); then its options
  * ([GlanceOption]; Hide after is on every source), stored as `glance_option_<id>_<name>`, absent the
  * default. Everything is stored the moment it changes, so the preview behind follows along. The
  * calendar names are read from this module's app off the main thread before the sheet opens.
@@ -56,7 +59,7 @@ internal object GlanceSourceDialog {
     fun summary(ui: GlanceUi, source: GlanceSource): String? {
         val preferences = LauncherSettings.preferences(ui.context)
         val set = ArrayList<String>()
-        preferences.getString(GlanceWhen.key(source), null)?.let { set += whenText(ui, it) }
+        preferences.getString(GlanceWhen.key(source), null)?.let { set += ruleText(ui, GlanceRule.parse(it)) }
         for (option in GlanceOptions.of(source)) {
             val value = preferences.getString(GlanceOptions.key(source.id, option.name), null)?.takeIf { it.isNotEmpty() } ?: continue
             set += when (option.type) {
@@ -70,7 +73,20 @@ internal object GlanceSourceDialog {
         return if (set.isEmpty()) null else set.joinToString(" · ")
     }
 
-    /** A "When to show" value as shown: a word or two, or a custom time's range and days. */
+    /** A whole "When to show" in words: "Always", "Morning or Charging", "Morning or Evening, and Charging". */
+    fun ruleText(ui: GlanceUi, rule: GlanceRule): String {
+        val or = ListFormatter.getInstance(ULocale.getDefault(), ListFormatter.Type.OR, ListFormatter.Width.WIDE)
+        val times = rule.times.map { whenText(ui, it) }
+        val states = rule.states.map { whenText(ui, it) }
+        return when {
+            rule.values.isEmpty() -> ui.string(R.string.glance_short_always)
+            !rule.all || !rule.canMatchAll -> or.format(times + states)
+            else -> ListFormatter.getInstance(ULocale.getDefault(), ListFormatter.Type.AND, ListFormatter.Width.WIDE)
+                .format((if (times.isEmpty()) emptyList() else listOf(or.format(times))) + states)
+        }
+    }
+
+    /** One "When to show" value as shown: a word or two, or a custom time's range and days. */
     fun whenText(ui: GlanceUi, value: String?): String {
         val custom = GlanceWhen.parseCustom(value)
         if (custom < 0) return ui.string(shortLabel(value))
@@ -187,36 +203,18 @@ internal object GlanceSourceDialog {
             },
         )
 
-        // When to show: one chip per choice, one chosen.
-        column.addView(heading(R.string.glance_sheet_when))
-        val whenKey = GlanceWhen.key(source)
-        val chips = LinkedHashMap<String?, GlanceChip>()
-        val flow = ChipFlow(context, dp(8f)).apply { setPadding(dp(24f), 0, dp(24f), 0) }
-        val chosen = preferences.getString(whenKey, null)
-        for (value in listOf<String?>(null) + GlanceWhen.values) {
-            val chip = GlanceChip(context, ui.string(shortLabel(value)))
-            chip.select(value == chosen, animate = false)
-            chip.setOnClickListener {
-                preferences.edit().apply { if (value == null) remove(whenKey) else putString(whenKey, value) }.apply()
-                chips.forEach { (other, view) -> view.select(other == value) }
-            }
-            chips[value] = chip
-            flow.addView(chip)
-        }
-        // Custom time: its chip names the range it holds once one is set.
-        val customChosen = GlanceWhen.parseCustom(chosen) >= 0
-        val custom = GlanceChip(context, if (customChosen) whenText(ui, chosen) else ui.string(R.string.glance_when_custom))
-        custom.select(customChosen, animate = false)
-        custom.setOnClickListener {
-            editCustomTime(ui, preferences.getString(whenKey, null)) { value ->
-                preferences.edit().putString(whenKey, value).apply()
-                chips.forEach { (_, view) -> view.select(false) }
-                custom.label(whenText(ui, value))
-                custom.select(true)
-            }
-        }
-        flow.addView(custom)
-        column.addView(flow)
+        // When to show: what is set, in words; a tap opens the picker.
+        column.addView(
+            GlanceWhenCard(ui, preferences.getString(GlanceWhen.key(source), null)) { rule ->
+                val value = rule.format()
+                preferences.edit().apply { if (value == null) remove(GlanceWhen.key(source)) else putString(GlanceWhen.key(source), value) }.apply()
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(16f)
+                marginEnd = dp(16f)
+                topMargin = dp(8f)
+            },
+        )
 
         // Options: a card row each, its value under its name.
         column.addView(heading(R.string.glance_sheet_options))

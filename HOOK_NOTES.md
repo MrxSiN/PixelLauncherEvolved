@@ -3811,3 +3811,18 @@ card says "Done by".
   a simulated Extreme charge needs the broadcast sent to SystemUI too.
 - NOT RUN: a real charger, the real Extreme mode, the "Done by" time (the estimate needs real charging) and
   whether Android's estimate aims at the limit.
+
+## When to show with several conditions (2026-12-31)
+
+No hook. `glance_when_<id>` holds `GlanceWhen` values joined by commas, with `all` first when all have to
+hold; one value reads as before. `GlanceRule` parses it once per settings change. An older module version
+reads a value with a comma as unknown, which is always. Widget stacks still take one value per widget.
+
+Launcher 907 on `CP4A.261205.008.B2`, Pixel 8 Pro.
+
+- EXECUTED: several times and states picked together and kept over a launcher restart; "all" with Charging
+  while unplugged hid the clock on the home screen, "any" in the evening showed it; custom time set; Always
+  show removes the key; the tile follows; light and dark theme; font at 130 % (Any or All needs a scroll).
+- MEASURED: opening the picker and three picks while recording the screen, 1349 frames, 7 janky (0.52 %), 95th
+  percentile 15 ms.
+- NOT RUN: animations off, TalkBack, right-to-left layouts, the Pixel 11 Pro, going back to an older version.

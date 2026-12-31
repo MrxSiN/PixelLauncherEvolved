@@ -63,9 +63,9 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     @Volatile
     private var hideStock = false
 
-    /** Each running source's "When to show" value ([GlanceWhen]); absent is always. */
+    /** Each running source's "When to show" ([GlanceRule]); absent is always. */
     @Volatile
-    private var whenOf: Map<String, String> = emptyMap()
+    private var whenOf: Map<String, GlanceRule> = emptyMap()
 
     /** Each running source's Hide after minutes ([GlanceOptions]); absent is never. */
     @Volatile
@@ -198,8 +198,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         active = GlancePrefs.ordered(running.values.toList(), order) { it.id }
         beforeStock = GlancePrefs.beforeStock(order)
         hideStock = preferences.getString(GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE), null) == GlancePrefs.HIDE_WITH_CARDS
-        whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to it } }.toMap()
-        conditions.update(whenOf.values)
+        whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to GlanceRule.parse(it) } }.toMap()
+        conditions.update(whenOf.values.flatMapTo(HashSet()) { it.values })
         hideOf = running.values.mapNotNull { source ->
             if (source.showsFor) return@mapNotNull null
             GlanceOptions.hideMinutes(preferences.getString(GlanceOptions.key(source.id, GlanceOptions.HIDE_AFTER), null))
