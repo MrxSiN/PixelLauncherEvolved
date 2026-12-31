@@ -16,12 +16,16 @@ import android.provider.Settings
  * stacks use ([ALLOWED]); any other name is ignored, so a caller cannot make it ask for anything else.
  *
  * Android takes Location in two asks: while in use first, then all the time. Once Android no longer
- * shows a Location dialog at all, this app's own Settings page opens instead.
+ * shows a dialog for something at all (it was refused twice), this app's own Settings page opens
+ * instead, after the rest was asked for.
  */
 class CalendarAccessActivity : Activity() {
 
     private var wanted: List<String> = emptyList()
     private var askedAt = 0L
+
+    /** Something was refused with no dialog: only Settings can still allow it. */
+    private var unseen = false
 
     /** Asked already, so an answer of no is not asked over. */
     private val asked = HashSet<String>()
@@ -52,18 +56,17 @@ class CalendarAccessActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         val denied = permissions.filterIndexed { index, _ -> grantResults[index] != PackageManager.PERMISSION_GRANTED }
-        val location = denied.any { it in LOCATION }
+        // Refused without a dialog to refuse: answered too fast to have been seen.
+        if (denied.isNotEmpty() && denied.none(::shouldShowRequestPermissionRationale) && SystemClock.elapsedRealtime() - askedAt < UNSEEN_MS) unseen = true
         when {
             denied.isEmpty() && permissions.isNotEmpty() && Manifest.permission.ACCESS_BACKGROUND_LOCATION in wanted &&
                 Manifest.permission.ACCESS_BACKGROUND_LOCATION !in permissions -> ask()
-            // Refused without a dialog to refuse: answered too fast to have been seen.
-            location && denied.none(::shouldShowRequestPermissionRationale) && SystemClock.elapsedRealtime() - askedAt < UNSEEN_MS -> {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-                finish()
-            }
             // The rest of what was wanted: other permissions do not wait on a no to one of them.
             wanted.any { it in HEALTH && it !in asked } -> ask()
-            else -> finish()
+            else -> {
+                if (unseen) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                finish()
+            }
         }
     }
 

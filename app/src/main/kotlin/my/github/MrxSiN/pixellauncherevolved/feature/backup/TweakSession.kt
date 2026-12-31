@@ -51,10 +51,10 @@ internal class TweakSession(val scope: RowScope) {
 
     fun current(): SettingsSnapshot = tweaks.snapshot()
 
-    /** Only plain choices of a source this module has travel in a preset. */
+    /** Only plain choices, switches and formats of a source this module has travel in a preset. */
     val shareable: Shareable = { sourceId, name ->
         sourceId == GlancePrefs.STOCK || GlanceSources.all.firstOrNull { it.id == sourceId }
-            ?.let { source -> GlanceOptions.of(source).any { it.name == name && it.type == GlanceOption.Type.CHOICE } } == true
+            ?.let { source -> GlanceOptions.of(source).any { it.name == name && it.type in SHAREABLE } } == true
     }
 
     /** [incoming] with its grid and dock as this phone can take them. */
@@ -106,6 +106,7 @@ internal class TweakSession(val scope: RowScope) {
     fun restartLauncher() = scope.environment.onRestart()
 
     private companion object {
+        val SHAREABLE = setOf(GlanceOption.Type.CHOICE, GlanceOption.Type.TOGGLE, GlanceOption.Type.PATTERN)
         val main = Handler(Looper.getMainLooper())
         val worker by lazy { Executors.newSingleThreadExecutor { Thread(it, "ple-backup").apply { isDaemon = true } } }
     }

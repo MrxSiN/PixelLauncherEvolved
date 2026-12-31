@@ -160,7 +160,7 @@ class LifeProvider : ContentProvider() {
         val lon = found.getDouble(LifeWire.LONGITUDE)
         val json = get(
             "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&timezone=auto&forecast_days=2&timeformat=unixtime" +
-                "&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min" +
+                "&current=temperature_2m,apparent_temperature,wind_speed_10m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min" +
                 if (fahrenheit) "&temperature_unit=fahrenheit" else "",
         )
         val current = json.getJSONObject("current")
@@ -171,6 +171,8 @@ class LifeProvider : ContentProvider() {
         return found.apply {
             putDouble(LifeWire.NOW, current.getDouble("temperature_2m"))
             putInt(LifeWire.CODE, current.optInt("weather_code", -1))
+            if (!current.isNull("apparent_temperature")) putDouble(LifeWire.FEELS, current.getDouble("apparent_temperature"))
+            if (!current.isNull("wind_speed_10m")) putDouble(LifeWire.WIND, current.getDouble("wind_speed_10m"))
             putDouble(LifeWire.HIGH, daily.getJSONArray("temperature_2m_max").getDouble(0))
             putDouble(LifeWire.LOW, daily.getJSONArray("temperature_2m_min").getDouble(0))
             putLongArray(LifeWire.HOURS, LongArray(times.length()) { times.getLong(it) * 1000L })
@@ -356,17 +358,20 @@ class LifeProvider : ContentProvider() {
         val level = BluetoothDevice::class.java.getMethod("getBatteryLevel")
         val names = ArrayList<String>()
         val levels = ArrayList<Int>()
+        val classes = ArrayList<Int>()
         for (device in devices) {
             val percent = level.invoke(device) as Int
             if (percent in 0..100) {
                 names += device.alias ?: device.name ?: continue
                 levels += percent
+                classes += device.bluetoothClass?.deviceClass ?: 0
             }
         }
         return Bundle().apply {
             putBoolean(LifeWire.GRANTED, true)
             putStringArray(LifeWire.NAMES, names.toTypedArray())
             putIntArray(LifeWire.LEVELS, levels.toIntArray())
+            putIntArray(LifeWire.CLASSES, classes.toIntArray())
         }
     }
 

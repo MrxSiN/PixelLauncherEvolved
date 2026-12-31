@@ -24,16 +24,20 @@ class GlanceOption(
      * this plural reads it ("%d minutes"); 0 means only the listed choices.
      */
     @param:PluralsRes val customRes: Int = 0,
+    /** A [Type.TOGGLE]'s default. */
+    val on: Boolean = true,
 ) {
     /**
      * [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored
      * "component|id"; [DATE] is a day, stored `yyyy-MM-dd`. A [TEXT] option shows [defaultRes], when
      * set, as the hint in its empty field. [LINES] is text of several lines; [SECRET] is a password or
-     * token, never shown again and in no backup ([GlanceOptions.SECRETS]).
+     * token, never shown again and in no backup ([GlanceOptions.SECRETS]). [TOGGLE] shows or hides one
+     * thing ([GlanceOptions.isOn]). [PATTERN] is how a date or time is written ([GlanceFormats]): its
+     * [choices]' values are patterns, shown as they would read now, and any other may be typed.
      */
-    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET, DATE, LINES, SECRET }
+    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET, DATE, LINES, SECRET, TOGGLE, PATTERN }
 
-    class Choice(val value: String, @param:StringRes val labelRes: Int)
+    class Choice(val value: String, @param:StringRes val labelRes: Int = 0)
 }
 
 /** Keys, shared options and the pure rules behind [GlanceOption]s; tested without a launcher. */
@@ -47,6 +51,14 @@ internal object GlanceOptions {
     const val CALENDARS = "calendars"
     const val NAME = "name"
     const val TOKEN = "token"
+
+    const val ON = "on"
+    const val OFF = "off"
+
+    /** Whether [option], a [GlanceOption.Type.TOGGLE], is on with [value] stored. */
+    fun isOn(option: GlanceOption?, value: String?): Boolean = if (value == null) option?.on != false else value == ON
+
+    fun toggle(name: String, @StringRes title: Int, on: Boolean = true) = GlanceOption(name, title, GlanceOption.Type.TOGGLE, on = on)
 
     /** Names of [GlanceOption.Type.SECRET] options: left out of backups and presets, and left alone by a restore. */
     val SECRETS = setOf(TOKEN)

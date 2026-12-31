@@ -67,6 +67,8 @@ object LifeWire {
     const val FAHRENHEIT = "fahrenheit"
     const val NOW = "now"
     const val CODE = "code"
+    const val FEELS = "feels"
+    const val WIND = "wind"
     const val HIGH = "high"
     const val LOW = "low"
     const val HOURS = "hours"
@@ -75,6 +77,8 @@ object LifeWire {
     const val DATES = "dates"
     const val KEYS = "keys"
     const val LEVELS = "levels"
+    /** Each device's `BluetoothClass.getDeviceClass`, 0 when it has none. */
+    const val CLASSES = "classes"
 
     fun authority(modulePackage: String): Uri = Uri.parse("content://$modulePackage$AUTHORITY_SUFFIX")
 

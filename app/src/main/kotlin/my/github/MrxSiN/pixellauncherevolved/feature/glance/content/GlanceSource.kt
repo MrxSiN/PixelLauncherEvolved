@@ -6,10 +6,9 @@ import android.content.Intent
 import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.os.Handler
-
 import androidx.annotation.StringRes
-
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
 
 /**
  * One kind of content At a Glance can show, rewritten from a Smartspacer built-in.
@@ -71,6 +70,9 @@ abstract class GlanceSource(
 
     /** This source's stored value for option [name], or null for the default. */
     protected fun option(name: String): String? = host.option(id, name)
+
+    /** Whether the [GlanceOption.Type.TOGGLE] option [name] is on. */
+    protected fun on(name: String): Boolean = GlanceOptions.isOn(options.firstOrNull { it.name == name }, option(name))
 }
 
 /**
@@ -93,6 +95,11 @@ data class GlanceItem(
     val remoteViews: android.widget.RemoteViews? = null,
     /** A card only: its text is a reading that ticks (watts, °C), so a change in it updates in place, unanimated. */
     val live: Boolean = false,
+    /** A card only: what is drawn around its text ([SceneDraw] turns it into [remoteViews]). */
+    val scene: GlanceScene? = null,
+    /** What a tap on the scene's picture does, when that is not what a tap on the card does, and its name. */
+    val action: PendingIntent? = null,
+    @param:StringRes val actionRes: Int = 0,
 )
 
 /** What a running source may use. */

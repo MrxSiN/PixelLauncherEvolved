@@ -10,6 +10,14 @@
   **Automation**, **Focus timer**, **Water**, **Air quality**, **Moon** and **Time left**. On To-do, Focus
   timer and Water a tap on the picture ticks off, starts or adds one. They move for about two seconds as they
   arrive or change, then rest.
+- **At a Glance: every card has the new design.** Clock, date, greeting, calendar, torch, notifications,
+  screen time, charging, temperature, no internet, countdown, note, directions, new app, app time, weather,
+  birthdays, Now Playing and live updates now have a moving picture of their own beside their text, some with a
+  strip under it: rain through the day, the week, the charging readings.
+- **At a Glance: options for every card and extra.** Switch single readings on and off (charging power, peak,
+  charger, current, temperature), choose how times and dates are written or type your own format, and more:
+  a daily limit for screen time, your own greetings, words that hide a calendar event, a break after the focus
+  timer, litres instead of glasses, a train or a van for the trip. They are on each card's page.
 - **At a Glance plugins**: Tasker, MacroDroid, Home Assistant or any app that can send an intent can fill the
   first eight of those cards. Only those with your key, or that you allow, are shown; the steps are in
   At a Glance > Plugins and `docs/GLANCE_PLUGINS.md`.

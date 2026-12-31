@@ -9,7 +9,7 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
 import android.text.format.Formatter
-
+import java.util.Locale
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
@@ -17,6 +17,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
 
 /**
  * "Phone is warm" or "Phone is hot": at Android's MODERATE thermal status or above
@@ -33,7 +35,14 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
             ),
             R.plurals.glance_unit_celsius,
         ),
+        GlanceOption(
+            UNIT, R.string.glance_option_weather_unit, GlanceOption.Type.CHOICE, R.string.glance_option_weather_celsius,
+            listOf(GlanceOption.Choice(FAHRENHEIT, R.string.glance_option_weather_fahrenheit)),
+        ),
+        GlanceOptions.toggle(READING, R.string.glance_option_heat_reading),
     )
+    @Volatile private var fahrenheit = false
+    @Volatile private var reading = true
 
     @Volatile private var threshold = DEFAULT_ABOVE
     @Volatile private var thermal = PowerManager.THERMAL_STATUS_NONE
@@ -48,6 +57,8 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
 
     override fun readOptions() {
         threshold = GlanceOptions.number(option(ABOVE), DEFAULT_ABOVE)
+        fahrenheit = option(UNIT) == FAHRENHEIT
+        reading = on(READING)
     }
 
     override fun onStart() {
@@ -67,16 +78,28 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
         if (heat == SystemLogic.HEAT_NONE) return null
         return GlanceItem(
             title = host.string(if (heat == SystemLogic.HEAT_HOT) R.string.glance_system_hot else R.string.glance_system_warm),
-            subtitle = tenths.takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_battery_temperature, celsius(it)) },
+            subtitle = tenths.takeIf { it != SystemLogic.UNKNOWN && reading }?.let {
+                host.string(R.string.glance_system_battery_temperature, if (fahrenheit) String.format(Locale.getDefault(), "%.1f °F", it * 0.18f + 32f) else celsius(it))
+            },
             icon = host.icon(R.drawable.ic_glance_thermostat),
             tapIntent = batteryTap,
             live = true,
+            // The thermometer runs from a cool battery to one Android stops charging, to the nearest degree.
+            scene = GlanceScene(
+                Art.THERMO,
+                progress = if (tenths == SystemLogic.UNKNOWN) 1f else ((tenths / 10 - COOL) / (HOT - COOL).toFloat()).coerceIn(0f, 1f),
+            ),
         )
     }
 
     private companion object {
         const val ABOVE = "above"
         const val DEFAULT_ABOVE = 40
+        const val UNIT = "unit"
+        const val FAHRENHEIT = "f"
+        const val READING = "reading"
+        const val COOL = 20
+        const val HOT = 50
     }
 }
 
@@ -98,7 +121,12 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
             ),
             R.plurals.glance_unit_percent_below,
         ),
+        GlanceOption(
+            SHOW, R.string.glance_option_storage_show, GlanceOption.Type.CHOICE, R.string.glance_option_storage_free,
+            listOf(GlanceOption.Choice(PERCENT, R.string.glance_option_storage_percent), GlanceOption.Choice(USED, R.string.glance_option_storage_used)),
+        ),
     )
+    @Volatile private var show: String? = null
 
     @Volatile private var below = DEFAULT_BELOW
     @Volatile private var free = -1L
@@ -107,6 +135,7 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
 
     override fun readOptions() {
         below = GlanceOptions.number(option(BELOW), DEFAULT_BELOW)
+        show = option(SHOW)
     }
 
     override fun onMeter() {
@@ -131,7 +160,11 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
         val bytes = free
         if (!SystemLogic.storageShows(bytes, total, below)) return null
         return GlanceItem(
-            title = host.string(R.string.glance_system_storage_free, Formatter.formatShortFileSize(host.context, bytes)),
+            title = when (show) {
+                PERCENT -> host.string(R.string.glance_system_storage_free, java.text.NumberFormat.getPercentInstance().format(bytes * 100 / total / 100.0))
+                USED -> host.string(R.string.glance_system_storage_used, java.text.NumberFormat.getPercentInstance().format((total - bytes) * 100 / total / 100.0))
+                else -> host.string(R.string.glance_system_storage_free, Formatter.formatShortFileSize(host.context, bytes))
+            },
             icon = host.icon(R.drawable.ic_glance_storage),
             tapIntent = Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
@@ -140,12 +173,15 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
     private companion object {
         const val BELOW = "below"
         const val DEFAULT_BELOW = 10
+        const val SHOW = "show"
+        const val PERCENT = "percent"
+        const val USED = "used"
     }
 }
 
 /**
  * "No internet" while the default network is connected but not validated, "Sign in to network" behind
- * a captive portal. A problem shows only after it has lasted [DEBOUNCE_MILLIS], so switching networks
+ * a captive portal. A problem shows only after it has lasted a while ([AFTER]), so switching networks
  * does not flash the card; it clears at once.
  */
 class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance_system_connectivity_title, R.string.glance_system_connectivity_description) {
@@ -176,7 +212,7 @@ class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance
     private fun seen(problem: Int) {
         pending = problem
         host.main.removeCallbacks(apply)
-        if (problem == SystemLogic.PROBLEM_NONE) show(problem) else if (problem != shown) host.main.postDelayed(apply, DEBOUNCE_MILLIS)
+        if (problem == SystemLogic.PROBLEM_NONE) show(problem) else if (problem != shown) host.main.postDelayed(apply, GlanceOptions.number(option(AFTER), DEFAULT_AFTER) * 1_000L)
     }
 
     private fun show(problem: Int) {
@@ -196,6 +232,19 @@ class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance
         shown = SystemLogic.PROBLEM_NONE
     }
 
+    override val options = listOf(
+        GlanceOption(
+            AFTER, R.string.glance_option_connectivity_after, GlanceOption.Type.CHOICE, R.string.glance_option_connectivity_5,
+            listOf(GlanceOption.Choice("30", R.string.glance_option_connectivity_30), GlanceOption.Choice("60", R.string.glance_option_connectivity_60)),
+            R.plurals.glance_unit_seconds,
+        ),
+        GlanceOptions.toggle(NETWORK, R.string.glance_option_connectivity_network),
+    )
+
+    override fun onOptionsChanged() = host.changed()
+
+    private val open by lazy { Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
     override fun content(): GlanceItem? {
         val problem = shown
         if (problem == SystemLogic.PROBLEM_NONE) return null
@@ -211,12 +260,15 @@ class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance
 
     private fun item(problem: Int, onWifi: Boolean) = GlanceItem(
         title = host.string(if (problem == SystemLogic.PROBLEM_SIGN_IN) R.string.glance_system_sign_in else R.string.glance_system_no_internet),
-        subtitle = host.string(if (onWifi) R.string.glance_short_wifi else R.string.glance_short_mobile),
+        subtitle = if (on(NETWORK)) host.string(if (onWifi) R.string.glance_short_wifi else R.string.glance_short_mobile) else null,
         icon = host.icon(R.drawable.ic_glance_cloud_off),
-        tapIntent = Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        tapIntent = open,
+        scene = GlanceScene(Art.COOKIE, lobes = 4),
     )
 
     private companion object {
-        const val DEBOUNCE_MILLIS = 5_000L
+        const val AFTER = "after"
+        const val DEFAULT_AFTER = 5
+        const val NETWORK = "network"
     }
 }

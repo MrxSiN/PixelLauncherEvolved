@@ -105,11 +105,12 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             .backLabel(ui.string(R.string.app_labels_back))
             .content(column)
             .show()
-        // Back from the permission screens: the note leaves, and the cards read again at once.
+        // Back from the permission screens: the note leaves, and the cards read again at once. Health
+        // Connect finishes a grant a moment after its screen closes, so it is looked at once more.
         column.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
             if (!focused || calendarNote.visibility != View.VISIBLE) return@addOnWindowFocusChangeListener
-            updateCalendarNote(animate = true)
-            if (calendarNote.visibility != View.VISIBLE) GlanceSources.all.filter { isOn(it) && it.moduleAccess.isNotEmpty() }.forEach { it.onOptionsChanged() }
+            recheckAccess()
+            column.postDelayed(::recheckAccess, LATE_GRANT_MS)
         }
         enter()
         pinPreview()
@@ -417,7 +418,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                     setTextColor(ink)
                 })
                 addView(TextView(context).apply {
-                    text = ui.string(R.string.glance_calendar_note_summary)
+                    calendarNoteText = this
                     ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
                     setTextColor(ink)
                 })
@@ -433,9 +434,25 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
         }
     }
 
+    private lateinit var calendarNoteText: TextView
+
+    /** What was missing when the note was last brought up to date. */
+    private var missing: Set<String> = emptySet()
+
+    private fun recheckAccess() {
+        val before = missing
+        updateCalendarNote(animate = true)
+        val granted = before - missing
+        if (granted.isNotEmpty()) GlanceSources.all.filter { isOn(it) && it.moduleAccess.any(granted::contains) }.forEach { it.onOptionsChanged() }
+    }
+
     private fun updateCalendarNote(animate: Boolean) {
         if (!::calendarNote.isInitialized) return
-        val shown = missingAccess().isNotEmpty()
+        missing = missingAccess()
+        val shown = missing.isNotEmpty()
+        // Which cards still wait, so an answer to one of several shows as progress.
+        val waiting = GlanceSources.all.filter { isOn(it) && it.moduleAccess.any(missing::contains) }.map { ui.string(it.titleRes) }
+        if (shown) calendarNoteText.text = ui.string(R.string.glance_calendar_note_for, android.icu.text.ListFormatter.getInstance().format(waiting))
         if ((calendarNote.visibility == View.VISIBLE) == shown) return
         if (animate) TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
         calendarNote.visibility = if (shown) View.VISIBLE else View.GONE
@@ -485,6 +502,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     companion object {
         private const val UNAVAILABLE = 0.55f
+        private const val LATE_GRANT_MS = 1_500L
 
         /** Each source's tile icon, by its stable id; a source without one shows the date icon. */
         fun iconOf(id: String): Int = when (id) {

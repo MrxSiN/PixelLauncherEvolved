@@ -21,18 +21,20 @@ object CalendarWire {
     private const val TITLES = "titles"
     private const val BEGINS = "begins"
     private const val ENDS = "ends"
+    private const val PLACES = "places"
 
     fun authority(modulePackage: String): Uri = Uri.parse("content://$modulePackage$AUTHORITY_SUFFIX")
 
     /** The module's app holds no Calendar permission. */
     fun denied(): Bundle = Bundle(1).apply { putBoolean(GRANTED, false) }
 
-    fun events(ids: LongArray, titles: Array<String>, begins: LongArray, ends: LongArray): Bundle = Bundle(5).apply {
+    fun events(ids: LongArray, titles: Array<String>, begins: LongArray, ends: LongArray, places: Array<String>): Bundle = Bundle(6).apply {
         putBoolean(GRANTED, true)
         putLongArray(IDS, ids)
         putStringArray(TITLES, titles)
         putLongArray(BEGINS, begins)
         putLongArray(ENDS, ends)
+        putStringArray(PLACES, places)
     }
 
     /** The calendar ids in a stored option value (comma-separated); empty for none or unreadable, meaning every calendar. */
@@ -73,11 +75,12 @@ object CalendarWire {
         val begins = bundle.getLongArray(BEGINS) ?: return null
         val ends = bundle.getLongArray(ENDS) ?: return null
         val titles = Array(raw.size) { raw[it].orEmpty() }
-        return if (consistent(ids, titles, begins, ends)) CalendarEvents(ids, titles, begins, ends) else null
+        val places = bundle.getStringArray(PLACES)
+        return if (consistent(ids, titles, begins, ends)) CalendarEvents(ids, titles, begins, ends, Array(ids.size) { places?.getOrNull(it).orEmpty() }) else null
     }
 }
 
 /** The visible calendars: id, display name and the account each belongs to. */
 class CalendarList(val ids: LongArray, val names: Array<String>, val accounts: Array<String>)
 
-class CalendarEvents(val ids: LongArray, val titles: Array<String>, val begins: LongArray, val ends: LongArray)
+class CalendarEvents(val ids: LongArray, val titles: Array<String>, val begins: LongArray, val ends: LongArray, val places: Array<String>)

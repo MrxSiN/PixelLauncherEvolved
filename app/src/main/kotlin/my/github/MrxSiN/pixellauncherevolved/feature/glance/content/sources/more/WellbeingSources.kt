@@ -11,13 +11,17 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
 import android.os.SystemClock
-
 import java.util.TimeZone
-
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.bridge.Bridge
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Pill
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Strip
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.cards.GlanceCardTimes
 
 /**
@@ -79,8 +83,8 @@ abstract class WellbeingSource(id: String, kind: Kind, title: Int, description: 
         }
     }
 
-    /** What the item shows, from today's total and the top apps' labels; null for nothing. */
-    protected abstract fun compose(total: Long, apps: String): GlanceItem?
+    /** What the item shows, from today's total and the top apps' labels and times; null for nothing. */
+    protected abstract fun compose(total: Long, apps: List<Pair<String, Long>>): GlanceItem?
 
     override fun start() {
         val context = host.context
@@ -118,6 +122,10 @@ abstract class WellbeingSource(id: String, kind: Kind, title: Int, description: 
 
     override fun content(): GlanceItem? = item
 
+    override fun onOptionsChanged() {
+        worker?.post { read() }
+    }
+
     private fun scheduleTick() {
         val handler = worker ?: return
         handler.removeCallbacks(tick)
@@ -148,15 +156,15 @@ abstract class WellbeingSource(id: String, kind: Kind, title: Int, description: 
         tally.finish(now)
         val apps = if (withApps) {
             val pm = context.packageManager
-            tally.top(TOP_APPS).joinToString(", ") { pkg ->
-                runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
+            tally.top(TOP_APPS).map { pkg ->
+                runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg) to tally.millisOf(pkg)
             }
         } else {
-            ""
+            emptyList()
         }
         val next = compose(tally.totalMillis(), apps)?.let { if (tapIntent != null) it.copy(tapIntent = tapIntent) else it }
         item = next
-        val key = "${next?.title}|${next?.subtitle}"
+        val key = "${next?.title}|${next?.subtitle}|${next?.scene?.pills}"
         if (key != shown) {
             shown = key
             host.changed()
@@ -179,23 +187,59 @@ abstract class WellbeingSource(id: String, kind: Kind, title: Int, description: 
     }
 }
 
-/** Total screen time as the title, the three most used apps as the subtitle. */
+/** Total screen time, run through an hourglass against a day's limit; the most used apps as shares of it. */
 class WellbeingCard : WellbeingSource(
     "wellbeing", Kind.CARD, R.string.glance_more_wellbeing_title, R.string.glance_more_wellbeing_description, withApps = true,
 ) {
-    override fun compose(total: Long, apps: String) = GlanceItem(
-        title = host.string(R.string.glance_more_wellbeing_screen_time, duration(total)),
-        subtitle = apps.ifEmpty { null },
-        icon = host.icon(R.drawable.ic_glance_more_wellbeing),
+    override val options = listOf(
+        GlanceOption(
+            LIMIT, R.string.glance_option_wellbeing_limit, GlanceOption.Type.CHOICE, R.string.glance_option_wellbeing_4h,
+            listOf(GlanceOption.Choice("120", R.string.glance_option_wellbeing_2h), GlanceOption.Choice("360", R.string.glance_option_wellbeing_6h)),
+            R.plurals.glance_unit_minutes,
+        ),
+        GlanceOptions.toggle(LEFT, R.string.glance_option_wellbeing_left),
+        GlanceOptions.toggle(APPS, R.string.glance_option_wellbeing_apps),
     )
+
+    override fun compose(total: Long, apps: List<Pair<String, Long>>): GlanceItem {
+        val limit = GlanceOptions.number(option(LIMIT), DEFAULT_LIMIT) * GlanceCardTimes.MINUTE
+        val shown = if (on(APPS)) apps.filter { it.second >= GlanceCardTimes.MINUTE } else emptyList()
+        return GlanceItem(
+            title = host.string(R.string.glance_more_wellbeing_screen_time, duration(total)),
+            subtitle = if (!on(LEFT)) null else if (total < limit) host.string(R.string.glance_more_wellbeing_left, duration(limit - total)) else host.string(R.string.glance_more_wellbeing_over, duration(total - limit)),
+            icon = host.icon(R.drawable.ic_glance_more_wellbeing),
+            scene = GlanceScene(
+                Art.SAND, if (shown.isEmpty()) Strip.NONE else Strip.PILLS, progress = (total / limit.toFloat()).coerceIn(0f, 1f),
+                pills = shown.map { (name, time) -> Pill(name, time / total.coerceAtLeast(1L).toFloat()) },
+            ),
+        )
+    }
+
+    private companion object {
+        const val LIMIT = "limit"
+        const val LEFT = "left"
+        const val APPS = "apps"
+        const val DEFAULT_LIMIT = 240
+    }
 }
 
 /** Total screen time beside the date line. */
 class WellbeingTimeExtra : WellbeingSource(
     "wellbeing_time", Kind.EXTRA, R.string.glance_more_wellbeing_time_title, R.string.glance_more_wellbeing_time_description, withApps = false,
 ) {
-    override fun compose(total: Long, apps: String) = GlanceItem(
-        title = duration(total),
-        icon = host.icon(R.drawable.ic_glance_more_wellbeing),
+    override val options = listOf(
+        GlanceOption(
+            FROM, R.string.glance_option_wellbeing_from, GlanceOption.Type.CHOICE, R.string.glance_option_storage_always,
+            listOf(GlanceOption.Choice("60", R.string.glance_option_wellbeing_1h), GlanceOption.Choice("120", R.string.glance_option_wellbeing_2h), GlanceOption.Choice("240", R.string.glance_option_wellbeing_4h)),
+            R.plurals.glance_unit_minutes,
+        ),
     )
+
+    override fun compose(total: Long, apps: List<Pair<String, Long>>): GlanceItem? =
+        if (total < GlanceOptions.number(option(FROM), 0) * GlanceCardTimes.MINUTE) null
+        else GlanceItem(title = duration(total), icon = host.icon(R.drawable.ic_glance_more_wellbeing))
+
+    private companion object {
+        const val FROM = "from"
+    }
 }

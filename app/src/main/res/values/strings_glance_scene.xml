@@ -80,7 +80,7 @@
     <string name="scene_rates_description">A currency or coin in another, with its last 30 days as a line</string>
     <string name="scene_rates_pair">Currencies</string>
     <string name="scene_rates_pair_hint">For example USD MYR or BTC USD</string>
-    <string name="scene_rates_text">1 %1$s = %2$s %3$s</string>
+    <string name="scene_rates_text">%1$s %2$s = %3$s %4$s</string>
     <string name="scene_rates_change">%1$s%% in 30 days</string>
     <string name="scene_automation_title">Automation</string>
     <string name="scene_automation_description">Whatever Tasker, MacroDroid or another app sends. Set it up under Plugins</string>
@@ -110,7 +110,6 @@
     <string name="scene_water_action">Add a glass</string>
     <string name="scene_air_title">Air quality</string>
     <string name="scene_air_description">Air quality on a dial, with fine dust and UV, for a place you choose</string>
-    <string name="scene_air_text">PM2.5 %1$d · UV %2$d</string>
     <string name="scene_air_good">Good air</string>
     <string name="scene_air_moderate">Moderate air</string>
     <string name="scene_air_sensitive">Poor for sensitive people</string>
@@ -119,7 +118,6 @@
     <string name="scene_air_hazardous">Hazardous air</string>
     <string name="scene_moon_title">Moon</string>
     <string name="scene_moon_description">Tonight\u2019s moon as it looks, and when it is next full or new</string>
-    <string name="scene_moon_text">%1$d%% lit · %2$s</string>
     <string name="scene_moon_new">New moon</string>
     <string name="scene_moon_waxing_crescent">Waxing crescent</string>
     <string name="scene_moon_first">First quarter</string>
@@ -135,7 +133,6 @@
     <string name="scene_time_month">Month</string>
     <string name="scene_time_week">Week</string>
     <string name="scene_time_day">Day</string>
-    <string name="scene_time_text">%1$s %2$s gone</string>
     <plurals name="scene_steps">
         <item quantity="one">%d step</item>
         <item quantity="other">%d steps</item>

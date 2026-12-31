@@ -29,6 +29,40 @@ internal object SceneLogic {
         }
     }
 
+    // ---- Devices ---------------------------------------------------------------------------------
+
+    enum class Device { PHONE, WATCH, EARBUDS, TABLET, LAPTOP, SPEAKER, CAR, GAMEPAD, OTHER }
+
+    /** What a device is, from its Bluetooth class ([type]: `BluetoothClass.getDeviceClass`, 0 unknown), else from words in its [name]. */
+    fun device(type: Int, name: String): Device = when (type) {
+        0x0110, 0x011C -> Device.TABLET
+        0x0404, 0x0408, 0x0418 -> Device.EARBUDS
+        0x0414, 0x041C, 0x0428 -> Device.SPEAKER
+        0x0420 -> Device.CAR
+        0x0504, 0x0508 -> Device.GAMEPAD
+        else -> when (type and 0x1F00) {
+            0x0100 -> Device.LAPTOP
+            0x0200 -> Device.PHONE
+            0x0700 -> Device.WATCH
+            else -> named(name.lowercase(Locale.ROOT))
+        }
+    }
+
+    private fun named(name: String): Device {
+        fun any(vararg words: String) = words.any { it in name }
+        return when {
+            any("watch", "band", "fitbit") -> Device.WATCH
+            any("bud", "pod", "headphone", "headset", "earphone", "wh-", "wf-") -> Device.EARBUDS
+            any("tablet", "ipad", " tab", "tab ") -> Device.TABLET
+            any("laptop", "book", "computer") -> Device.LAPTOP
+            any("speaker", "soundbar", "boom") -> Device.SPEAKER
+            any("controller", "gamepad", "joy-con") -> Device.GAMEPAD
+            any("phone", "pixel", "galaxy") -> Device.PHONE
+            any("car ") || name == "car" -> Device.CAR
+            else -> Device.OTHER
+        }
+    }
+
     // ---- To-do -----------------------------------------------------------------------------------
 
     fun tasks(stored: String?): List<String> = stored.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }

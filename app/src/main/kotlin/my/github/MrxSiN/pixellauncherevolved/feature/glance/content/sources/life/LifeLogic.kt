@@ -40,6 +40,10 @@ internal object LifeLogic {
         }
     }
 
+    /** The age turned on [day] by someone born on [value], as Contacts stores it; null when it has no year. */
+    fun turns(value: String?, day: LocalDate): Int? =
+        runCatching { LocalDate.parse(value?.trim()?.take(10)) }.getOrNull()?.let { day.year - it.year }?.takeIf { it in 1..150 }
+
     /** Days from [today] to the next [day]; 0 is today. 29 February counts as 28 February outside leap years. */
     fun daysToBirthday(today: LocalDate, day: MonthDay): Long {
         var next = day.atYear(today.year)

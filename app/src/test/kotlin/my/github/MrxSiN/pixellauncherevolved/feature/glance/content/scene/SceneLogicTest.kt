@@ -85,4 +85,14 @@ class SceneLogicTest {
         assertNull(SceneLogic.homeUrl("http://user:pass@x"))
         assertEquals(listOf("sensor.a", "light.b_2"), SceneLogic.entities("Sensor.A\n../../config, light.b_2 sensor.a"))
     }
+
+    @Test fun `a device is what its class says, else what its name says`() {
+        assertEquals(SceneLogic.Device.EARBUDS, SceneLogic.device(0x0404, "Pixel Buds Pro"))
+        assertEquals(SceneLogic.Device.WATCH, SceneLogic.device(0x0704, "Alex"))
+        assertEquals(SceneLogic.Device.PHONE, SceneLogic.device(0x020C, "Work"))
+        assertEquals(SceneLogic.Device.LAPTOP, SceneLogic.device(0x010C, "Desk"))
+        assertEquals(SceneLogic.Device.TABLET, SceneLogic.device(0, "iPad"))
+        assertEquals(SceneLogic.Device.WATCH, SceneLogic.device(0, "Pixel Watch 4"))
+        assertEquals(SceneLogic.Device.OTHER, SceneLogic.device(0, "Thing"))
+    }
 }

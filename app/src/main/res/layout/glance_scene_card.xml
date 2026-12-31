@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The designed At a Glance cards: a picture, two or three lines and a strip under them. Built as remote
-    views by SceneSource; the picture and the strip are drawn by views GlanceScenes adds to the two frames.
+    views by SceneDraw; the picture and the strip are drawn by views GlanceScenes adds to the two frames.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/glance_scene_root"
@@ -47,6 +47,14 @@
                 style="@style/GlanceMusicText"
                 android:fontFamily="google-sans-medium"
                 android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/glance_scene_hand"
+                style="@style/GlanceMusicText"
+                android:fontFamily="cursive"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/glance_scene_detail"

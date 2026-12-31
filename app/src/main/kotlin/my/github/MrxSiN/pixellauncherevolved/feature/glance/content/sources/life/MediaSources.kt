@@ -2,6 +2,8 @@ package my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.lif
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.app.WallpaperColors
+import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -10,11 +12,6 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
-import android.app.WallpaperColors
-import android.app.WallpaperManager
-import android.util.TypedValue
-import android.view.View
-import android.widget.RemoteViews
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -22,9 +19,10 @@ import android.os.Handler
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
 import java.util.concurrent.CopyOnWriteArrayList
-
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
@@ -32,7 +30,11 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Strip
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationPick
 
 /**
  * What is playing, from the system's media sessions, shared by the music sources.
@@ -229,6 +231,16 @@ object MediaWatch {
  */
 abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int) : ItemSource(id, kind, title, description) {
 
+    /** What both music cards let the person choose. */
+    protected val cardOptions = listOf(
+        GlanceOption(
+            COVER, R.string.glance_option_music_cover, GlanceOption.Type.CHOICE, R.string.glance_option_music_cover_square,
+            listOf(GlanceOption.Choice(ROUND, R.string.glance_option_music_cover_round)),
+        ),
+        GlanceOptions.toggle(APP, R.string.glance_option_music_app),
+        GlanceOptions.toggle(ARTIST, R.string.glance_option_music_by),
+    )
+
     @Volatile private var darkText = false
 
     private val changed: () -> Unit = { publish(MediaWatch.track?.let(::build), force = true) }
@@ -294,6 +306,7 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
         val textScale = minOf(1f, art / ((CAPTION_DP + TITLE_DP + ARTIST_DP) * LINE * fontScale))
         val views = RemoteViews(host.modulePackage, R.layout.glance_music_card).apply {
             setViewPadding(R.id.glance_music_root, 0, 0, 0, host.cardInset)
+            if (option(COVER) == ROUND) setInt(R.id.glance_music_art, "setBackgroundResource", R.drawable.glance_music_art_round)
             setViewLayoutWidth(R.id.glance_music_art, art, TypedValue.COMPLEX_UNIT_DIP)
             setViewLayoutHeight(R.id.glance_music_art, art, TypedValue.COMPLEX_UNIT_DIP)
             setTextViewTextSize(R.id.glance_music_caption, TypedValue.COMPLEX_UNIT_DIP, CAPTION_DP * textScale * fontScale)
@@ -315,9 +328,10 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
                 setInt(R.id.glance_music_art, "setColorFilter", context.getColor(android.R.color.system_accent1_800))
             }
             setTextViewText(R.id.glance_music_caption, caption)
+            setViewVisibility(R.id.glance_music_caption, if (on(APP)) View.VISIBLE else View.GONE)
             setTextViewText(R.id.glance_music_title, track.title)
             setTextViewText(R.id.glance_music_artist, track.artist ?: "")
-            setViewVisibility(R.id.glance_music_artist, if (track.artist == null) View.GONE else View.VISIBLE)
+            setViewVisibility(R.id.glance_music_artist, if (track.artist == null || !on(ARTIST)) View.GONE else View.VISIBLE)
             for (text in TEXTS) setTextColor(text, ink)
             setContentDescription(R.id.glance_music_root, listOfNotNull(caption, track.title, track.artist).joinToString(", "))
             if (open != null) setOnClickPendingIntent(R.id.glance_music_root, open)
@@ -337,6 +351,10 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
     }
 
     private companion object {
+        const val COVER = "cover"
+        const val ROUND = "round"
+        const val APP = "app"
+        const val ARTIST = "artist"
         const val LIGHT_INK = 0xFFFFFFFF.toInt()
         const val DARK_INK = 0xE6000000.toInt()
         const val NO_ART_PADDING_DP = 14f
@@ -378,7 +396,7 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
                 GlanceOption.Choice(MusicVisualizer.OFF, R.string.glance_option_visualizer_off),
             ),
         ),
-    )
+    ) + cardOptions
 
     override fun build(track: MediaWatch.Track): GlanceItem? {
         val style = option(VISUALIZER) ?: MusicVisualizer.BARS
@@ -406,9 +424,28 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
 
 /** The song playing now beside the date, as short as At a Glance allows. */
 class MusicExtra : MediaSource("music", Kind.EXTRA, R.string.glance_life_music_title, R.string.glance_life_music_description) {
+    override val options = listOf(
+        GlanceOption(
+            SHOW, R.string.glance_option_music_show, GlanceOption.Type.CHOICE, R.string.glance_option_music_song,
+            listOf(GlanceOption.Choice(ARTIST, R.string.glance_option_music_artist), GlanceOption.Choice(BOTH, R.string.glance_option_music_both)),
+        ),
+    )
+
     override fun build(track: MediaWatch.Track): GlanceItem? = if (track.playing) item(track) else null
 
-    private fun item(track: MediaWatch.Track) = GlanceItem(title = track.title, icon = host.icon(R.drawable.ic_glance_music), tap = track.open, tapIntent = openApp(track))
+    private fun said(track: MediaWatch.Track): String = when (option(SHOW)) {
+        ARTIST -> track.artist ?: track.title
+        BOTH -> listOfNotNull(track.title, track.artist).joinToString(" · ")
+        else -> track.title
+    }
+
+    private companion object {
+        const val SHOW = "show"
+        const val ARTIST = "artist"
+        const val BOTH = "both"
+    }
+
+    private fun item(track: MediaWatch.Track) = GlanceItem(title = said(track), icon = host.icon(R.drawable.ic_glance_music), tap = track.open, tapIntent = openApp(track))
 
     /** Demo: shown while the moment has music playing: the real item, else the last song as if playing, else a plain one. */
     override fun preview(moment: GlanceMoment): GlanceItem? {
@@ -430,7 +467,7 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
             listOf(GlanceOption.Choice("5", R.string.glance_option_resume_5), GlanceOption.Choice("60", R.string.glance_option_resume_60)),
             R.plurals.glance_unit_minutes,
         ),
-    )
+    ) + cardOptions
 
     override val showsFor: Boolean get() = true
 
@@ -502,6 +539,8 @@ abstract class FeedSource(id: String, kind: Kind, title: Int, description: Int) 
 
     override fun onStop() = NotificationFeed.unregister(changed)
 
+    override fun onOptionsChanged() = changed()
+
     protected fun text(sbn: StatusBarNotification, key: String): CharSequence? = sbn.notification.extras?.getCharSequence(key)?.takeIf { it.isNotEmpty() }
 }
 
@@ -510,18 +549,22 @@ abstract class FeedSource(id: String, kind: Kind, title: Int, description: Int) 
  * names "ambientmusic") rather than by package, so a renamed app still matches.
  */
 class AmbientMusicCard : FeedSource("ambient_music", Kind.CARD, R.string.glance_life_ambient_title, R.string.glance_life_ambient_description) {
+    override val options = listOf(GlanceOptions.toggle(ARTIST, R.string.glance_option_ambient_artist))
+
     override fun pick(list: Array<StatusBarNotification>): GlanceItem? {
         val sbn = list.filter { it.notification.channelId?.contains(CHANNEL_MARK, ignoreCase = true) == true }.maxByOrNull { it.postTime } ?: return null
         val title = text(sbn, Notification.EXTRA_TITLE) ?: return null
         return GlanceItem(
             title = title,
-            subtitle = text(sbn, Notification.EXTRA_TEXT) ?: host.string(R.string.glance_life_ambient_heard),
+            subtitle = text(sbn, Notification.EXTRA_TEXT)?.takeIf { on(ARTIST) } ?: host.string(R.string.glance_life_ambient_heard),
             icon = sbn.notification.smallIcon ?: host.icon(R.drawable.ic_glance_music),
             tap = sbn.notification.contentIntent,
+            scene = GlanceScene(Art.VINYL, icon = host.icon(R.drawable.ic_glance_music)),
         )
     }
 
     private companion object {
+        const val ARTIST = "artist"
         const val CHANNEL_MARK = "ambientmusic"
     }
 }
@@ -532,9 +575,16 @@ class AmbientMusicCard : FeedSource("ambient_music", Kind.CARD, R.string.glance_
  * progress notification (not media players: the music sources cover those); its title, text and progress, a tap opening it.
  */
 class LiveActivityCard : FeedSource("live", Kind.CARD, R.string.glance_life_live_title, R.string.glance_life_live_description) {
+    override val options = listOf(
+        GlanceOption(APPS, R.string.glance_notification_apps_title, GlanceOption.Type.APPS, R.string.glance_notification_apps_all),
+        GlanceOptions.toggle(PROGRESS, R.string.glance_option_live_progress),
+        GlanceOptions.toggle(TEXT, R.string.glance_option_live_text),
+    )
+
     override fun pick(list: Array<StatusBarNotification>): GlanceItem? {
         val own = host.context.packageName
-        val candidates = list.filter { it.isOngoing && it.packageName != own && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        val apps = NotificationPick.apps(option(APPS))
+        val candidates = list.filter { (apps.isEmpty() || it.packageName in apps) && it.isOngoing && it.packageName != own && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
         val sbn = candidates.filter { it.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0 }.maxByOrNull { it.postTime }
             ?: candidates.filter { it.notification.category in LIVE_CATEGORIES }.maxByOrNull { it.postTime }
             ?: return null
@@ -542,17 +592,23 @@ class LiveActivityCard : FeedSource("live", Kind.CARD, R.string.glance_life_live
         val title = text(sbn, Notification.EXTRA_TITLE) ?: n.shortCriticalText ?: return null
         val extras = n.extras
         val max = extras?.getInt(Notification.EXTRA_PROGRESS_MAX) ?: 0
-        val progress = if (max > 0) host.string(R.string.glance_life_live_progress, (extras!!.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt()) else null
-        val body = text(sbn, Notification.EXTRA_TEXT)?.toString()
+        val percent = if (max > 0 && on(PROGRESS)) (extras!!.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100) else -1
+        val progress = if (percent >= 0) host.string(R.string.glance_life_live_progress, percent) else null
+        val body = text(sbn, Notification.EXTRA_TEXT)?.toString()?.takeIf { on(TEXT) }
         return GlanceItem(
             title = title,
             subtitle = listOfNotNull(body, progress).joinToString(" · ").ifEmpty { null },
             icon = n.smallIcon,
             tap = n.contentIntent,
+            live = true,
+            scene = GlanceScene(Art.COOKIE, if (percent >= 0) Strip.WAVE else Strip.NONE, progress = percent / 100f, lobes = 9),
         )
     }
 
     private companion object {
+        const val APPS = "apps"
+        const val PROGRESS = "progress"
+        const val TEXT = "text"
         val LIVE_CATEGORIES = setOf(Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_CALL, Notification.CATEGORY_STOPWATCH, Notification.CATEGORY_PROGRESS)
     }
 }

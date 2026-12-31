@@ -4,11 +4,13 @@ import android.app.Notification
 import android.os.Handler
 import android.os.HandlerThread
 import android.service.notification.StatusBarNotification
-
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
 
 /**
  * The newest notification from the apps picked, rewritten from Smartspacer's `NotificationTarget`:
@@ -28,7 +30,12 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
             TEXT, R.string.glance_option_message_title, GlanceOption.Type.CHOICE, R.string.glance_option_message_shown,
             listOf(GlanceOption.Choice(HIDDEN, R.string.glance_option_message_hidden)),
         ),
+        GlanceOptions.toggle(APP, R.string.glance_option_notification_app),
+        GlanceOption(ONLY, R.string.glance_option_notification_only, GlanceOption.Type.TEXT, R.string.glance_option_notification_only_hint),
     )
+
+    /** Only notifications with one of these words in them; none shows every one. */
+    @Volatile private var only: List<String> = emptyList()
 
     @Volatile private var item: GlanceItem? = null
     @Volatile private var apps: Set<String> = emptySet()
@@ -39,7 +46,10 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
 
     private val read = Runnable { recompute() }
 
+    private fun words() = option(ONLY).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
     override fun start() {
+        only = words()
         hideText = option(TEXT) == HIDDEN
         apps = NotificationPick.apps(option(APPS))
         val handlerThread = HandlerThread("ple-glance-notifications").apply { start() }
@@ -62,6 +72,7 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
     @Volatile private var hideText = false
 
     override fun onOptionsChanged() {
+        only = words()
         hideText = option(TEXT) == HIDDEN
         shown = null
         apps = NotificationPick.apps(option(APPS))
@@ -85,7 +96,8 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
             { i ->
                 val n = list[i].notification
                 list[i].isOngoing || list[i].packageName == own || n == null ||
-                    n.visibility == Notification.VISIBILITY_SECRET || n.flags and Notification.FLAG_GROUP_SUMMARY != 0
+                    n.visibility == Notification.VISIBILITY_SECRET || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 ||
+                    (only.isNotEmpty() && only.none { said(n).contains(it, ignoreCase = true) })
             },
         )
         val next = if (at < 0) null else build(list!![at])
@@ -96,6 +108,8 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
         host.changed()
     }
 
+    private fun said(n: Notification) = "${n.extras?.getCharSequence(Notification.EXTRA_TITLE)} ${n.extras?.getCharSequence(Notification.EXTRA_TEXT)}"
+
     private fun build(sbn: StatusBarNotification): GlanceItem? {
         val n = sbn.notification
         val extras = n.extras
@@ -105,6 +119,10 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
             subtitle = if (hideText) null else extras.getCharSequence(Notification.EXTRA_TEXT)?.takeIf { it.isNotEmpty() },
             icon = n.smallIcon,
             tap = n.contentIntent,
+            scene = GlanceScene(
+                Art.BUBBLE,
+                caption = if (on(APP)) host.context.packageManager.let { pm -> runCatching { pm.getApplicationInfo(sbn.packageName, 0).loadLabel(pm).toString() }.getOrNull() } else null,
+            ),
         )
     }
 
@@ -112,5 +130,7 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
         const val APPS = "apps"
         const val TEXT = "text"
         const val HIDDEN = "hidden"
+        const val APP = "app"
+        const val ONLY = "only"
     }
 }

@@ -6,10 +6,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.provider.AlarmClock
 import android.text.format.DateFormat
-
 import java.util.Date
-
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
@@ -22,6 +21,10 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
  * receiver) while the source is started; no polling. The text is kept, so [content] only reads it.
  */
 class TimeExtra : GlanceSource("time", Kind.EXTRA, R.string.glance_extra_time_title, R.string.glance_extra_time_description) {
+
+    override val options = listOf(GlanceFormats.time())
+
+    override fun onOptionsChanged() = refresh()
 
     @Volatile private var text = ""
 
@@ -43,7 +46,7 @@ class TimeExtra : GlanceSource("time", Kind.EXTRA, R.string.glance_extra_time_ti
     }
 
     private fun refresh() {
-        val shown = DateFormat.getTimeFormat(host.context).format(Date())
+        val shown = clock(System.currentTimeMillis())
         if (shown == text) return
         text = shown
         host.changed()
@@ -56,7 +59,9 @@ class TimeExtra : GlanceSource("time", Kind.EXTRA, R.string.glance_extra_time_ti
     }
 
     /** Demo: the time the moment names. */
-    override fun preview(moment: GlanceMoment): GlanceItem = item(DateFormat.getTimeFormat(host.context).format(Date(moment.millis())))
+    override fun preview(moment: GlanceMoment): GlanceItem = item(clock(moment.millis()))
+
+    private fun clock(at: Long) = GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), at)
 
     private fun item(shown: String) = GlanceItem(
         title = shown,

@@ -14,11 +14,11 @@ import java.util.concurrent.ConcurrentHashMap
 import my.github.MrxSiN.pixellauncherevolved.R
 
 /**
- * What a designed card draws beside its text: a picture at its start ([Art]) and, under its title,
- * a strip that says where things stand ([Strip]). Plain values, drawn by [SceneView]; two equal scenes
+ * What a designed card draws beside its text: a picture at its start ([Art]) and, under its title, a
+ * strip that says where things stand ([Strip]). Plain values, drawn by [SceneView]; two equal scenes
  * draw the same.
  */
-internal data class GlanceScene(
+data class GlanceScene(
     val art: Art,
     val strip: Strip = Strip.NONE,
     val icon: Icon? = null,
@@ -32,13 +32,23 @@ internal data class GlanceScene(
     /** The sparkline's points, or the moon's place in its cycle. */
     val values: List<Float> = emptyList(),
     val pills: List<Pill> = emptyList(),
+    /** What a picture with several moods shows: a clock's minute of the day, today's place in the week, a vehicle that stays upright. */
+    val mood: Int = 0,
+    /** Said over the title in place of the card's name. */
+    val caption: String? = null,
+    /** The title handwritten. */
+    val hand: Boolean = false,
+    /** [icon] keeps its own colours (an app's icon). */
+    val coloured: Boolean = false,
+    /** Set by [SceneDraw]: drawn for dark text, as the wallpaper wants it. */
+    val dark: Boolean = false,
 ) {
     /** A short label, filled to [level] (0 to 1) like a glass; below 0 it is not a level. */
-    data class Pill(val label: String, val level: Float = -1f)
+    data class Pill(val label: String, val level: Float = -1f, val icon: Icon? = null)
 
-    enum class Art { RING, COOKIE, LIQUID, MOON, GAUGE }
+    enum class Art { RING, COOKIE, LIQUID, MOON, GAUGE, CLOCK, LEAF, BUBBLE, THERMO, CAKE, VINYL, SAND, FLIP }
 
-    enum class Strip { NONE, ROAD, FLIGHT, PILLS, SPARK, WAVE, SEGMENTS }
+    enum class Strip { NONE, ROAD, FLIGHT, PILLS, SPARK, WAVE, SEGMENTS, BARS, WEEK }
 }
 
 /**
@@ -53,12 +63,15 @@ internal object GlanceScenes {
     class Shown(val scene: GlanceScene, val before: GlanceScene?, val at: Long) {
         /** When a view first drew it, on the main thread; its arrival plays then, and not again each time the launcher builds the card anew. */
         var drawnAt = 0L
+
+        /** Not the scene before with new readings in it, but another one: it makes an entrance. */
+        val arrives = before == null || before.art != scene.art || before.glyph != scene.glyph
+
+        /** Nothing to move for: the readings in its words changed, no more. */
+        val still = !arrives && before?.progress == scene.progress
     }
 
     private val shown = ConcurrentHashMap<String, Shown>()
-
-    /** Whether the wallpaper under At a Glance wants dark text; set by the cards. */
-    @Volatile var darkInk = false
 
     fun put(key: String, scene: GlanceScene) {
         val now = shown[key]

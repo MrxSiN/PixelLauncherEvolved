@@ -54,7 +54,7 @@ internal class SceneView(context: Context, private val key: String, private val 
     private val at = FloatArray(2)
     private val along = FloatArray(2)
 
-    private val dark = GlanceScenes.darkInk
+    private val dark = GlanceScenes.get(key)?.scene?.dark == true
     private val main = context.getColor(if (dark) android.R.color.system_accent1_600 else android.R.color.system_accent1_200)
     private val onMain = context.getColor(if (dark) android.R.color.system_accent1_0 else android.R.color.system_accent1_800)
     private val third = context.getColor(if (dark) android.R.color.system_accent3_600 else android.R.color.system_accent3_200)
@@ -89,14 +89,16 @@ internal class SceneView(context: Context, private val key: String, private val 
     override fun onDraw(canvas: Canvas) {
         val now = GlanceScenes.get(key) ?: return
         val scene = now.scene
+        if (now.still && now.drawnAt == 0L && movedAt - now.at < JUST_MS) movedAt = 0L
         val elapsed = (SystemClock.uptimeMillis() - movedAt).coerceAtLeast(0L)
         // How far in: past 1 while the spring overshoots.
         if (now.drawnAt == 0L) now.drawnAt = SystemClock.uptimeMillis()
-        val arriving = movedAt - now.drawnAt < JUST_MS
-        val enter = if (arriving) SPRING.getInterpolation(min(1f, elapsed / SPRING.duration.toFloat())) else 1f
+        val recent = movedAt - now.drawnAt < JUST_MS
+        val sprung = if (recent) SPRING.getInterpolation(min(1f, elapsed / SPRING.duration.toFloat())) else 1f
+        val enter = if (now.arrives) sprung else 1f
         // Levels start from the scene before only if it just gave way; otherwise they fill from empty.
         val from = if (now.before != null && now.drawnAt - now.at < JUST_MS) now.before.progress.coerceAtLeast(0f) else 0f
-        val level = from + (scene.progress - from) * enter
+        val level = from + (scene.progress - from) * sprung
         // Eases to a stop, so the waves come to rest rather than being cut off.
         val left = 1f - min(1f, elapsed / ROLL_MS.toFloat())
         val roll = (1f - left * left * left) * TURNS
@@ -104,7 +106,7 @@ internal class SceneView(context: Context, private val key: String, private val 
         val saved = canvas.save()
         if (strip) {
             // Strips run with the reading direction; those with words lay themselves out instead.
-            if (layoutDirection == LAYOUT_DIRECTION_RTL && scene.strip != Strip.PILLS && scene.strip != Strip.SPARK) canvas.scale(-1f, 1f, width / 2f, 0f)
+            if (layoutDirection == LAYOUT_DIRECTION_RTL && scene.strip !in READ) canvas.scale(-1f, 1f, width / 2f, 0f)
             when (scene.strip) {
                 Strip.NONE -> Unit
                 Strip.ROAD -> road(canvas, scene, level, roll)
@@ -113,6 +115,8 @@ internal class SceneView(context: Context, private val key: String, private val 
                 Strip.SPARK -> spark(canvas, scene, min(1f, enter))
                 Strip.WAVE -> wave(canvas, level, roll)
                 Strip.SEGMENTS -> segments(canvas, scene, elapsed)
+                Strip.BARS -> bars(canvas, scene, enter)
+                Strip.WEEK -> week(canvas, scene, enter)
             }
         } else {
             val size = min(width, height) / 2f
@@ -122,8 +126,16 @@ internal class SceneView(context: Context, private val key: String, private val 
                 Art.RING -> ring(canvas, scene, cx, cy, size, level, roll)
                 Art.COOKIE -> cookie(canvas, scene, cx, cy, size, enter)
                 Art.LIQUID -> liquid(canvas, scene, cx, cy, size, level, roll)
-                Art.MOON -> moon(canvas, scene, cx, cy, size, enter)
                 Art.GAUGE -> gauge(canvas, scene, cx, cy, size, level)
+                Art.LEAF -> leaf(canvas, scene, cx, cy, size, enter)
+                Art.FLIP -> flip(canvas, scene, cx, cy, size, enter)
+                Art.BUBBLE -> bubble(canvas, scene, cx, cy, size, enter)
+                Art.THERMO -> thermometer(canvas, cx, cy, size, level, roll)
+                Art.CAKE -> cake(canvas, scene, cx, cy, size, enter, roll)
+                Art.VINYL -> vinyl(canvas, scene, cx, cy, size, roll)
+                Art.SAND -> sand(canvas, cx, cy, size, level, enter)
+                Art.MOON -> moon(canvas, scene, cx, cy, size, enter)
+                Art.CLOCK -> clock(canvas, scene, cx, cy, size, enter)
             }
         }
         canvas.restoreToCount(saved)
@@ -200,6 +212,8 @@ internal class SceneView(context: Context, private val key: String, private val 
     private fun moon(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, enter: Float) {
         val phase = (scene.values.firstOrNull() ?: 0.5f) * min(1f, enter)
         val r = size * 0.8f
+        // South of the equator it stands the other way up.
+        if (scene.mood == 1) canvas.rotate(180f, cx, cy)
         fill.color = main
         for (i in STARS.indices step 3) {
             fill.alpha = (0xCC * min(1f, enter)).toInt()
@@ -229,6 +243,225 @@ internal class SceneView(context: Context, private val key: String, private val 
         canvas.restoreToCount(saved)
     }
 
+    /** A clock with hands on a cookie, turned to [GlanceScene.mood], a minute of the day. */
+    private fun clock(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, enter: Float) {
+        Cookie.path(path, cx, cy, size * (0.7f + 0.3f * enter), scene.lobes, enter, 0f)
+        fill.color = main
+        canvas.drawPath(path, fill)
+        fill.color = onMain
+        for (i in 0 until 12) {
+            val angle = i * PI.toFloat() / 6f
+            canvas.drawCircle(cx + size * 0.7f * sin(angle), cy - size * 0.7f * cos(angle), size * (if (i % 3 == 0) 0.05f else 0.028f), fill)
+        }
+        // The hands sweep round to the time as the card arrives.
+        val turn = (1f - min(1f, enter)) * 2f
+        val hour = scene.mood / 720f * 2f * PI.toFloat() - turn
+        val minute = scene.mood % 60 / 60f * 2f * PI.toFloat() - turn * 3f
+        stroke.color = onMain
+        stroke.strokeWidth = size * 0.15f
+        canvas.drawLine(cx, cy, cx + size * 0.34f * sin(hour), cy - size * 0.34f * cos(hour), stroke)
+        // The third colour against the cookie rather than the wallpaper.
+        stroke.color = context.getColor(if (dark) android.R.color.system_accent3_200 else android.R.color.system_accent3_600)
+        stroke.strokeWidth = size * 0.1f
+        canvas.drawLine(cx, cy, cx + size * 0.54f * sin(minute), cy - size * 0.54f * cos(minute), stroke)
+        fill.color = onMain
+        canvas.drawCircle(cx, cy, size * 0.09f, fill)
+    }
+
+    /** A calendar's page on its rings: the month over the day ([GlanceScene.glyph], "DEC 31"). */
+    private fun leaf(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, enter: Float) {
+        val half = size * 0.9f
+        val round = size * 0.32f
+        // The page swings down from its rings.
+        canvas.scale(1f, 0.3f + 0.7f * enter, cx, cy - half)
+        box.set(cx - half, cy - half * 0.86f, cx + half, cy + half)
+        fill.color = ink
+        canvas.drawRoundRect(box, round, round, fill)
+        val band = box.top + half * 0.56f
+        val saved = canvas.save()
+        canvas.clipRect(box.left, box.top, box.right, band)
+        fill.color = main
+        canvas.drawRoundRect(box, round, round, fill)
+        canvas.restoreToCount(saved)
+        stroke.color = third
+        stroke.strokeWidth = size * 0.11f
+        for (side in RINGS) canvas.drawLine(cx + half * side, cy - half * 1.02f, cx + half * side, cy - half * 0.68f, stroke)
+        val (month, day) = scene.glyph.orEmpty().split(' ', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        write(canvas, month, cx, (box.top + band) / 2f + half * 0.06f, half * 0.4f, half * 1.4f, onMain)
+        write(canvas, day, cx, (band + box.bottom) / 2f, half * 1.12f, half * 1.6f, onInk())
+    }
+
+    /** What reads on [ink]. */
+    private fun onInk() = if (dark) 0xFFFFFFFF.toInt() else 0xFF202020.toInt()
+
+    /** One split flap of a departure board: the number falls into place. */
+    private fun flip(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, enter: Float) {
+        val half = size * 0.92f
+        val round = size * 0.3f
+        val gap = size * 0.035f
+        for (lower in booleanArrayOf(false, true)) {
+            val saved = canvas.save()
+            canvas.clipRect(cx - half, if (lower) cy + gap else cy - half, cx + half, if (lower) cy + half else cy - gap)
+            if (lower) canvas.scale(1f, enter.coerceIn(0.05f, 1.1f), cx, cy)
+            box.set(cx - half, cy - half, cx + half, cy + half)
+            fill.color = if (lower) ink else main
+            canvas.drawRoundRect(box, round, round, fill)
+            write(canvas, scene.glyph.orEmpty(), cx, cy, half * 1.3f, half * 1.75f, if (lower) onInk() else onMain)
+            canvas.restoreToCount(saved)
+        }
+        fill.color = third
+        canvas.drawCircle(cx - half, cy, size * 0.07f, fill)
+        canvas.drawCircle(cx + half, cy, size * 0.07f, fill)
+    }
+
+    /** The icon in a speech bubble that pops out of its tail. */
+    private fun bubble(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, enter: Float) {
+        val half = size * 0.9f
+        canvas.scale(0.4f + 0.6f * enter, 0.4f + 0.6f * enter, cx - half, cy + half)
+        box.set(cx - half, cy - half, cx + half, cy + half * 0.72f)
+        path.rewind()
+        path.addRoundRect(box, half * 0.62f, half * 0.62f, Path.Direction.CW)
+        path.moveTo(cx - half * 0.72f, cy + half * 0.3f)
+        path.lineTo(cx - half * 0.1f, cy + half * 0.66f)
+        path.lineTo(cx - half * 0.9f, cy + half)
+        path.close()
+        fill.color = main
+        canvas.drawPath(path, fill)
+        fill.color = third
+        canvas.drawCircle(cx + half * 0.78f, cy - half * 0.78f, size * 0.17f * enter, fill)
+        mark(canvas, scene, cx, cy - half * 0.14f, size * 0.42f, onMain)
+    }
+
+    /** A thermometer, risen to the level, its bulb boiling. */
+    private fun thermometer(canvas: Canvas, cx: Float, cy: Float, size: Float, level: Float, roll: Float) {
+        val tube = size * 0.24f
+        val bulb = size * 0.4f
+        val foot = cy + size - bulb
+        val top = cy - size + tube
+        fill.color = track
+        canvas.drawCircle(cx, foot, bulb, fill)
+        box.set(cx - tube, top - tube, cx + tube, foot)
+        canvas.drawRoundRect(box, tube, tube, fill)
+        fill.color = main
+        canvas.drawCircle(cx, foot, bulb * 0.72f, fill)
+        val at = foot - (foot - top) * level.coerceIn(0f, 1.05f)
+        box.set(cx - tube * 0.5f, at, cx + tube * 0.5f, foot)
+        canvas.drawRoundRect(box, tube * 0.5f, tube * 0.5f, fill)
+        fill.color = third
+        for (i in 0 until 3) canvas.drawCircle(cx + bulb * 0.3f * sin(roll + i * 2f), foot + bulb * 0.3f * cos(roll * 0.7f + i * 2f), size * 0.06f, fill)
+        stroke.color = rest
+        stroke.strokeWidth = 1.5f * density
+        for (i in 0..4) {
+            val y = top + (foot - bulb - top) * i / 4f
+            canvas.drawLine(cx + tube * 1.5f, y, cx + tube * (if (i % 2 == 0) 2.4f else 2f), y, stroke)
+        }
+    }
+
+    /** A cake with as many candles as [GlanceScene.steps] (five at most), their flames dancing. */
+    private fun cake(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, enter: Float, roll: Float) {
+        val half = size * 0.92f
+        val top = cy + size * (0.95f - 0.95f * enter)
+        val bottom = cy + size * 0.92f
+        val count = scene.steps.coerceIn(1, 5)
+        stroke.strokeWidth = size * 0.13f
+        for (i in 0 until count) {
+            val x = if (count == 1) cx else cx - half * 0.6f + half * 1.2f * i / (count - 1)
+            stroke.color = if (i % 2 == 0) third else ink
+            canvas.drawLine(x, top, x, top - size * 0.42f, stroke)
+            val sway = size * 0.05f * sin(roll * 1.6f + i)
+            val flame = top - size * 0.62f
+            path.rewind()
+            path.moveTo(x + sway, flame - size * 0.26f)
+            path.quadTo(x + size * 0.17f, flame + size * 0.02f, x, flame + size * 0.1f)
+            path.quadTo(x - size * 0.17f, flame + size * 0.02f, x + sway, flame - size * 0.26f)
+            fill.color = FLAME
+            canvas.drawPath(path, fill)
+        }
+        fill.color = third
+        box.set(cx - half, top + size * 0.02f, cx + half, bottom)
+        canvas.drawRoundRect(box, size * 0.2f, size * 0.2f, fill)
+        // Icing: a wavy edge running down the cake.
+        path.rewind()
+        path.moveTo(cx - half, top + size * 0.2f)
+        for (i in 0..ICING_POINTS) path.lineTo(cx - half + 2 * half * i / ICING_POINTS, top + size * (0.36f + 0.1f * sin(i * 0.9f)))
+        path.lineTo(cx + half, top + size * 0.2f)
+        path.quadTo(cx + half, top, cx + half - size * 0.2f, top)
+        path.lineTo(cx - half + size * 0.2f, top)
+        path.quadTo(cx - half, top, cx - half, top + size * 0.2f)
+        path.close()
+        fill.color = main
+        canvas.drawPath(path, fill)
+        fill.color = ink
+        for (i in 0 until 4) canvas.drawCircle(cx - half * 0.66f + half * 0.44f * i, bottom - size * 0.24f, size * 0.06f, fill)
+    }
+
+    /** A record turning, the icon on its label. */
+    private fun vinyl(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, roll: Float) {
+        canvas.rotate(degrees(roll), cx, cy)
+        fill.color = 0xFF17171A.toInt()
+        canvas.drawCircle(cx, cy, size, fill)
+        stroke.strokeWidth = density
+        stroke.color = 0x33FFFFFF
+        for (i in 0 until 4) canvas.drawCircle(cx, cy, size * (0.56f + 0.1f * i), stroke)
+        // The light on the grooves, which is what shows it turn.
+        stroke.strokeWidth = size * 0.34f
+        stroke.strokeCap = Paint.Cap.BUTT
+        stroke.color = 0x24FFFFFF
+        box.set(cx - size * 0.74f, cy - size * 0.74f, cx + size * 0.74f, cy + size * 0.74f)
+        canvas.drawArc(box, -70f, 40f, false, stroke)
+        canvas.drawArc(box, 110f, 40f, false, stroke)
+        stroke.strokeCap = Paint.Cap.ROUND
+        fill.color = main
+        canvas.drawCircle(cx, cy, size * 0.42f, fill)
+        mark(canvas, scene, cx, cy, size * 0.26f, onMain)
+    }
+
+    /** An hourglass: what has run is below, what is left above. It turns over as it arrives. */
+    private fun sand(canvas: Canvas, cx: Float, cy: Float, size: Float, level: Float, enter: Float) {
+        canvas.rotate(180f * (1f - enter), cx, cy)
+        val half = size * 0.66f
+        val tall = size * 0.8f
+        path.rewind()
+        path.moveTo(cx - half, cy - tall)
+        path.cubicTo(cx - half, cy - tall * 0.2f, cx - half * 0.12f, cy - tall * 0.2f, cx - half * 0.12f, cy)
+        path.cubicTo(cx - half * 0.12f, cy + tall * 0.2f, cx - half, cy + tall * 0.2f, cx - half, cy + tall)
+        path.lineTo(cx + half, cy + tall)
+        path.cubicTo(cx + half, cy + tall * 0.2f, cx + half * 0.12f, cy + tall * 0.2f, cx + half * 0.12f, cy)
+        path.cubicTo(cx + half * 0.12f, cy - tall * 0.2f, cx + half, cy - tall * 0.2f, cx + half, cy - tall)
+        path.close()
+        fill.color = track
+        canvas.drawPath(path, fill)
+        val saved = canvas.save()
+        canvas.clipPath(path)
+        val gone = level.coerceIn(0f, 1f)
+        fill.color = main
+        canvas.drawRect(cx - half, cy - tall * 0.9f * (1f - gone), cx + half, cy, fill)
+        val heap = tall * 0.92f * gone
+        other.rewind()
+        other.moveTo(cx - half, cy + tall)
+        other.lineTo(cx - half, cy + tall - heap * 0.7f)
+        other.quadTo(cx, cy + tall - heap * 1.3f, cx + half, cy + tall - heap * 0.7f)
+        other.lineTo(cx + half, cy + tall)
+        other.close()
+        fill.color = third
+        canvas.drawPath(other, fill)
+        if (gone < 1f) canvas.drawRect(cx - size * 0.03f, cy - tall * 0.1f, cx + size * 0.03f, cy + tall, fill)
+        canvas.restoreToCount(saved)
+        stroke.color = ink
+        stroke.strokeWidth = size * 0.15f
+        canvas.drawLine(cx - half, cy - tall, cx + half, cy - tall, stroke)
+        canvas.drawLine(cx - half, cy + tall, cx + half, cy + tall, stroke)
+    }
+
+    /** [words] in the middle of (cx, cy), [high] tall and no wider than [wide]. */
+    private fun write(canvas: Canvas, words: String, cx: Float, cy: Float, high: Float, wide: Float, color: Int) {
+        text.color = color
+        text.textSize = high
+        val measured = text.measureText(words)
+        if (measured > wide) text.textSize *= wide / measured
+        canvas.drawText(words, cx, cy - (text.ascent() + text.descent()) / 2f, text)
+    }
+
     /** An open dial with a dot at the reading, and the reading in it. */
     private fun gauge(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, size: Float, level: Float) {
         val width = size * 0.18f
@@ -253,15 +486,11 @@ internal class SceneView(context: Context, private val key: String, private val 
     private fun mark(canvas: Canvas, scene: GlanceScene, cx: Float, cy: Float, half: Float, color: Int) {
         val glyph = scene.glyph
         if (glyph != null) {
-            text.color = color
-            text.textSize = half * 1.5f
-            val wide = text.measureText(glyph)
-            if (wide > half * 2.5f) text.textSize *= half * 2.5f / wide
-            canvas.drawText(glyph, cx, cy - (text.ascent() + text.descent()) / 2f, text)
+            write(canvas, glyph, cx, cy, half * 1.5f, half * 2.5f, color)
             return
         }
         val drawable = iconFor(scene) ?: return
-        drawable.setTint(color)
+        if (!scene.coloured) drawable.setTint(color)
         drawable.setBounds((cx - half).toInt(), (cy - half).toInt(), (cx + half).toInt(), (cy + half).toInt())
         drawable.draw(canvas)
     }
@@ -304,12 +533,21 @@ internal class SceneView(context: Context, private val key: String, private val 
         }
         // A quarter turn between stops, so it lies flat at each of them.
         val saved = canvas.save()
-        canvas.rotate(90f * level * (scene.steps - 1), x, mid)
-        box.set(x - half, mid - half, x + half, mid + half)
-        fill.color = third
-        canvas.drawRoundRect(box, half * 0.45f, half * 0.45f, fill)
-        fill.color = onMain
-        canvas.drawRect(x - half * 0.14f, mid - half, x + half * 0.14f, mid + half * 0.1f, fill)
+        if (scene.mood == 1) {
+            canvas.translate(0f, -abs(sin(roll)) * density)
+            iconFor(scene)?.let {
+                it.setTint(third)
+                it.setBounds((x - half * 1.15f).toInt(), (mid - half * 1.15f).toInt(), (x + half * 1.15f).toInt(), (mid + half * 1.15f).toInt())
+                it.draw(canvas)
+            }
+        } else {
+            canvas.rotate(90f * level * (scene.steps - 1), x, mid)
+            box.set(x - half, mid - half, x + half, mid + half)
+            fill.color = third
+            canvas.drawRoundRect(box, half * 0.45f, half * 0.45f, fill)
+            fill.color = onMain
+            canvas.drawRect(x - half * 0.14f, mid - half, x + half * 0.14f, mid + half * 0.1f, fill)
+        }
         canvas.restoreToCount(saved)
     }
 
@@ -341,8 +579,8 @@ internal class SceneView(context: Context, private val key: String, private val 
         val x = at[0].coerceIn(half.toFloat(), (width - half).toFloat())
         val y = at[1].coerceAtLeast(half.toFloat())
         val saved = canvas.save()
-        // The aeroplane icon points up; along the path it points ahead.
-        canvas.rotate(degrees(atan2(along[1], along[0])) + 90f, x, y)
+        // The aeroplane icon points up; along the path it points ahead. A train or a car stays upright.
+        if (scene.mood == 0) canvas.rotate(degrees(atan2(along[1], along[0])) + 90f, x, y)
         drawable.setTint(third)
         drawable.setBounds((x - half).toInt(), (y - half).toInt(), (x + half).toInt(), (y + half).toInt())
         drawable.draw(canvas)
@@ -355,12 +593,13 @@ internal class SceneView(context: Context, private val key: String, private val 
     private fun pills(canvas: Canvas, scene: GlanceScene, enter: Float, roll: Float) {
         val count = scene.pills.size.takeIf { it > 0 } ?: return
         val gap = 6f * density
-        val each = (width - gap * (count - 1)) / count
+        val each = min((width - gap * (count - 1)) / count, MAX_PILL_DP * density)
         text.textSize = min(height * 0.5f, 13f * density * resources.configuration.fontScale)
         for (i in 0 until count) {
             val pill = scene.pills[i]
-            val place = if (layoutDirection == LAYOUT_DIRECTION_RTL) count - 1 - i else i
-            val left = place * (each + gap)
+            val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            val place = if (rtl) count - 1 - i else i
+            val left = if (rtl) width - (i + 1) * each - i * gap else i * (each + gap)
             val radius = height / 2f
             box.set(left, 0f, left + each, height.toFloat())
             // The outer ends stay round and the inner corners tighten, as a connected group has.
@@ -382,11 +621,22 @@ internal class SceneView(context: Context, private val key: String, private val 
                 canvas.drawPath(path, fill)
             }
             text.color = ink
-            val label = TextUtils.ellipsize(pill.label, text, each - 14f * density, TextUtils.TruncateAt.END)
-            canvas.drawText(label, 0, label.length, left + each / 2f, height / 2f - (text.ascent() + text.descent()) / 2f, text)
+            val picture = pill.icon?.let { pictures.getOrPut(it) { runCatching { it.loadDrawable(context)?.mutate() }.getOrNull() } }
+            val side = if (picture == null) 0f else height * 0.62f
+            val label = TextUtils.ellipsize(pill.label, text, each - 14f * density - side, TextUtils.TruncateAt.END)
+            val from = left + (each - side - text.measureText(label, 0, label.length)) / 2f
+            if (picture != null) {
+                val half = height * 0.29f
+                picture.setTint(ink)
+                picture.setBounds((from - 2 * density).toInt(), (height / 2f - half).toInt(), (from - 2 * density + 2 * half).toInt(), (height / 2f + half).toInt())
+                picture.draw(canvas)
+            }
+            canvas.drawText(label, 0, label.length, from + side + text.measureText(label, 0, label.length) / 2f, height / 2f - (text.ascent() + text.descent()) / 2f, text)
             canvas.restoreToCount(saved)
         }
     }
+
+    private val pictures = HashMap<android.graphics.drawable.Icon, Drawable?>()
 
     private val radii = FloatArray(8)
 
@@ -479,6 +729,42 @@ internal class SceneView(context: Context, private val key: String, private val 
         }
     }
 
+    /** The chance of rain (or any 0 to 1) hour by hour, growing from the ground. */
+    private fun bars(canvas: Canvas, scene: GlanceScene, enter: Float) {
+        val count = scene.values.size.takeIf { it > 0 } ?: return
+        val gap = 3f * density
+        val each = (width - gap * (count - 1)) / count
+        val radius = min(each / 2f, 5f * density)
+        for (i in 0 until count) {
+            val value = scene.values[i].coerceIn(0f, 1f)
+            val left = i * (each + gap)
+            box.set(left, 0f, left + each, height.toFloat())
+            fill.color = track
+            canvas.drawRoundRect(box, radius, radius, fill)
+            box.top = height * (1f - (value * enter).coerceIn(0.12f, 1f))
+            fill.color = if (value >= 0.5f) third else main
+            canvas.drawRoundRect(box, radius, radius, fill)
+        }
+    }
+
+    /** The week's seven days by their first letters ([GlanceScene.pills]), today ([GlanceScene.mood]) in a cookie. */
+    private fun week(canvas: Canvas, scene: GlanceScene, enter: Float) {
+        val count = scene.pills.size.takeIf { it > 0 } ?: return
+        val each = width / count.toFloat()
+        val half = min(each, height.toFloat()) / 2f
+        for (i in 0 until count) {
+            val place = if (layoutDirection == LAYOUT_DIRECTION_RTL) count - 1 - i else i
+            val x = each * (place + 0.5f)
+            val today = i == scene.mood
+            if (today) {
+                Cookie.path(path, x, height / 2f, half * enter, 8, 1f, enter)
+                fill.color = main
+                canvas.drawPath(path, fill)
+            }
+            write(canvas, scene.pills[i].label, x, height / 2f, half * 1.1f, half * 1.4f, if (today) onMain else ink)
+        }
+    }
+
     private fun degrees(radians: Float): Float = radians * 180f / PI.toFloat()
 
     private companion object {
@@ -488,16 +774,22 @@ internal class SceneView(context: Context, private val key: String, private val 
         const val TURNS = 9f
         const val WAVES = 9f
         const val WATER_POINTS = 24
+        const val ICING_POINTS = 28
         const val MOON_POINTS = 32
+        const val MAX_PILL_DP = 136f
+        const val FLAME = 0xFFFFC24A.toInt()
         const val EDGE_POINTS = 8
         const val SEGMENT_STEP_MS = 35L
         const val GAUGE_FROM = 135f
         const val GAUGE_SWEEP = 270f
         const val GAUGE_HIGH = 0.5f
         const val LOW = 0.2f
-
         /** Each three: across and down from the middle, then the radius, as shares of the picture's. */
         val STARS = floatArrayOf(-0.88f, -0.62f, 0.045f, 0.9f, -0.5f, 0.06f, 0.78f, 0.78f, 0.04f, -0.8f, 0.76f, 0.055f)
         val CRATERS = floatArrayOf(-0.35f, -0.3f, 0.2f, 0.3f, 0.1f, 0.26f, -0.15f, 0.5f, 0.14f, 0.35f, -0.55f, 0.12f)
+        val RINGS = floatArrayOf(-0.5f, 0.5f)
+
+        /** Strips with words or a direction of time in them lay themselves out for right-to-left. */
+        val READ = setOf(Strip.PILLS, Strip.SPARK, Strip.WEEK)
     }
 }

@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceRule
@@ -65,7 +66,8 @@ internal object GlanceSourceDialog {
             set += when (option.type) {
                 GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value
                 GlanceOption.Type.LINES -> value.lines().filter { it.isNotBlank() }.joinToString(", ")
-                GlanceOption.Type.SECRET -> continue
+                GlanceOption.Type.SECRET, GlanceOption.Type.TOGGLE -> continue
+                GlanceOption.Type.PATTERN -> GlanceFormats.write(value, System.currentTimeMillis()) ?: continue
                 GlanceOption.Type.CALENDAR -> ui.string(R.string.glance_option_calendars_one)
                 GlanceOption.Type.APPS -> ui.string(R.string.glance_notification_apps_count, NotificationPick.apps(value).size)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(ui.context, value)?.toString()?.substringBefore(" (") ?: continue
@@ -160,6 +162,7 @@ internal object GlanceSourceDialog {
         val context = ui.context
         val dp = { v: Float -> (v * context.resources.displayMetrics.density).roundToInt() }
         val values = options.map { TextView(context) }
+        val switches = HashMap<GlanceOption, Switch>()
 
         fun store(option: GlanceOption, value: String?) {
             val key = GlanceOptions.key(source.id, option.name)
@@ -175,6 +178,8 @@ internal object GlanceSourceDialog {
                 GlanceOption.Type.SECRET -> ui.string(if (value == null) R.string.glance_option_text_empty else R.string.glance_option_secret_set)
                 GlanceOption.Type.CHOICE -> choiceText(ui, option, value) ?: ui.string(option.defaultRes)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(context, value) ?: ui.string(option.defaultRes)
+                GlanceOption.Type.TOGGLE -> ""
+                GlanceOption.Type.PATTERN -> GlanceFormats.write(value, System.currentTimeMillis()) ?: ui.string(option.defaultRes)
                 GlanceOption.Type.CALENDAR -> {
                     val ids = NotificationPick.apps(value)
                     when {
@@ -219,9 +224,10 @@ internal object GlanceSourceDialog {
             },
         )
 
-        // Options: a card row each, its value under its name.
+        // Options: a card row each, its value under its name, or a switch.
         column.addView(heading(R.string.glance_sheet_options))
         val rows = options.mapIndexed { index, option ->
+            if (option.type == GlanceOption.Type.TOGGLE) return@mapIndexed toggleRow(ui, option, GlanceOptions.isOn(option, current(option)), switches)
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16f), dp(12f), dp(20f), dp(12f))
@@ -260,6 +266,20 @@ internal object GlanceSourceDialog {
                         }
                     }
                 }
+                GlanceOption.Type.TOGGLE -> {
+                    val on = !GlanceOptions.isOn(option, current(option))
+                    switches[option]?.isChecked = on
+                    store(option, if (on == option.on) null else if (on) GlanceOptions.ON else GlanceOptions.OFF)
+                }
+                GlanceOption.Type.PATTERN -> {
+                    val at = System.currentTimeMillis()
+                    val now = current(option)
+                    val listed = option.choices.mapNotNull { choice -> GlanceFormats.write(choice.value, at)?.let { choice.value to it } }
+                    val choices = listOf<Pair<String?, CharSequence>>(null to ui.string(option.defaultRes)) + listed + (CUSTOM to ui.string(R.string.glance_option_custom))
+                    FocusPagesDialog.choose(context, ui.resources, ui.string(option.titleRes), choices, if (now == null || listed.any { it.first == now }) now else CUSTOM) { value, text ->
+                        if (value == CUSTOM) editPattern(ui, option, now ?: listed.first().first) { store(option, it); values[index].text = label(option) } else changed(value, text)
+                    }
+                }
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.choose(ui, option, current(option)) { value -> store(option, value); values[index].text = label(option) }
                 // Several calendars at once; none ticked reads every calendar, as before.
                 GlanceOption.Type.CALENDAR -> pickMany(
@@ -281,6 +301,64 @@ internal object GlanceSourceDialog {
             .confirm(ui.string(R.string.glance_order_done))
             .show()
             .setOnDismissListener { onClosed() }
+    }
+
+    /** A thing the card may show, and a switch for it; the row is what is tapped. */
+    private fun toggleRow(ui: GlanceUi, option: GlanceOption, checked: Boolean, switches: HashMap<GlanceOption, Switch>): View {
+        val context = ui.context
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = context.dpOf(60f)
+            setPadding(context.dpOf(16f), context.dpOf(8f), context.dpOf(16f), context.dpOf(8f))
+            addView(TextView(context).apply {
+                text = ui.string(option.titleRes)
+                ExpressiveType.TITLE_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Switch(context).apply {
+                isChecked = checked
+                isClickable = false
+                isFocusable = false
+                contentDescription = ui.string(option.titleRes)
+                switches[option] = this
+            })
+        }
+    }
+
+    /** A date or time pattern of the person's own, read as it would be now while they type; one that says nothing is not kept. */
+    private fun editPattern(ui: GlanceUi, option: GlanceOption, current: String?, onDone: (String) -> Unit) {
+        val context = ui.context
+        val preview = TextView(context)
+        fun read(text: String?) {
+            preview.text = GlanceFormats.write(text, System.currentTimeMillis()) ?: ui.string(R.string.glance_option_format_wrong)
+        }
+        val input = EditText(context).apply {
+            setText(current.orEmpty())
+            setSelection(text.length)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setSingleLine()
+            ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) = read(s?.toString())
+            })
+        }
+        read(current)
+        val side = context.dpOf(24f)
+        ExpressiveDialog(context)
+            .title(ui.string(option.titleRes))
+            .message(ui.string(R.string.glance_option_format_help))
+            .content(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(side, 0, side, 0)
+                addView(preview.apply { ExpressiveType.HEADLINE_SMALL.applyTo(this, ExpressiveRole.PRIMARY) })
+                addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            })
+            .confirm(ui.string(R.string.glance_order_done)) { input.text.toString().trim().takeIf { GlanceFormats.write(it, System.currentTimeMillis()) != null }?.let(onDone) }
+            .dismiss(context.getString(android.R.string.cancel))
+            .show()
+        input.requestFocus()
     }
 
     /** A large pill with a switch, as Settings puts at the top of a page: primary container when on. */

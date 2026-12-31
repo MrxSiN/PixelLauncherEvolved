@@ -100,4 +100,19 @@ class GlanceOptionsTest {
         }
         assertEquals(setOf("new_app", "resume"), GlanceSources.all.filter { it.showsFor }.map { it.id }.toSet())
     }
+
+    @Test
+    fun aSwitchKeepsItsDefaultUntilStored() {
+        val shown = GlanceOptions.toggle("shown", 0)
+        val hidden = GlanceOptions.toggle("hidden", 0, on = false)
+        assertEquals(listOf(true, false), listOf(shown, hidden).map { GlanceOptions.isOn(it, null) })
+        assertEquals(listOf(false, true), listOf(GlanceOptions.isOn(shown, GlanceOptions.OFF), GlanceOptions.isOn(hidden, GlanceOptions.ON)))
+    }
+
+    @Test
+    fun aPersonsAgeNeedsTheYear() {
+        val day = java.time.LocalDate.of(2027, 1, 4)
+        assertEquals(27, my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.LifeLogic.turns("2000-01-04", day))
+        assertEquals(null, my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.LifeLogic.turns("--01-04", day))
+    }
 }

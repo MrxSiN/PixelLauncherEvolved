@@ -1,21 +1,21 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.extras
 
-import android.content.ContentUris
-import android.content.Intent
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
-
 import java.time.ZoneId
 import java.util.Date
-
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.CalendarBridge
@@ -36,7 +36,14 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
 
     override val moduleAccess = listOf(android.Manifest.permission.READ_CALENDAR)
 
-    override val options = listOf(GlanceOptions.calendars)
+    override val options = listOf(
+        GlanceOptions.calendars,
+        GlanceFormats.time(),
+        GlanceOption(
+            SHOW, R.string.glance_option_calendar_show, GlanceOption.Type.CHOICE, R.string.glance_option_calendar_time,
+            listOf(GlanceOption.Choice(TITLE, R.string.glance_option_calendar_name), GlanceOption.Choice(BOTH, R.string.glance_option_calendar_both)),
+        ),
+    )
 
     /** The stored calendar ids ([GlanceOptions.CALENDARS]); null reads every calendar. */
     @Volatile private var calendars: String? = null
@@ -57,7 +64,6 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
 
     override fun onOptionsChanged() {
         val chosen = option(GlanceOptions.CALENDARS)
-        if (chosen == calendars) return
         calendars = chosen
         worker?.let { it.removeCallbacks(query); it.post(query) }
     }
@@ -85,14 +91,20 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
         handler.removeCallbacks(query)
         val now = System.currentTimeMillis()
         var found = 0L
+        var name = ""
         val events = CalendarBridge.read(host.context.contentResolver, host.modulePackage, host.logger, calendars)
         if (events != null) {
             for (i in events.begins.indices) {
                 val start = events.begins[i]
-                if (start > now && start <= now + DAY_MILLIS) { found = start; break }
+                if (start > now && start <= now + DAY_MILLIS) { found = start; name = events.titles[i]; break }
             }
         }
-        val shown = if (found == 0L) "" else DateFormat.getTimeFormat(host.context).format(Date(found))
+        val time = if (found == 0L) "" else GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), found)
+        val shown = when (option(SHOW)) {
+            TITLE -> name.ifBlank { time }
+            BOTH -> "$time $name".trim()
+            else -> time
+        }
         val at = if (found == 0L) GlanceExtraLogic.nextMidnight(now, ZoneId.systemDefault()) else found
         handler.postAtTime(query, SystemClock.uptimeMillis() + (at - now))
         if (found == begin && shown == text) return
@@ -114,6 +126,9 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
     }
 
     private companion object {
+        const val SHOW = "show"
+        const val TITLE = "title"
+        const val BOTH = "both"
         const val DAY_MILLIS = 24L * 60 * 60 * 1000
     }
 }

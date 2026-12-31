@@ -16,6 +16,7 @@ import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScenes
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneDraw
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
@@ -96,6 +97,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     private lateinit var update: Method
     private lateinit var preferences: SharedPreferences
     private lateinit var host: GlanceHost
+    private lateinit var scenes: SceneDraw
 
     private var refreshPosted = false
 
@@ -128,6 +130,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         targets = GlanceTargets(ComponentName(context.appContext.packageName, COMPONENT))
         preferences = LauncherSettings.preferences(context.appContext)
         host = Host(context.appContext, context.moduleResources, context.xposed.moduleApplicationInfo.packageName, main, context.logger)
+        scenes = SceneDraw(host, ::refreshLater)
+        scenes.watch()
         conditions = GlanceConditions(context.appContext, main, ::refresh)
 
         context.xposed.hook(updated).intercept { chain ->
@@ -193,6 +197,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             } else if (!on && isRunning) {
                 running.remove(source.id)
                 targets.forget(source.targetId)
+                scenes.forget(source.id)
+                scenes.forget(source.id + SAMPLE)
                 runCatching { source.stop() }.onFailure { host.logger.warn("At a Glance source ${source.id} could not stop", it) }
             }
         }
@@ -250,7 +256,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 }
                 val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
-                    cards += targets.card(id, item)
+                    cards += targets.card(id, scenes.draw(source, item))
                     if (before?.contains(source.id) == true) lead++
                 } else {
                     extras += id to item
@@ -286,6 +292,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         for (source in running.values) {
             runCatching { source.onCardSizeChanged() }.onFailure { host.logger.warn("At a Glance source ${source.id} failed on a size", it) }
         }
+        refresh()
     }
 
     /**
@@ -305,7 +312,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 val item = source.preview(moment) ?: return@runCatching
                 val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
-                    cards += targets.sample(id, item)
+                    cards += targets.sample(id, scenes.draw(source, item, source.id + SAMPLE))
                     if (before?.contains(source.id) == true) lead++
                 } else {
                     extras += id to item
@@ -350,6 +357,11 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
         override fun changed() = refreshLater()
 
+        /** One Icon per drawable, so equal items compare equal. */
+        private val icons = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.drawable.Icon>()
+
+        override fun icon(drawable: Int) = icons.getOrPut(drawable) { super.icon(drawable) }
+
         override fun option(source: String, name: String): String? = preferences.getString(GlanceOptions.key(source, name), null)
     }
 
@@ -363,6 +375,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         const val PAGER = "smartspace_card_pager"
         const val DOTS = "smartspace_page_indicator"
         const val COMPONENT = "my.github.MrxSiN.pixellauncherevolved.glance"
+        /** The settings preview's own copy of a card, beside the one on the home screen. */
+        const val SAMPLE = "#demo"
         /** Prefixes every id this module adds, so none can equal a system target's. */
         const val ID_PREFIX = "ple_glance_"
     }

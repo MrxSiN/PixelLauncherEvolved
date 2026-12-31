@@ -1338,11 +1338,11 @@
    ],
    "preferences": false
   },
-  "feature/glance/content/scene/SceneSource.kt": {
+  "feature/glance/content/scene/SceneDraw.kt": {
    "host_classes": [],
    "host_members": [],
    "hooks": 0,
-   "threads": 0,
+   "threads": 1,
    "root": false,
    "binder": [
     "getSystemService"
@@ -1372,6 +1372,28 @@
    "preferences": false
   },
   "feature/glance/content/sources/TorchCard.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/cards/ClockCard.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/extras/BatteryExtra.kt": {
    "host_classes": [],
    "host_members": [],
    "hooks": 0,

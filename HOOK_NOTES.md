@@ -3852,3 +3852,19 @@ frames, 2 janky (0.17%), 95th percentile 7 ms.
 NOT RUN: a real Home Assistant, Tasker or MacroDroid; an app allowed by identity; a coin rate; Air quality with real
 data (this phone's AdGuard filtering fails the certificate check for its host); dark text on a light wallpaper;
 right-to-left; TalkBack; animations off; Pixel 11 Pro.
+
+Every card (same day, same phone): an item may carry a `GlanceScene`; `SceneDraw` turns it into the scene layout as
+the cards are merged, for the older sources too. `ChargingCard` replaces its old one-of-many `detail` choice by a
+switch per reading and moves a stored choice over once. Devices take their picture from
+`BluetoothClass.getDeviceClass`, else from words in the name; before, every device had the laptop picture.
+
+The access note: Health Connect finishes a grant after its screen closes, so the note is read again when the window
+gets focus and once 1.5 s later. It now names the cards that wait. A permission refused with no dialog (refused
+twice before) opens the app's Settings page; before, only Location did.
+
+EXECUTED: every card's look except those below, on the home screen or in Demo; Contacts allowed in the real prompt,
+the note left; option switches and the format dialog; earbuds, a watch and the phone sent by broadcast, each with its
+own picture. MEASURED: 6 swipes across cards, 1535 frames, 1 janky (0.07%), 95th percentile 7 ms.
+NOT RUN: Weather, Air quality and Rates with real data (AdGuard, as above); the torch, calendar event, no internet, Now
+Playing and live update cards on screen; a real Bluetooth device's class; the Settings page after two refusals; light
+wallpaper; right-to-left; TalkBack; Pixel 11 Pro.
