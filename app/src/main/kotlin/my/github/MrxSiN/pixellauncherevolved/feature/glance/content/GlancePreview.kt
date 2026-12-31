@@ -5,6 +5,8 @@ import android.os.Looper
 
 import java.util.concurrent.CopyOnWriteArrayList
 
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScenes
+
 /**
  * What At a Glance was last handed, after this module's content was merged in, for the settings
  * preview. Settings runs in the launcher's process, so the preview reads the very list the home
@@ -46,6 +48,9 @@ object GlancePreview {
 
     /** What [source] shows now, or an example of it, whatever its "When to show" says; [editing] is the option last changed; null when nothing can draw it. Main thread. */
     internal fun of(source: GlanceSource, editing: String?): Look? = looker?.let { look -> runCatching { look(source, editing) }.getOrNull() }
+
+    /** [source]'s picture makes its entrance again in the preview. */
+    internal fun replay(source: GlanceSource) = GlanceScenes.replay(source.id + GlanceContentFeature.SAMPLE)
 
     private val listeners = CopyOnWriteArrayList<Runnable>()
     private val main by lazy { Handler(Looper.getMainLooper()) }
