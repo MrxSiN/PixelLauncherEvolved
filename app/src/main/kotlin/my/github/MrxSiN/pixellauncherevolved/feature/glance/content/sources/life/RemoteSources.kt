@@ -114,6 +114,29 @@ class WeatherCard : RemoteSource("weather", Kind.CARD, R.string.glance_life_weat
     override fun fetch(): GlanceItem? {
         val place = option(PLACE)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val answer = call(LifeWire.METHOD_WEATHER, place, Bundle(1).apply { putBoolean(LifeWire.FAHRENHEIT, option(UNIT) == FAHRENHEIT) }) ?: return null
+        return build(answer, place)
+    }
+
+    /** A warm day with rain on the way. */
+    override fun example(): GlanceItem? {
+        val hour = System.currentTimeMillis() / 3_600_000L * 3_600_000L
+        val degrees = { celsius: Double -> if (option(UNIT) == FAHRENHEIT) celsius * 9 / 5 + 32 else celsius }
+        return build(
+            Bundle().apply {
+                putLongArray(LifeWire.HOURS, LongArray(24) { hour + it * 3_600_000L })
+                putIntArray(LifeWire.CHANCES, intArrayOf(10, 20, 35, 70, 85, 60, 40, 25, 15, 10, 5, 5) + IntArray(12))
+                putDouble(LifeWire.NOW, degrees(29.0))
+                putDouble(LifeWire.HIGH, degrees(33.0))
+                putDouble(LifeWire.LOW, degrees(25.0))
+                putDouble(LifeWire.FEELS, degrees(33.0))
+                putDouble(LifeWire.WIND, 14.0)
+                putInt(LifeWire.CODE, 2)
+            },
+            option(PLACE)?.trim()?.takeIf { it.isNotEmpty() } ?: host.string(R.string.studio_sample_city),
+        )
+    }
+
+    private fun build(answer: Bundle, place: String): GlanceItem {
         val hours = answer.getLongArray(LifeWire.HOURS) ?: LongArray(0)
         val chances = answer.getIntArray(LifeWire.CHANCES) ?: IntArray(0)
         val now = System.currentTimeMillis()
@@ -215,6 +238,12 @@ class SunExtra : RemoteSource("sun", Kind.EXTRA, R.string.glance_life_sun_title,
         return item(event)
     }
 
+    /** The next one at the place chosen, once it is known; else a quarter to seven of either kind. */
+    override fun example(): GlanceItem? = item(
+        upcoming(System.currentTimeMillis())
+            ?: java.time.LocalTime.of(if (option(EVENT) == SET) 18 else 6, 45).atDate(LocalDate.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli().let { it to (option(EVENT) != SET) },
+    )
+
     /** Demo: the next sunrise or sunset after the moment's time of day, once the place is known. */
     override fun preview(moment: GlanceMoment): GlanceItem? = upcoming(moment.millis())?.let(::item)
 
@@ -296,7 +325,17 @@ class BirthdayCard : RemoteSource("birthdays", Kind.CARD, R.string.glance_life_b
         }.sortedBy { it.second }
         val (first, days) = soon.firstOrNull() ?: return null
         val sameDay = soon.count { it.second == days }
-        val who = if (sameDay > 1) host.string(R.string.glance_life_birthday_others, names[first], sameDay - 1) else names[first]
+        return item(names[first], sameDay, days, dates.getOrNull(first), keys.getOrNull(first), today)
+    }
+
+    override fun example(): GlanceItem? {
+        val today = LocalDate.now()
+        val days = (option(AHEAD)?.toLongOrNull() ?: 0L).coerceAtMost(3L)
+        return item(host.string(R.string.studio_sample_person), 1, days, today.plusDays(days).minusYears(30).toString(), null, today)
+    }
+
+    private fun item(name: String, sameDay: Int, days: Long, date: String?, lookup: String?, today: LocalDate): GlanceItem {
+        val who = if (sameDay > 1) host.string(R.string.glance_life_birthday_others, name, sameDay - 1) else name
         // "Today", "Tomorrow", "In 5 days", under the name so that a long one never cuts it off.
         val near = RelativeDateTimeFormatter.getInstance(ULocale.getDefault(), null, RelativeDateTimeFormatter.Style.LONG, DisplayContext.CAPITALIZATION_FOR_BEGINNING_OF_SENTENCE)
         val at = when (days) {
@@ -304,8 +343,8 @@ class BirthdayCard : RemoteSource("birthdays", Kind.CARD, R.string.glance_life_b
             1L -> near.format(Direction.NEXT, AbsoluteUnit.DAY)
             else -> near.format(days.toDouble(), Direction.NEXT, RelativeUnit.DAYS)
         }
-        val age = if (on(AGE) && sameDay == 1) LifeLogic.turns(dates.getOrNull(first), today.plusDays(days)) else null
-        val key = keys.getOrNull(first)?.takeIf { it.isNotEmpty() }
+        val age = if (on(AGE) && sameDay == 1) LifeLogic.turns(date, today.plusDays(days)) else null
+        val key = lookup?.takeIf { it.isNotEmpty() }
         return GlanceItem(
             title = host.string(R.string.glance_life_birthday_of, who),
             subtitle = listOfNotNull(at, age?.let { host.string(R.string.glance_life_birthday_turns, it) }).joinToString(" · "),
@@ -337,7 +376,7 @@ class HeadphoneBatteryExtra : RemoteSource("headphone_battery", Kind.EXTRA, R.st
         GlanceOption(
             BELOW, R.string.glance_option_battery_title, GlanceOption.Type.CHOICE, R.string.glance_option_battery_always,
             listOf(GlanceOption.Choice("50", R.string.glance_option_battery_50), GlanceOption.Choice("30", R.string.glance_option_battery_30)),
-            R.plurals.glance_unit_percent_below,
+            R.plurals.glance_unit_percent_below, number = 100,
         ),
         GlanceOptions.toggle(NAMED, R.string.glance_option_buds_named),
     )
@@ -350,11 +389,15 @@ class HeadphoneBatteryExtra : RemoteSource("headphone_battery", Kind.EXTRA, R.st
         if (names.isEmpty() || levels.size != names.size) return null
         val low = levels.indices.minByOrNull { levels[it] } ?: return null
         if (levels[low] > GlanceOptions.number(option(BELOW), 100)) return null
-        return GlanceItem(
-            title = if (on(NAMED)) host.string(R.string.glance_life_buds_level, names[low], levels[low]) else java.text.NumberFormat.getPercentInstance().format(levels[low] / 100.0),
-            icon = host.icon(R.drawable.ic_glance_headphones),
-        )
+        return item(names[low], levels[low])
     }
+
+    override fun example(): GlanceItem? = item(host.string(R.string.scene_devices_sample_buds), minOf(72, GlanceOptions.number(option(BELOW), 100)))
+
+    private fun item(name: String, level: Int) = GlanceItem(
+        title = if (on(NAMED)) host.string(R.string.glance_life_buds_level, name, level) else java.text.NumberFormat.getPercentInstance().format(level / 100.0),
+        icon = host.icon(R.drawable.ic_glance_headphones),
+    )
 
     private companion object {
         const val BELOW = "below"

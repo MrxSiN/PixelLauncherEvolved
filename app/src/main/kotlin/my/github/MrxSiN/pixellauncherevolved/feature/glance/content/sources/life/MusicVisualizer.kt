@@ -129,6 +129,12 @@ object MusicVisualizer {
         }
     }
 
+    /** Main thread: fills the visualizer frame of a music card shown in Settings; a [demo] moves by itself, without any sound read. */
+    fun fill(card: View, demo: Boolean) {
+        val frame = find(card, R.id.glance_music_viz) as? ViewGroup ?: return
+        if (frame.visibility == View.VISIBLE && frame.childCount == 0) frame.addView(VisualizerView(frame.context, demo), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
     private var announced = false
 
     /** The frame last found under each At a Glance view (weakly). */
@@ -255,7 +261,7 @@ object MusicVisualizer {
  * with rounded, springy shapes. Frames run only while it is on screen and the levels move; nothing
  * is allocated per frame.
  */
-class VisualizerView(context: Context) : View(context) {
+class VisualizerView(context: Context, private val demo: Boolean = false) : View(context) {
 
     private val bands = VisualizerWire.BANDS
     private val shown = FloatArray(bands)
@@ -307,18 +313,18 @@ class VisualizerView(context: Context) : View(context) {
         super.onVisibilityAggregated(isVisible)
         if (isVisible && isAttachedToWindow && !linked) {
             linked = true
-            MusicVisualizer.acquire(context)
+            if (!demo) MusicVisualizer.acquire(context)
             postInvalidateOnAnimation()
         } else if (!isVisible && linked) {
             linked = false
-            MusicVisualizer.release()
+            if (!demo) MusicVisualizer.release()
         }
     }
 
     override fun onDetachedFromWindow() {
         if (linked) {
             linked = false
-            MusicVisualizer.release()
+            if (!demo) MusicVisualizer.release()
         }
         super.onDetachedFromWindow()
     }
@@ -330,8 +336,14 @@ class VisualizerView(context: Context) : View(context) {
         lastFrame = now
         val reduced = !android.animation.ValueAnimator.areAnimatorsEnabled()
         presence = if (reduced) 1f else minOf(1f, presence + dt / ARRIVE_MS)
-        val levels = MusicVisualizer.levels
+        val levels = if (demo) null else MusicVisualizer.levels
         var moving = presence < 1f
+        if (demo) {
+            // A made-up beat: two slow waves running through the bands, still when animations are off.
+            val at = if (reduced) 0f else now % DEMO_MS / DEMO_MS.toFloat() * TWO_PI
+            for (i in 0 until bands) shown[i] = 0.5f + 0.28f * kotlin.math.sin(at * 3 + i * 0.9f) + 0.2f * kotlin.math.sin(at * 7 - i * 1.7f)
+            moving = moving || !reduced
+        }
         if (levels != null) {
             val sequence = levels.getInt(VisualizerWire.SEQUENCE)
             if (sequence != lastSequence) {
@@ -628,6 +640,7 @@ class VisualizerView(context: Context) : View(context) {
         const val RISE = 0.55f
         const val FALL = 0.14f
         const val STALE_MS = 400L
+        const val DEMO_MS = 6_000L
         const val IDLE_MS = 300L
         const val IDLE_GAP_MS = 100L
         const val FRAME_MS = 16f

@@ -18,6 +18,11 @@
   charger, current, temperature), choose how times and dates are written or type your own format, and more:
   a daily limit for screen time, your own greetings, words that hide a calendar event, a break after the focus
   timer, litres instead of glasses, a train or a van for the trip. They are on each card's page.
+- **At a Glance: a new page for every card and extra.** The card itself stays at the top over your wallpaper and
+  plays each change as you make it; a card with nothing to show right now, or switched off, plays an example.
+  Under it are pictures of the styles to pick from, tiles for what it shows, sliders with their usual stops (tap
+  the number to type one), text written in place and a calendar leaf that flips to your date. **Reset this card**
+  can be undone. The page opens as every other settings page does.
 - **At a Glance plugins**: Tasker, MacroDroid, Home Assistant or any app that can send an intent can fill the
   first eight of those cards. Only those with your key, or that you allow, are shown; the steps are in
   At a Glance > Plugins and `docs/GLANCE_PLUGINS.md`.
@@ -131,6 +136,7 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **Free storage's options no longer close Settings.** Opening them crashed on a text with a percent sign.
 - **Widget stacks: a swiped stack could snap back to the widget it had.** After the home screen was
   built again (dark mode turning on or off, for one), a widget not yet shown could not be placed on the page.
 - **Switching drawer categories dropped frames** when apps are renamed. The new names are now sorted

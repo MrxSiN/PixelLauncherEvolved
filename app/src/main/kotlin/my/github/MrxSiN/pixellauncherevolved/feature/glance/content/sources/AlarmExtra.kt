@@ -36,7 +36,7 @@ class AlarmExtra : GlanceSource("alarm", Kind.EXTRA, R.string.glance_source_alar
                 GlanceOption.Choice("6", R.string.glance_option_alarm_6),
                 GlanceOption.Choice("24", R.string.glance_option_alarm_24),
             ),
-            R.plurals.glance_unit_hours_before,
+            R.plurals.glance_unit_hours_before, number = 12,
         ),
         GlanceFormats.time(),
         GlanceOption(
@@ -98,13 +98,17 @@ class AlarmExtra : GlanceSource("alarm", Kind.EXTRA, R.string.glance_source_alar
     private fun at(now: Long): GlanceItem? {
         val next = manager?.nextAlarmClock ?: return null
         if (next.showIntent == null || kotlin.math.abs(next.triggerTime - now) > window) return null
-        return GlanceItem(
-            title = if (option(SHOW) == LEFT) left(((next.triggerTime - now).coerceAtLeast(0L) + MINUTE - 1) / MINUTE) else GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), next.triggerTime),
-            icon = host.icon(R.drawable.ic_glance_alarm),
-            tap = next.showIntent,
-            feature = "FEATURE_UPCOMING_ALARM",
-        )
+        return item(next.triggerTime, now, next.showIntent)
     }
+
+    override fun example(): GlanceItem? = System.currentTimeMillis().let { item(it + 45 * MINUTE, it, null) }
+
+    private fun item(rings: Long, now: Long, tap: android.app.PendingIntent?) = GlanceItem(
+        title = if (option(SHOW) == LEFT) left(((rings - now).coerceAtLeast(0L) + MINUTE - 1) / MINUTE) else GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), rings),
+        icon = host.icon(R.drawable.ic_glance_alarm),
+        tap = tap,
+        feature = "FEATURE_UPCOMING_ALARM",
+    )
 
     private fun left(minutes: Long): String =
         if (minutes >= 60) host.string(R.string.glance_more_wellbeing_hm, (minutes / 60).toInt(), (minutes % 60).toInt()) else host.string(R.string.glance_more_wellbeing_m, minutes.toInt())

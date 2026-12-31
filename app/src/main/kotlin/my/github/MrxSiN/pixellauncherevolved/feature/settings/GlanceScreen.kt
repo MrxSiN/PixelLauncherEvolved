@@ -33,7 +33,8 @@ import my.github.MrxSiN.pixellauncherevolved.settings.SettingsStore
 
 /** What the At a Glance screen and its sheets need: a themed activity context and this module's strings. */
 internal class GlanceUi(val context: Context, val resources: Resources, val modulePackage: String, val logger: Logger) {
-    fun string(@StringRes id: Int, vararg args: Any): String = resources.getString(id, *args)
+    /** Formatted only with [args]: a plain text ("At 10% free or less") may hold a percent sign. */
+    fun string(@StringRes id: Int, vararg args: Any): String = if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
 
     fun drawable(id: Int): Drawable? = runCatching { resources.getDrawable(id, context.theme) }.getOrNull()
 }
@@ -43,7 +44,7 @@ internal class GlanceUi(val context: Context, val resources: Resources, val modu
  *
  * - a live, swipeable preview at the top, with **Live** and **Try** ([GlancePreviewView]);
  * - **Cards** and **Extras**: the ones switched on, as tiles two to a row, each with its icon and a
- *   short state ("On", "Charging"). A tap opens its own sheet ([GlanceSourceDialog]): its switch,
+ *   short state ("On", "Charging"). A tap opens its customization page ([GlanceStudio]): its switch,
  *   when it shows and its options; switched off there, the tile leaves. Touch and hold a tile to drag
  *   it into place ([DragGrid]). Cards hold one more tile, **Pixel's At a Glance**, the launcher's own
  *   pages, to drag among them. **Add** beside each heading opens the rest in a sheet ([GlanceAddSheet]);
@@ -319,7 +320,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             updateCalendarNote(animate)
         }
 
-        val open = { GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) } }
+        val open = { GlanceSourceDialog.open(ui, source) { refresh(animate = true) } }
         tile = GlanceTile(context, icon, ui.string(source.titleRes), open)
         tile.tuneIcon(ui.drawable(R.drawable.ic_glance_tune), ui.string(R.string.glance_tile_settings, ui.string(source.titleRes)))
         tile.setOnClickListener { open() }
@@ -477,7 +478,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
     private fun switchOn(source: GlanceSource): Boolean {
         val allowed = source.permission?.let { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } ?: true
         if (!allowed) {
-            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { rebuild(source.kind) }
+            GlanceSourceDialog.open(ui, source) { rebuild(source.kind) }
             return false
         }
         // Last among those shown, wherever an earlier order put it.

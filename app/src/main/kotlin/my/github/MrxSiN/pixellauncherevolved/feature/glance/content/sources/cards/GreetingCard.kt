@@ -33,7 +33,6 @@ class GreetingCard : GlanceSource("greeting", Kind.CARD, R.string.glance_card_gr
         GlanceOptions.toggle(DATE, R.string.glance_option_greeting_date),
     ) + PERIODS.map { (name, title, words) -> GlanceOption(name, title, GlanceOption.Type.TEXT, words) }
 
-    @Volatile private var name = ""
 
     private val changed = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = reschedule()
@@ -42,12 +41,10 @@ class GreetingCard : GlanceSource("greeting", Kind.CARD, R.string.glance_card_gr
     private val recheck = Runnable { reschedule() }
 
     override fun onOptionsChanged() {
-        name = option(GlanceOptions.NAME).orEmpty().trim()
         host.changed()
     }
 
     override fun start() {
-        name = option(GlanceOptions.NAME).orEmpty().trim()
         val filter = IntentFilter(Intent.ACTION_TIME_CHANGED).apply { addAction(Intent.ACTION_TIMEZONE_CHANGED) }
         host.context.registerReceiver(changed, filter, Context.RECEIVER_NOT_EXPORTED)
         reschedule()
@@ -71,11 +68,15 @@ class GreetingCard : GlanceSource("greeting", Kind.CARD, R.string.glance_card_gr
     /** Demo: the greeting for the moment's time of day. */
     override fun preview(moment: GlanceMoment): GlanceItem = greeting(moment.minuteOfDay)
 
+    /** The greeting of the time of day whose words are being written. */
+    override fun exampleOf(name: String): GlanceItem? =
+        PERIODS.indexOfFirst { it.first == name }.takeIf { it >= 0 }?.let { period -> greeting((0 until 24).first { GlanceCardTimes.greetingPeriod(it) == period } * 60) }
+
     private fun greeting(minute: Int): GlanceItem {
         val period = GlanceCardTimes.greetingPeriod(minute / 60)
         val (own, _, words) = PERIODS[period]
         val greeting = option(own)?.trim()?.takeIf { it.isNotEmpty() } ?: host.string(words)
-        val who = name
+        val who = option(GlanceOptions.NAME).orEmpty().trim()
         return GlanceItem(
             title = if (who.isEmpty()) greeting else host.string(R.string.glance_option_greeting_named, greeting, who),
             subtitle = if (on(DATE)) DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd"), System.currentTimeMillis()) else null,

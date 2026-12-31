@@ -62,6 +62,16 @@ abstract class GlanceSource(
      */
     open fun preview(moment: GlanceMoment): GlanceItem? = content()
 
+    /**
+     * What the customization page shows while there is nothing real: made-up content through the same
+     * options, read as they are now, so each change can be seen. Main thread; [host] is set, but the
+     * source may be switched off, so nothing [start] prepares may be needed. Null when only real content will do.
+     */
+    open fun example(): GlanceItem? = content()
+
+    /** An example showing what option [name] changes, when what shows now would not; null when it does. */
+    open fun exampleOf(name: String): GlanceItem? = null
+
     /** Main thread: one of the `glance_option_` values changed. Cache what is needed in `@Volatile` fields. */
     open fun onOptionsChanged() {}
 
@@ -135,5 +145,6 @@ interface GlanceHost {
     /** One of this module's drawables as an Icon the launcher can draw. */
     fun icon(drawable: Int): Icon = Icon.createWithResource(modulePackage, drawable)
 
-    fun string(@StringRes id: Int, vararg args: Any): String = resources?.getString(id, *args).orEmpty()
+    /** Formatted only with [args]: a plain text may hold a percent sign. */
+    fun string(@StringRes id: Int, vararg args: Any): String = (if (args.isEmpty()) resources?.getString(id) else resources?.getString(id, *args)).orEmpty()
 }

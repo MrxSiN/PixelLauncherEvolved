@@ -2316,10 +2316,21 @@
    "host_classes": [],
    "host_members": [],
    "hooks": 0,
-   "threads": 0,
+   "threads": 1,
    "root": false,
    "binder": [],
-   "preferences": true
+   "preferences": false
+  },
+  "feature/settings/GlanceStudioControls.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
   },
   "feature/settings/HomeScreenRows.kt": {
    "host_classes": [],

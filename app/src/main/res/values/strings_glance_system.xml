@@ -19,7 +19,7 @@
     <string name="glance_system_charged_to_limit">Charged to limit</string>
     <string name="glance_system_adaptive">Adaptive Charging</string>
     <string name="glance_system_held">On hold to protect battery</string>
-    <string name="glance_system_recalibrating">Past 80%% to recalibrate</string>
+    <string name="glance_system_recalibrating">Past 80% to recalibrate</string>
     <string name="glance_system_state_percent">%1$s · %2$d%%</string>
     <string name="glance_system_full_by">Full by ~%1$s</string>
     <string name="glance_system_done_by">Done by ~%1$s</string>

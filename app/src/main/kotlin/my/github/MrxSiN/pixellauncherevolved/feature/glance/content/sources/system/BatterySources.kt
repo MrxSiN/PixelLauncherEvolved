@@ -177,6 +177,21 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
         return content() ?: card(host.string(R.string.glance_system_charging), SystemMeter.level.coerceAtLeast(0), null, emptyList())
     }
 
+    override fun example(): GlanceItem? {
+        readOptions()
+        val readings = listOfNotNull(
+            watts(18_200).takeIf { NOW in shown },
+            host.string(R.string.glance_system_power_peak, watts(27_000)).takeIf { PEAK in shown },
+            host.string(R.string.glance_system_power_charger, watts(30_000)).takeIf { CHARGER in shown },
+            host.string(R.string.glance_system_ma, 4_300).takeIf { CURRENT in shown },
+            String.format(Locale.getDefault(), "%.2f V", 4.21f).takeIf { CURRENT in shown },
+            celsius(312).takeIf { TEMPERATURE in shown },
+            host.string(R.string.glance_system_session, 22, 35).takeIf { SESSION in shown },
+        )
+        val by = if (FULL_BY in shown) host.string(R.string.glance_system_full_by, clock(System.currentTimeMillis() + 50 * 60_000L)) else null
+        return card(host.string(R.string.glance_system_charging), 64, by, readings)
+    }
+
     /** What the battery and the charger read now, as short as a pill. */
     private fun readings(): List<String> {
         val m = SystemMeter
@@ -247,7 +262,22 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
             CHARGER -> charger()
             else -> power()
         } ?: return null
-        return GlanceItem(title = title, icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
+        return item(title)
+    }
+
+    private fun item(title: String) = GlanceItem(title = title, icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
+
+    override fun example(): GlanceItem? {
+        readOptions()
+        return item(
+            when (show) {
+                MILLIAMPS -> host.string(R.string.glance_system_ma, 4_300)
+                FULL_BY -> host.string(R.string.glance_system_full_by_short, clock(System.currentTimeMillis() + 50 * 60_000L))
+                PEAK -> host.string(R.string.glance_system_power_peak, watts(27_000))
+                CHARGER -> host.string(R.string.glance_system_power_charger, watts(30_000))
+                else -> watts(EXAMPLE_MILLIWATTS)
+            },
+        )
     }
 
     /** Demo: shown while the moment is charging; with no reading for real, "Charging" stands in for the number. */
@@ -257,6 +287,7 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
     }
 
     private companion object {
+        const val EXAMPLE_MILLIWATTS = 18_200
         const val SHOW = "show"
         const val DECIMALS = "decimals"
         const val PEAK = "peak"

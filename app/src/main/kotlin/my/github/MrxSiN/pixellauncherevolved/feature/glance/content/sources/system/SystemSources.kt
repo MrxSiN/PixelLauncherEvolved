@@ -33,7 +33,7 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
                 GlanceOption.Choice("43", R.string.glance_option_heat_43),
                 GlanceOption.Choice("45", R.string.glance_option_heat_45),
             ),
-            R.plurals.glance_unit_celsius,
+            R.plurals.glance_unit_celsius, number = 40,
         ),
         GlanceOption(
             UNIT, R.string.glance_option_weather_unit, GlanceOption.Type.CHOICE, R.string.glance_option_weather_celsius,
@@ -75,7 +75,15 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
     override fun compose(): GlanceItem? {
         val tenths = SystemMeter.tenths
         val heat = SystemLogic.heat(thermal, tenths, threshold)
-        if (heat == SystemLogic.HEAT_NONE) return null
+        return if (heat == SystemLogic.HEAT_NONE) null else item(heat, tenths)
+    }
+
+    override fun example(): GlanceItem? {
+        readOptions()
+        return item(SystemLogic.HEAT_WARM, threshold * 10 + 6)
+    }
+
+    private fun item(heat: Int, tenths: Int): GlanceItem {
         return GlanceItem(
             title = host.string(if (heat == SystemLogic.HEAT_HOT) R.string.glance_system_hot else R.string.glance_system_warm),
             subtitle = tenths.takeIf { it != SystemLogic.UNKNOWN && reading }?.let {
@@ -119,7 +127,7 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
                 GlanceOption.Choice("20", R.string.glance_option_storage_20),
                 GlanceOption.Choice("100", R.string.glance_option_storage_always),
             ),
-            R.plurals.glance_unit_percent_below,
+            R.plurals.glance_unit_percent_below, number = 10,
         ),
         GlanceOption(
             SHOW, R.string.glance_option_storage_show, GlanceOption.Type.CHOICE, R.string.glance_option_storage_free,
@@ -158,7 +166,15 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
 
     override fun compose(): GlanceItem? {
         val bytes = free
-        if (!SystemLogic.storageShows(bytes, total, below)) return null
+        return if (SystemLogic.storageShows(bytes, total, below)) item(bytes, total) else null
+    }
+
+    override fun example(): GlanceItem? {
+        readOptions()
+        return item(18_000_000_000L, 256_000_000_000L)
+    }
+
+    private fun item(bytes: Long, total: Long): GlanceItem {
         return GlanceItem(
             title = when (show) {
                 PERCENT -> host.string(R.string.glance_system_storage_free, java.text.NumberFormat.getPercentInstance().format(bytes * 100 / total / 100.0))
@@ -236,7 +252,7 @@ class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance
         GlanceOption(
             AFTER, R.string.glance_option_connectivity_after, GlanceOption.Type.CHOICE, R.string.glance_option_connectivity_5,
             listOf(GlanceOption.Choice("30", R.string.glance_option_connectivity_30), GlanceOption.Choice("60", R.string.glance_option_connectivity_60)),
-            R.plurals.glance_unit_seconds,
+            R.plurals.glance_unit_seconds, number = 5,
         ),
         GlanceOptions.toggle(NETWORK, R.string.glance_option_connectivity_network),
     )
@@ -257,6 +273,8 @@ class ConnectivityCard : GlanceSource("connectivity", Kind.CARD, R.string.glance
         val problem = shown.takeIf { it != SystemLogic.PROBLEM_NONE } ?: SystemLogic.PROBLEM_NO_INTERNET
         return item(problem, moment.has(GlanceWhen.WIFI) || (!moment.has(GlanceWhen.MOBILE) && wifi))
     }
+
+    override fun example(): GlanceItem? = item(SystemLogic.PROBLEM_NO_INTERNET, true)
 
     private fun item(problem: Int, onWifi: Boolean) = GlanceItem(
         title = host.string(if (problem == SystemLogic.PROBLEM_SIGN_IN) R.string.glance_system_sign_in else R.string.glance_system_no_internet),

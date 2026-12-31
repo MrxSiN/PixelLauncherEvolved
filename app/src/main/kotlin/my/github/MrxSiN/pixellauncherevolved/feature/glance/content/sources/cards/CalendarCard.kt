@@ -65,7 +65,7 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
                 GlanceOption.Choice("60", R.string.glance_option_lead_60),
                 GlanceOption.Choice("120", R.string.glance_option_lead_120),
             ),
-            R.plurals.glance_unit_minutes_before,
+            R.plurals.glance_unit_minutes_before, number = 15,
         ),
         GlanceFormats.time(),
         GlanceOptions.toggle(COUNTDOWN, R.string.glance_option_calendar_countdown),
@@ -181,33 +181,43 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
 
     private fun at(now: Long): GlanceItem? {
         val loaded = events ?: return null
-        val zone = TimeZone.getDefault()
         val skip = option(SKIP).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
         for (i in loaded.starts.indices) {
             val start = loaded.starts[i]
             val end = loaded.ends[i]
             if (!GlanceCardTimes.shows(start, end, now, lead)) continue
             if (skip.any { loaded.titles[i].contains(it, ignoreCase = true) }) continue
-            val format = option(GlanceFormats.FORMAT)
-            val from = GlanceFormats.clock(host.context, format, start)
-            val place = loaded.places.getOrNull(i)?.takeIf { it.isNotBlank() && on(PLACE) }
-            val page = GlanceFormats.write("LLL", start).orEmpty().replace(' ', '\u00A0').uppercase(Locale.getDefault()) + " " + GlanceFormats.write("d", start)
-            val title = loaded.titles[i].ifBlank { host.string(R.string.glance_card_calendar_untitled) }
-            val minutes = GlanceCardTimes.countdown(start, now)
-            return GlanceItem(
-                title = if (minutes > 0 && on(COUNTDOWN)) host.string(R.string.glance_card_calendar_in_minutes, shorten(title), minutes) else title,
-                subtitle = listOfNotNull(
-                    if (on(END)) subtitle(from, GlanceFormats.clock(host.context, format, end), start, end, now, zone) else from, place,
-                ).joinToString(" · "),
-                icon = host.icon(R.drawable.ic_glance_card_calendar),
-                tapIntent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, loaded.ids[i]))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                // Left out while Pixel's own calendar card shows, as the torch card is.
-                feature = "FEATURE_CALENDAR",
-                scene = GlanceScene(Art.LEAF, glyph = page),
+            return item(
+                loaded.titles[i].ifBlank { host.string(R.string.glance_card_calendar_untitled) }, loaded.places.getOrNull(i), start, end, now,
+                Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, loaded.ids[i])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
         return null
+    }
+
+    override fun example(): GlanceItem? {
+        val now = System.currentTimeMillis()
+        val start = now + 12 * GlanceCardTimes.MINUTE
+        return item(host.string(R.string.studio_sample_event), host.string(R.string.studio_sample_place), start, start + 60 * GlanceCardTimes.MINUTE, now, null)
+    }
+
+    private fun item(title: String, at: String?, start: Long, end: Long, now: Long, tap: Intent?): GlanceItem {
+        val format = option(GlanceFormats.FORMAT)
+        val from = GlanceFormats.clock(host.context, format, start)
+        val place = at?.takeIf { it.isNotBlank() && on(PLACE) }
+        val page = GlanceFormats.write("LLL", start).orEmpty().replace(' ', '\u00A0').uppercase(Locale.getDefault()) + " " + GlanceFormats.write("d", start)
+        val minutes = GlanceCardTimes.countdown(start, now)
+        return GlanceItem(
+            title = if (minutes > 0 && on(COUNTDOWN)) host.string(R.string.glance_card_calendar_in_minutes, shorten(title), minutes) else title,
+            subtitle = listOfNotNull(
+                if (on(END)) subtitle(from, GlanceFormats.clock(host.context, format, end), start, end, now, TimeZone.getDefault()) else from, place,
+            ).joinToString(" · "),
+            icon = host.icon(R.drawable.ic_glance_card_calendar),
+            tapIntent = tap,
+            // Left out while Pixel's own calendar card shows, as the torch card is.
+            feature = "FEATURE_CALENDAR",
+            scene = GlanceScene(Art.LEAF, glyph = page),
+        )
     }
 
     private fun shorten(title: String): String = if (title.length <= TITLE_LENGTH) title else title.substring(0, TITLE_LENGTH - 1) + "…"

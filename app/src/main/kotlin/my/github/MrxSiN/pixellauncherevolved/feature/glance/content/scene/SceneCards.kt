@@ -46,7 +46,7 @@ internal class SmartHomeCard : SceneSource(
         GlanceOption(ENTITIES, R.string.scene_home_entities, GlanceOption.Type.LINES, R.string.scene_home_entities_hint),
         GlanceOption(
             EVERY, R.string.scene_home_every, GlanceOption.Type.CHOICE, R.string.scene_home_every_1,
-            listOf(GlanceOption.Choice("5", R.string.scene_home_every_5), GlanceOption.Choice("15", R.string.scene_home_every_15)), R.plurals.glance_unit_minutes,
+            listOf(GlanceOption.Choice("5", R.string.scene_home_every_5), GlanceOption.Choice("15", R.string.scene_home_every_15)), R.plurals.glance_unit_minutes, number = 1,
         ),
     )
 
@@ -110,7 +110,7 @@ internal class StepsCard : SceneSource(
         GlanceOption(
             GOAL, R.string.scene_steps_goal, GlanceOption.Type.CHOICE, R.string.scene_steps_goal_10000,
             listOf(GlanceOption.Choice("6000", R.string.scene_steps_goal_6000), GlanceOption.Choice("8000", R.string.scene_steps_goal_8000)),
-            R.plurals.scene_steps,
+            R.plurals.scene_steps, number = 10000,
         ),
         GlanceOption(
             UNIT, R.string.scene_steps_unit, GlanceOption.Type.CHOICE, R.string.scene_steps_unit_auto,
@@ -297,7 +297,7 @@ internal class DevicesCard : SceneSource(
         GlanceOptions.toggle(OTHERS, R.string.scene_devices_show_others),
         GlanceOption(
             BELOW, R.string.glance_option_battery_title, GlanceOption.Type.CHOICE, R.string.glance_option_battery_always,
-            listOf(GlanceOption.Choice("50", R.string.glance_option_battery_50), GlanceOption.Choice("20", R.string.glance_option_battery_20)), R.plurals.glance_unit_percent_below,
+            listOf(GlanceOption.Choice("50", R.string.glance_option_battery_50), GlanceOption.Choice("20", R.string.glance_option_battery_20)), R.plurals.glance_unit_percent_below, number = 100,
         ),
     )
 
@@ -366,7 +366,7 @@ internal class RatesCard : SceneSource(
         GlanceOption(PAIR, R.string.scene_rates_pair, GlanceOption.Type.TEXT, R.string.scene_rates_pair_hint),
         GlanceOption(
             AMOUNT, R.string.scene_rates_amount, GlanceOption.Type.CHOICE, R.string.scene_rates_amount_1,
-            listOf(GlanceOption.Choice("100", R.string.scene_rates_amount_100), GlanceOption.Choice("1000", R.string.scene_rates_amount_1000)), R.plurals.scene_rates_amount_of,
+            listOf(GlanceOption.Choice("100", R.string.scene_rates_amount_100), GlanceOption.Choice("1000", R.string.scene_rates_amount_1000)), R.plurals.scene_rates_amount_of, number = 1,
         ),
         GlanceOptions.toggle(CHANGE, R.string.scene_rates_show_change),
     )
@@ -426,7 +426,7 @@ internal class FocusCard : SceneSource(
     override val options = listOf(
         GlanceOption(
             LENGTH, R.string.scene_focus_length, GlanceOption.Type.CHOICE, R.string.scene_focus_25,
-            listOf(GlanceOption.Choice("15", R.string.scene_focus_15), GlanceOption.Choice("50", R.string.scene_focus_50)), R.plurals.glance_unit_minutes,
+            listOf(GlanceOption.Choice("15", R.string.scene_focus_15), GlanceOption.Choice("50", R.string.scene_focus_50)), R.plurals.glance_unit_minutes, number = 25,
         ),
         GlanceOption(
             REST, R.string.scene_focus_rest, GlanceOption.Type.CHOICE, R.string.scene_focus_rest_none,
@@ -496,7 +496,7 @@ internal class WaterCard : SceneSource(
     override val options = listOf(
         GlanceOption(
             GOAL, R.string.scene_water_goal, GlanceOption.Type.CHOICE, R.string.scene_water_8,
-            listOf(GlanceOption.Choice("6", R.string.scene_water_6), GlanceOption.Choice("10", R.string.scene_water_10)), R.plurals.scene_water_glasses,
+            listOf(GlanceOption.Choice("6", R.string.scene_water_6), GlanceOption.Choice("10", R.string.scene_water_10)), R.plurals.scene_water_glasses, number = 8,
         ),
         GlanceOption(
             GLASS, R.string.scene_water_glass, GlanceOption.Type.CHOICE, R.string.scene_water_count,

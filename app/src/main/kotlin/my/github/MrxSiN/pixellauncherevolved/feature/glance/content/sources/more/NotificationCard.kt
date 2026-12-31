@@ -50,7 +50,6 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
 
     override fun start() {
         only = words()
-        hideText = option(TEXT) == HIDDEN
         apps = NotificationPick.apps(option(APPS))
         val handlerThread = HandlerThread("ple-glance-notifications").apply { start() }
         thread = handlerThread
@@ -68,12 +67,8 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
         shown = null
     }
 
-    /** Whether the card leaves the message text out, showing only who or what it is from. */
-    @Volatile private var hideText = false
-
     override fun onOptionsChanged() {
         only = words()
-        hideText = option(TEXT) == HIDDEN
         shown = null
         apps = NotificationPick.apps(option(APPS))
         schedule()
@@ -114,17 +109,18 @@ class NotificationCard : GlanceSource("notifications", Kind.CARD, R.string.glanc
         val n = sbn.notification
         val extras = n.extras
         val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.takeIf { it.isNotEmpty() } ?: return null
-        return GlanceItem(
-            title = title,
-            subtitle = if (hideText) null else extras.getCharSequence(Notification.EXTRA_TEXT)?.takeIf { it.isNotEmpty() },
-            icon = n.smallIcon,
-            tap = n.contentIntent,
-            scene = GlanceScene(
-                Art.BUBBLE,
-                caption = if (on(APP)) host.context.packageManager.let { pm -> runCatching { pm.getApplicationInfo(sbn.packageName, 0).loadLabel(pm).toString() }.getOrNull() } else null,
-            ),
-        )
+        return item(
+            title, extras.getCharSequence(Notification.EXTRA_TEXT)?.takeIf { it.isNotEmpty() },
+            if (on(APP)) host.context.packageManager.let { pm -> runCatching { pm.getApplicationInfo(sbn.packageName, 0).loadLabel(pm).toString() }.getOrNull() } else null,
+        ).copy(icon = n.smallIcon, tap = n.contentIntent)
     }
+
+    override fun example(): GlanceItem? = item(
+        host.string(R.string.studio_sample_person), host.string(R.string.studio_sample_message), if (on(APP)) host.string(R.string.studio_sample_app) else null,
+    ).copy(icon = host.icon(R.drawable.ic_glance_notification))
+
+    private fun item(title: CharSequence, text: CharSequence?, app: String?) =
+        GlanceItem(title = title, subtitle = text.takeIf { option(TEXT) != HIDDEN }, scene = GlanceScene(Art.BUBBLE, caption = app))
 
     companion object {
         const val APPS = "apps"

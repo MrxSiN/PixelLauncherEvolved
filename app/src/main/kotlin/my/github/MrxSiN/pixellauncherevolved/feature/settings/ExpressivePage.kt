@@ -62,6 +62,7 @@ class ExpressivePage(private val context: Context) {
     private var content: View? = null
     private var onClose: () -> Unit = {}
     private var backLabel: CharSequence? = null
+    private var header: View? = null
 
     fun title(text: CharSequence) = apply { title = text }
 
@@ -71,6 +72,9 @@ class ExpressivePage(private val context: Context) {
     fun backLabel(text: CharSequence) = apply { backLabel = text }
 
     fun content(view: View) = apply { content = view }
+
+    /** Stays in place under the title while the content scrolls below it, where a Settings screen holds the page and is tall enough. */
+    fun header(view: View) = apply { header = view }
 
     /** Runs once, however the screen is left. */
     fun onClose(action: () -> Unit) = apply { onClose = action }
@@ -101,8 +105,10 @@ class ExpressivePage(private val context: Context) {
             return PageHandle { dialog.dismiss() }
         }
         list.visibility = View.GONE
+        val pinned = header.takeIf { context.resources.configuration.screenHeightDp >= PINNED_FROM_DP }
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            if (pinned == null) header?.let(::addView)
             description?.let { text ->
                 addView(TextView(context).apply {
                     this.text = text
@@ -116,15 +122,30 @@ class ExpressivePage(private val context: Context) {
             }
             content?.let { addView(it) }
         }
-        val scroll = ScrollView(context).apply {
+        val scroll = PageScroll(context).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
             // The title bar collapses as the page scrolls, as it does over rows.
             isNestedScrollingEnabled = true
             // Top and bottom as the rows' list has them (insets); the sides are the page's own, as
             // every page here lays out its own margins, the same as in a window of its own.
-            setPadding(0, list.paddingTop, 0, list.paddingBottom + dp(24f))
+            setPadding(0, if (pinned == null) list.paddingTop else 0, 0, list.paddingBottom + dp(24f))
             addView(column)
+            if (pinned != null) {
+                isVerticalFadingEdgeEnabled = true
+                setFadingEdgeLength(dp(24f))
+            }
+            // A text field on the page brings the keyboard up over its lower part.
+            val rest = paddingBottom
+            setOnApplyWindowInsetsListener { view, insets ->
+                val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
+                view.setPadding(0, view.paddingTop, 0, maxOf(rest, keyboard + dp(24f)))
+                if (keyboard > 0) post { showField(this) }
+                insets
+            }
+            column.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) post { showField(this) }
+            }
             // Part of this view starts under the screen's bottom edge until the title bar collapses,
             // and only a scroll collapses it. Content that fits would never scroll, leaving its last
             // rows out of reach: a little more than fits always lets a drag collapse the bar.
@@ -136,7 +157,13 @@ class ExpressivePage(private val context: Context) {
                 if (column.minimumHeight != fit) column.post { column.minimumHeight = fit }
             }
         }
-        holder.addView(scroll, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val page = if (pinned == null) scroll else LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, list.paddingTop, 0, 0)
+            addView(pinned)
+            addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        holder.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         PageHost.onLeave(screen, onClose)
         return PageHandle { screen.finish() }
     }
@@ -168,10 +195,25 @@ class ExpressivePage(private val context: Context) {
         return dialog
     }
 
+    /** Rows fade out under a pinned header, and only there. */
+    private class PageScroll(context: Context) : ScrollView(context) {
+        override fun getBottomFadingEdgeStrength() = 0f
+    }
+
+    /** Scrolls the field being written in, with the card around it, above the keyboard: a ScrollView does not count its padding. */
+    private fun showField(scroll: ScrollView) {
+        val field = scroll.findFocus() as? android.widget.EditText ?: return
+        val keyboard = scroll.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+        val place = IntArray(2).also(field::getLocationInWindow)
+        val hidden = place[1] + field.height + dp(24f) - (scroll.rootView.height - keyboard)
+        if (hidden > 0) scroll.smoothScrollBy(0, hidden)
+    }
+
     private fun screen(motion: PageMotion): View {
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(topBar(motion))
+            header?.let(::addView)
             description?.let { text ->
                 addView(TextView(context).apply {
                     this.text = text
@@ -376,6 +418,9 @@ class ExpressivePage(private val context: Context) {
         const val PAGE_FADE_FROM = 0.5f
         const val UNDER_FADE_TO = 0.6f
         const val ENTER_MS = 350L
+
+        /** The least screen height a header is pinned on; on a lower one (a phone on its side) it scrolls. */
+        const val PINNED_FROM_DP = 600
         const val EXIT_MS = 350L
         const val SETTLE_MS = 350L
 

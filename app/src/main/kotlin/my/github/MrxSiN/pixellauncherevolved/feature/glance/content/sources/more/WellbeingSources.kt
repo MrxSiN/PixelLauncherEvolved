@@ -195,10 +195,15 @@ class WellbeingCard : WellbeingSource(
         GlanceOption(
             LIMIT, R.string.glance_option_wellbeing_limit, GlanceOption.Type.CHOICE, R.string.glance_option_wellbeing_4h,
             listOf(GlanceOption.Choice("120", R.string.glance_option_wellbeing_2h), GlanceOption.Choice("360", R.string.glance_option_wellbeing_6h)),
-            R.plurals.glance_unit_minutes,
+            R.plurals.glance_unit_minutes, number = 240,
         ),
         GlanceOptions.toggle(LEFT, R.string.glance_option_wellbeing_left),
         GlanceOptions.toggle(APPS, R.string.glance_option_wellbeing_apps),
+    )
+
+    override fun example(): GlanceItem? = compose(
+        160 * GlanceCardTimes.MINUTE,
+        listOf(R.string.studio_sample_videos to 85L, R.string.studio_sample_app to 40L, R.string.studio_sample_maps to 15L).map { (name, minutes) -> host.string(name) to minutes * GlanceCardTimes.MINUTE },
     )
 
     override fun compose(total: Long, apps: List<Pair<String, Long>>): GlanceItem {
@@ -234,6 +239,8 @@ class WellbeingTimeExtra : WellbeingSource(
             R.plurals.glance_unit_minutes,
         ),
     )
+
+    override fun example(): GlanceItem? = compose((GlanceOptions.number(option(FROM), 0) + 35) * GlanceCardTimes.MINUTE, emptyList())
 
     override fun compose(total: Long, apps: List<Pair<String, Long>>): GlanceItem? =
         if (total < GlanceOptions.number(option(FROM), 0) * GlanceCardTimes.MINUTE) null

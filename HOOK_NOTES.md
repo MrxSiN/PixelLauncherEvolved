@@ -3868,3 +3868,18 @@ own picture. MEASURED: 6 swipes across cards, 1535 frames, 1 janky (0.07%), 95th
 NOT RUN: Weather, Air quality and Rates with real data (AdGuard, as above); the torch, calendar event, no internet, Now
 Playing and live update cards on screen; a real Bluetooth device's class; the Settings page after two refusals; light
 wallpaper; right-to-left; TalkBack; Pixel 11 Pro.
+
+Customization pages (same day, same phone): `GlanceStudio` opens through `PageHost`, so the page and its transition
+are the launcher's own Settings screen; no new hook. `GlancePreview.of` hands it one card's item: the real one, else
+`GlanceSource.example()`, made-up content through the same options. An option that would not show now (the night
+greeting in the evening) gives its own example (`exampleOf`). The preview is pinned over the scrolling rows on screens
+of 600 dp and taller. `ScrollView` leaves its bottom padding out when it reveals a field, so the page scrolls the field
+over the keyboard itself (`ExpressivePage.showField`). `Resources.getString(id, *emptyArray)` still formats: a plain
+text with a percent sign threw `MissingFormatArgumentException` (Free storage); `string()` formats only with arguments.
+
+EXECUTED: the page of all 47 cards and extras opened, each with a preview; the slider, a step, Reset and Undo; text, a
+list and a token (never shown again, cleared); the date, app, calendar and widget pickers; a card switched off there
+leaving the list; the page transition recorded. MEASURED: 4 opens and closes, 1621
+frames, 12 janky (0.74%), 95th percentile 8 ms.
+NOT RUN: a low screen (the preview scrolls there); light theme; right-to-left; TalkBack; animations off; Pixel 11 Pro.
+Known: turning the phone on its side closes a module page back to the home screen, as before.

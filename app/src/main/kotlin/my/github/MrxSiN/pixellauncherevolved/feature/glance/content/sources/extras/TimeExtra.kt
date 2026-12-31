@@ -59,6 +59,8 @@ class TimeExtra : GlanceSource("time", Kind.EXTRA, R.string.glance_extra_time_ti
     }
 
     /** Demo: the time the moment names. */
+    override fun example(): GlanceItem? = item(clock(System.currentTimeMillis()))
+
     override fun preview(moment: GlanceMoment): GlanceItem = item(clock(moment.millis()))
 
     private fun clock(at: Long) = GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), at)

@@ -78,6 +78,8 @@ class DateCard : GlanceSource("date", Kind.CARD, R.string.glance_card_date_title
 
     override fun content(): GlanceItem? = item
 
+    override fun example(): GlanceItem? = build(System.currentTimeMillis())
+
     private fun build(now: Long): GlanceItem {
         val locale = Locale.getDefault()
         val today = Calendar.getInstance(locale).apply { timeInMillis = now }

@@ -26,6 +26,8 @@ class GlanceOption(
     @param:PluralsRes val customRes: Int = 0,
     /** A [Type.TOGGLE]'s default. */
     val on: Boolean = true,
+    /** The number the default stands for, with a [customRes]; 0 when it is none ("Never"). */
+    val number: Int = 0,
 ) {
     /**
      * [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored

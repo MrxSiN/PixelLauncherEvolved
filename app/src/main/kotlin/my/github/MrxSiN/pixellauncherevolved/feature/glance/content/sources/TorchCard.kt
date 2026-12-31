@@ -97,8 +97,11 @@ class TorchCard : GlanceSource("torch", Kind.CARD, R.string.glance_source_torch_
         host.main.removeCallbacks(off)
     }
 
-    override fun content(): GlanceItem? {
-        if (!lit) return null
+    override fun content(): GlanceItem? = if (lit) item(since) else null
+
+    override fun example(): GlanceItem? = item(System.currentTimeMillis())
+
+    private fun item(since: Long): GlanceItem {
         return GlanceItem(
             title = host.string(R.string.glance_source_torch_on),
             subtitle = host.string(R.string.glance_source_torch_tap_off),

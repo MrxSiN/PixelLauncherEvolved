@@ -55,16 +55,21 @@ class DateExtra : GlanceSource("date_short", Kind.EXTRA, R.string.glance_extra_d
     private fun refresh() {
         host.main.removeCallbacks(midnight)
         val now = System.currentTimeMillis()
-        val shown = GlanceFormats.write(option(GlanceFormats.FORMAT), now) ?: DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"), Date(now)).toString()
+        val shown = written(now)
         host.main.postAtTime(midnight, SystemClock.uptimeMillis() + (GlanceExtraLogic.nextMidnight(now, ZoneId.systemDefault()) - now))
         if (shown == text) return
         text = shown
         host.changed()
     }
 
-    override fun content(): GlanceItem? {
-        val shown = text
-        if (shown.isEmpty()) return null
+    private fun written(now: Long) =
+        GlanceFormats.write(option(GlanceFormats.FORMAT), now) ?: DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd"), Date(now)).toString()
+
+    override fun content(): GlanceItem? = text.takeIf { it.isNotEmpty() }?.let(::item)
+
+    override fun example(): GlanceItem? = item(written(System.currentTimeMillis()))
+
+    private fun item(shown: String): GlanceItem {
         return GlanceItem(
             title = shown,
             icon = host.icon(R.drawable.ic_glance_extra_date),

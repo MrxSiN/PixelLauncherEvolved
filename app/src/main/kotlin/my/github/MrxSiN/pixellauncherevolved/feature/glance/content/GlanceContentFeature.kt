@@ -164,6 +164,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
         GlancePreview.simulator = ::preview
         GlancePreview.reader = conditions::moment
+        GlancePreview.looker = ::look
         main.post { sync() }
         preferences.registerOnSharedPreferenceChangeListener(this)
         context.logger.info("At a Glance content ready")
@@ -320,6 +321,20 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             }.onFailure { host.logger.warn("At a Glance source ${source.id} failed in the preview", it) }
         }
         return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
+    }
+
+    /** [source] alone as it is now: its content while it has some, else an example, else its name. Main thread. */
+    private fun look(source: GlanceSource, editing: String?): GlancePreview.Look {
+        val on = source.id in running
+        // A source switched off has no host yet; [sync] sets this same one when it starts.
+        if (!on) source.host = host
+        val asked = editing?.let(source::exampleOf)
+        val real = if (on && asked == null) source.content() else null
+        val item = asked ?: real
+            ?: runCatching { source.example() }.onFailure { host.logger.warn("At a Glance source ${source.id} has no example", it) }.getOrNull()
+            ?: GlanceItem(title = host.string(source.titleRes), subtitle = host.string(source.descriptionRes))
+        val card = source.kind == GlanceSource.Kind.CARD
+        return GlancePreview.Look(item, if (card) targets.sample(source.targetId, scenes.draw(source, item, source.id + SAMPLE)) else null, real != null)
     }
 
     /** After [owner] took [list] (on any thread): its changes animate in on the main thread ([GlanceMotion]). */

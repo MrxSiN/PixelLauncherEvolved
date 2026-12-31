@@ -99,12 +99,7 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
                 if (start > now && start <= now + DAY_MILLIS) { found = start; name = events.titles[i]; break }
             }
         }
-        val time = if (found == 0L) "" else GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), found)
-        val shown = when (option(SHOW)) {
-            TITLE -> name.ifBlank { time }
-            BOTH -> "$time $name".trim()
-            else -> time
-        }
+        val shown = if (found == 0L) "" else said(found, name)
         val at = if (found == 0L) GlanceExtraLogic.nextMidnight(now, ZoneId.systemDefault()) else found
         handler.postAtTime(query, SystemClock.uptimeMillis() + (at - now))
         if (found == begin && shown == text) return
@@ -113,9 +108,21 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
         host.changed()
     }
 
-    override fun content(): GlanceItem? {
-        val shown = text
-        if (shown.isEmpty()) return null
+    private fun said(start: Long, name: String): String {
+        val time = GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), start)
+        return when (option(SHOW)) {
+            TITLE -> name.ifBlank { time }
+            BOTH -> "$time $name".trim()
+            else -> time
+        }
+    }
+
+    override fun content(): GlanceItem? = text.takeIf { it.isNotEmpty() }?.let { item(it, begin) }
+
+    override fun example(): GlanceItem? =
+        (System.currentTimeMillis() + 45 * 60_000L).let { item(said(it, host.string(R.string.studio_sample_event)), it) }
+
+    private fun item(shown: String, begin: Long): GlanceItem {
         return GlanceItem(
             title = shown,
             icon = host.icon(R.drawable.ic_glance_extra_date),

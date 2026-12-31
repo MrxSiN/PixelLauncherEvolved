@@ -103,6 +103,8 @@ internal abstract class SceneSource(
 
     override fun preview(moment: GlanceMoment): GlanceItem? = content() ?: item(sample())
 
+    override fun example(): GlanceItem? = item(sample())
+
     // ---- Life ---------------------------------------------------------------------------------
 
     private val taps = object : BroadcastReceiver() {

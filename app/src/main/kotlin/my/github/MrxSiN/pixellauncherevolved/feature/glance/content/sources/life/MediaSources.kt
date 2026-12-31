@@ -61,7 +61,8 @@ object MediaWatch {
         /** Elapsed realtime it last stopped playing; 0 while playing. */
         val pausedAt: Long,
         val open: PendingIntent?,
-        val controller: MediaController,
+        /** Null only in an example. */
+        val controller: MediaController?,
         /** [metadataChanges] when [art] was read; a later metadata change reads it again (a placeholder cover, then the real one). */
         val artRead: Int,
     )
@@ -254,6 +255,12 @@ abstract class MediaSource(id: String, kind: Kind, title: Int, description: Int)
 
     protected abstract fun build(track: MediaWatch.Track): GlanceItem?
 
+    /** The last song, else a made-up one. */
+    protected fun exampleTrack(): MediaWatch.Track = MediaWatch.track ?: MediaWatch.Track(
+        host.string(R.string.studio_sample_song), host.string(R.string.studio_sample_artist), host.string(R.string.studio_sample_player), host.modulePackage,
+        art = null, playing = true, pausedAt = 0L, open = null, controller = null, artRead = 0,
+    )
+
     override fun onStart() {
         MediaWatch.acquire(host.context, host.logger, host.main, changed)
         changed()
@@ -406,6 +413,12 @@ class NowPlayingCard : MediaSource("now_playing", Kind.CARD, R.string.glance_lif
         return if (track.playing) card(track, track.app, playing = true, play = null, visualizer = style.takeIf { shown }) else null
     }
 
+    override fun example(): GlanceItem? {
+        val style = option(VISUALIZER) ?: MusicVisualizer.BARS
+        MusicVisualizer.style = style
+        return exampleTrack().let { card(it, it.app, playing = true, play = null, visualizer = style.takeIf { it != MusicVisualizer.OFF }) }
+    }
+
     override fun onStop() {
         host.main.post { MusicVisualizer.want(false, host.logger, host.main) }
         super.onStop()
@@ -432,6 +445,8 @@ class MusicExtra : MediaSource("music", Kind.EXTRA, R.string.glance_life_music_t
     )
 
     override fun build(track: MediaWatch.Track): GlanceItem? = if (track.playing) item(track) else null
+
+    override fun example(): GlanceItem? = item(exampleTrack())
 
     private fun said(track: MediaWatch.Track): String = when (option(SHOW)) {
         ARTIST -> track.artist ?: track.title
@@ -465,7 +480,7 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
         GlanceOption(
             FOR, R.string.glance_option_resume_for, GlanceOption.Type.CHOICE, R.string.glance_option_resume_15,
             listOf(GlanceOption.Choice("5", R.string.glance_option_resume_5), GlanceOption.Choice("60", R.string.glance_option_resume_60)),
-            R.plurals.glance_unit_minutes,
+            R.plurals.glance_unit_minutes, number = 15,
         ),
     ) + cardOptions
 
@@ -482,11 +497,14 @@ class ResumeCard : MediaSource("resume", Kind.CARD, R.string.glance_life_resume_
 
     override fun onStart() {
         val context = host.context
-        val action = context.packageName + ACTION_SUFFIX
-        context.registerReceiver(play, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
-        tap = PendingIntent.getBroadcast(context, 1, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+        context.registerReceiver(play, IntentFilter(context.packageName + ACTION_SUFFIX), Context.RECEIVER_NOT_EXPORTED)
+        tap = playAgain()
         super.onStart()
     }
+
+    private fun playAgain() = host.context.packageName.let { PendingIntent.getBroadcast(host.context, 1, Intent(it + ACTION_SUFFIX).setPackage(it), PendingIntent.FLAG_IMMUTABLE) }
+
+    override fun example(): GlanceItem? = exampleTrack().let { card(it, caption(it), playing = false, play = playAgain()) }
 
     override fun onStop() {
         super.onStop()
@@ -554,14 +572,17 @@ class AmbientMusicCard : FeedSource("ambient_music", Kind.CARD, R.string.glance_
     override fun pick(list: Array<StatusBarNotification>): GlanceItem? {
         val sbn = list.filter { it.notification.channelId?.contains(CHANNEL_MARK, ignoreCase = true) == true }.maxByOrNull { it.postTime } ?: return null
         val title = text(sbn, Notification.EXTRA_TITLE) ?: return null
-        return GlanceItem(
-            title = title,
-            subtitle = text(sbn, Notification.EXTRA_TEXT)?.takeIf { on(ARTIST) } ?: host.string(R.string.glance_life_ambient_heard),
-            icon = sbn.notification.smallIcon ?: host.icon(R.drawable.ic_glance_music),
-            tap = sbn.notification.contentIntent,
-            scene = GlanceScene(Art.VINYL, icon = host.icon(R.drawable.ic_glance_music)),
-        )
+        return item(title, text(sbn, Notification.EXTRA_TEXT)).copy(icon = sbn.notification.smallIcon ?: host.icon(R.drawable.ic_glance_music), tap = sbn.notification.contentIntent)
     }
+
+    override fun example(): GlanceItem? = item(host.string(R.string.studio_sample_song), host.string(R.string.studio_sample_artist))
+
+    private fun item(title: CharSequence, artist: CharSequence?) = GlanceItem(
+        title = title,
+        subtitle = artist?.takeIf { on(ARTIST) } ?: host.string(R.string.glance_life_ambient_heard),
+        icon = host.icon(R.drawable.ic_glance_music),
+        scene = GlanceScene(Art.VINYL, icon = host.icon(R.drawable.ic_glance_music)),
+    )
 
     private companion object {
         const val ARTIST = "artist"
@@ -592,14 +613,20 @@ class LiveActivityCard : FeedSource("live", Kind.CARD, R.string.glance_life_live
         val title = text(sbn, Notification.EXTRA_TITLE) ?: n.shortCriticalText ?: return null
         val extras = n.extras
         val max = extras?.getInt(Notification.EXTRA_PROGRESS_MAX) ?: 0
-        val percent = if (max > 0 && on(PROGRESS)) (extras!!.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100) else -1
+        val percent = if (max > 0) (extras!!.getInt(Notification.EXTRA_PROGRESS) * 100L / max).toInt().coerceIn(0, 100) else -1
+        return item(title, text(sbn, Notification.EXTRA_TEXT), percent).copy(icon = n.smallIcon, tap = n.contentIntent)
+    }
+
+    override fun example(): GlanceItem? =
+        item(host.string(R.string.studio_sample_ride), host.string(R.string.studio_sample_ride_text), 70).copy(icon = host.icon(R.drawable.ic_glance_directions))
+
+    private fun item(title: CharSequence, text: CharSequence?, done: Int): GlanceItem {
+        val percent = if (on(PROGRESS)) done else -1
         val progress = if (percent >= 0) host.string(R.string.glance_life_live_progress, percent) else null
-        val body = text(sbn, Notification.EXTRA_TEXT)?.toString()?.takeIf { on(TEXT) }
+        val body = text?.toString()?.takeIf { on(TEXT) }
         return GlanceItem(
             title = title,
             subtitle = listOfNotNull(body, progress).joinToString(" · ").ifEmpty { null },
-            icon = n.smallIcon,
-            tap = n.contentIntent,
             live = true,
             scene = GlanceScene(Art.COOKIE, if (percent >= 0) Strip.WAVE else Strip.NONE, progress = percent / 100f, lobes = 9),
         )

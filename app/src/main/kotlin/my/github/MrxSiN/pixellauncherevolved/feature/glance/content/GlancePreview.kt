@@ -37,6 +37,16 @@ object GlancePreview {
     /** The phone's state now, as far as the content feature watches it; null before it is installed. */
     fun now(): GlanceMoment? = reader?.let { read -> runCatching { read() }.getOrNull() }
 
+    /** One source on its own, for its customization page: [target] is its card, null for an extra; [real] is false for an example. */
+    internal class Look(val item: GlanceItem, val target: android.app.smartspace.SmartspaceTarget?, val real: Boolean)
+
+    /** Set by the content feature. */
+    @Volatile
+    internal var looker: ((GlanceSource, String?) -> Look)? = null
+
+    /** What [source] shows now, or an example of it, whatever its "When to show" says; [editing] is the option last changed; null when nothing can draw it. Main thread. */
+    internal fun of(source: GlanceSource, editing: String?): Look? = looker?.let { look -> runCatching { look(source, editing) }.getOrNull() }
+
     private val listeners = CopyOnWriteArrayList<Runnable>()
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private val notify = Runnable { for (listener in listeners) listener.run() }
