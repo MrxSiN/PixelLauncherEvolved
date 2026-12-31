@@ -1112,3 +1112,27 @@ entries 1–6 together as one candidate, not one change at a time.
   | lowest mean brightness of the preview during it (at rest 27.8 to 28.4) | 23.5 | 27.7 |
   | Now playing preview, two style changes and back | not measured | 0 blinks |
 - **Not measured:** main thread CPU, allocations, Pixel 11 Pro.
+
+## 61. When to show: less work per change and per open - ACCEPTED (measured)
+
+- **Found:** temporary timers, release builds, Pixel 8 Pro, CP4A.261205.008.B2. Any flip of a condition in use built every
+  card again, also when no card came or went; each of the phone's switches was read when one was used; the picker built about
+  40 tiles before its first frame, 25 of them below the dialog's edge, and read Mode icons from other apps' packages on the main thread.
+- **Change:** a condition refreshes At a Glance only when it lets another card show or hides one (a bit per source, one clock
+  read for all rules); only the switches in use are read; an unchanged list no longer allocates in `GlanceMotion.handed`; the
+  picker builds what is in sight, then a section per frame; its icons are read on a worker as the page opens, Mode icons with
+  the Modes; a grid's colours are read once; the Modes' names and icons are kept in one write.
+- **Measured (main thread CPU, one run of six opens each):**
+  | | before | after |
+  |---|---|---|
+  | picker built before its first frame, first open | 15.7 ms | 9.1 ms |
+  | same, median of six | 9.5 ms | 6.6 ms |
+  | Mode tiles, median | 6.9 ms | 3.5 ms |
+  | late frames, 30 opens with a scroll down and up (2 blocks of 15 each, alternating) | 91 (3.0 an open) | 71 (2.4 an open) |
+  | card refreshes over 4 screen-ons, two cards with a rule | 12 | 8 |
+  The three sections left for later cost 5.6 to 9.0 ms more, spread over three frames: the first frame is sooner, the total is about the same.
+- **Not improved:** one refresh (about 1 to 2 ms), first `sync()` (10.4 and 12.0 ms, one start each), 95th percentile frame time.
+- **Size:** DEX +2,000 bytes before the dark theme fix; APK the same size, inside the alignment.
+- **Fixed on the way:** the dark theme condition could follow the theme before last: its broadcast can arrive before the
+  launcher's configuration has changed. It now hears the configuration itself; 4 of 4 changes each way were right.
+- **Not measured:** the switches' read after the change (one call in place of six), allocations, battery, Pixel 11 Pro.

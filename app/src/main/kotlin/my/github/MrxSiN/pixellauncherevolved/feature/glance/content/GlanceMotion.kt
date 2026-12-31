@@ -58,17 +58,17 @@ internal object GlanceMotion {
         }
         val before = seen.put(owner, Seen(ids, looks))
         if (!ValueAnimator.areAnimatorsEnabled()) return
+        // Nothing to move, unless a music card may be built anew ([RESTART_MS]).
+        if (before != null && before.ids.contentEquals(ids) && before.looks.contentEquals(looks)) {
+            val last = music[owner]
+            if (last == null || android.os.SystemClock.uptimeMillis() - last.at >= RESTART_MS) return
+        }
         // What the changed pages say, which is how they are found again among the pager's views.
         val came = HashSet<String>()
         val changed = HashSet<String>()
         if (before != null) for (i in 0 until n) {
             val at = before.ids.indexOf(ids[i])
             if (at < 0) words(targets[i], came) else if (before.looks[at] != looks[i]) words(targets[i], changed)
-        }
-        // Nothing to move, unless a music card may be built anew ([RESTART_MS]).
-        if (before != null && before.ids.contentEquals(ids) && before.looks.contentEquals(looks)) {
-            val last = music[owner]
-            if (last == null || android.os.SystemClock.uptimeMillis() - last.at >= RESTART_MS) return
         }
         // A music card is told apart by its own text, below; the first list a view gets is not a change.
         val observer = owner.viewTreeObserver

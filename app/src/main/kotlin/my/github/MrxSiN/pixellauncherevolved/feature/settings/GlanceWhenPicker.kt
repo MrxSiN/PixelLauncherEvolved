@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -13,6 +14,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.AsyncTask
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.text.TextUtils
@@ -60,6 +62,10 @@ internal class GlanceWhenCard(private val ui: GlanceUi, stored: String?, private
     private val pile = LinearLayout(context)
     private val words = TextView(context)
 
+    /** The picker's icons, read off the main thread and held so the resources keep them, for its first open. */
+    @Volatile
+    private var icons: List<Drawable?> = emptyList()
+
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -84,6 +90,7 @@ internal class GlanceWhenCard(private val ui: GlanceUi, stored: String?, private
         setOnClickListener { open() }
         GlanceMotion.pressable(this, 0.97f)
         draw(animate = false)
+        AsyncTask.execute { icons = GlanceWhen.values.map { ui.drawable(WhenLook.icon(it)) } }
     }
 
     private fun open() {
@@ -158,7 +165,7 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
     private val day = DayWave(ui) { toggle(it) }
     private val custom = CustomTimeRow(ui, onEdit = ::editCustom, onClear = { replaceCustom(null) })
     private val week = DayPair(ui) { toggle(it) }
-    private val states = StateGrid(ui, needs = true) { toggle(it) }
+    private val states = StateGrid(ui, inPicker = true) { toggle(it) }
     private val match = GlanceButtonGroup(
         context, listOf(ui.string(R.string.glance_when_any), ui.string(R.string.glance_when_all)), if (all) 1 else 0,
     ) { index ->
@@ -201,24 +208,21 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
         fun gone(prefix: String, listed: List<Pair<String, CharSequence>>) = chosen
             .filter { value -> value.startsWith(prefix) && listed.none { it.first == value } }
             .map { it to GlanceSourceDialog.whenText(ui, it) as CharSequence }
-        val at = states.childCount
-        states.section(R.string.glance_when_group_places, places + gone(GlanceWhen.PLACE_PREFIX, places))
+        states.section(R.string.glance_when_group_places, places + gone(GlanceWhen.PLACE_PREFIX, places), order = PLACES)
 
-        fun modes(listed: List<Pair<String, CharSequence>>) {
-            states.section(R.string.glance_when_group_modes, listed + gone(GlanceWhen.MODE_PREFIX, listed), at = at)
-            states.show(chosen, animate = false)
-        }
+        fun modes(listed: List<Pair<String, CharSequence>>, icons: Map<String, Drawable?> = emptyMap()) =
+            states.section(R.string.glance_when_group_modes, listed + gone(GlanceWhen.MODE_PREFIX, listed), order = MODES, icons = icons)
         if (!LauncherSettings.store(context)[Settings.FOCUS_HOME_SCREENS]) return modes(emptyList())
         val source = ProviderFocusSource(context.contentResolver, ui.modulePackage, ui.logger)
-        FocusPagesDialog.readThen(context, source::snapshot) { snapshot ->
-            val names = SharedPreferencesFocusStore(preferences)
-            val listed = snapshot.modes.filter { it.isEnabled }.takeIf { snapshot.isReadable }.orEmpty().map { mode ->
-                // Kept so the sentence can name it, and its shape draw it, without reading the Modes again.
-                if (names.nameOf(mode.id) != mode.name) names.rememberName(mode.id, mode.name)
-                if (names.iconOf(mode.id) != mode.icon) names.rememberIcon(mode.id, mode.icon)
-                GlanceWhen.MODE_PREFIX + mode.id to mode.name as CharSequence
-            }
-            modes(listed)
+        FocusPagesDialog.readThen(context, {
+            val snapshot = source.snapshot()
+            val listed = snapshot.modes.filter { it.isEnabled }.takeIf { snapshot.isReadable }.orEmpty()
+            // Read here as well: they come out of other apps' packages.
+            listed to listed.associate { GlanceWhen.MODE_PREFIX + it.id to WhenLook.modeDrawable(ui, it.icon) }
+        }) { (listed, icons) ->
+            // Kept so the sentence can name it, and its shape draw it, without reading the Modes again.
+            SharedPreferencesFocusStore(preferences).remember(listed)
+            modes(listed.map { GlanceWhen.MODE_PREFIX + it.id to it.name }, icons)
         }
     }
 
@@ -282,29 +286,53 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
         const val SENTENCE_MIN_SP = 12
         const val SENTENCE_MAX_SP = 22
         const val DISABLED_ALPHA = 0.38f
+
+        /** Where these sections stand: after the phone's states. */
+        const val MODES = 100
+        const val PLACES = 101
     }
 }
 
 /**
  * The phone's states ([GlanceWhen.stateValues]) as grids of [WhenTile]s in titled sections; [onToggle]
- * hears each tap and [show] draws what is chosen. [needs] adds what some of them still wait for ([WhenNeeds]).
+ * hears each tap and [show] draws what is chosen. [inPicker] adds what some of them still wait for
+ * ([WhenNeeds]), and leaves the sections that open out of sight, below the dialog's edge, for the frames
+ * after its first, one each.
  */
-internal class StateGrid(private val ui: GlanceUi, needs: Boolean = false, private val onToggle: (String) -> Unit) : LinearLayout(ui.context) {
+internal class StateGrid(private val ui: GlanceUi, private val inPicker: Boolean = false, private val onToggle: (String) -> Unit) : LinearLayout(ui.context) {
 
     private val tiles = LinkedHashMap<String, WhenTile>()
+    private val look = WhenTile.Look(context)
+    private var chosen: Set<String> = emptySet()
 
     init {
         orientation = VERTICAL
-        for ((title, values) in STATES) {
-            val footer = if (needs && title == R.string.glance_when_group_happening) WhenNeeds(ui) else null
-            section(title, values.map { it to ui.string(GlanceSourceDialog.shortLabel(it)) }, footer)
+        var room = if (inPicker) ExpressiveDialog.maxHeight(context) - context.dpOf(ABOVE_DP) else Int.MAX_VALUE
+        var made = 0
+        while (made < STATES.size && room > 0) {
+            room -= context.dpOf(TITLE_DP + ROW_DP * ((STATES[made].second.size + COLUMNS - 1) / COLUMNS))
+            states(made++)
         }
+        if (made < STATES.size) post(object : Runnable {
+            override fun run() {
+                states(made++)
+                if (made < STATES.size) postOnAnimation(this)
+            }
+        })
     }
 
-    /** A titled grid of [values] and their names, put [at]; nothing when there are none. */
-    fun section(title: Int, values: List<Pair<String, CharSequence>>, footer: View? = null, at: Int = childCount) {
+    private fun states(index: Int) {
+        val (title, values) = STATES[index]
+        val footer = if (inPicker && title == R.string.glance_when_group_happening) WhenNeeds(ui) else null
+        section(title, values.map { it to ui.string(GlanceSourceDialog.shortLabel(it)) }, index, footer)
+    }
+
+    /** A titled grid of [values] and their names, before those of a higher [order]; nothing when there are none. */
+    fun section(title: Int, values: List<Pair<String, CharSequence>>, order: Int, footer: View? = null, icons: Map<String, Drawable?> = emptyMap()) {
         if (values.isEmpty()) return
+        val at = (0 until childCount).firstOrNull { getChildAt(it).tag as Int > order } ?: childCount
         addView(LinearLayout(context).apply {
+            tag = order
             orientation = VERTICAL
             addView(TextView(context).apply {
                 text = ui.string(title)
@@ -319,7 +347,8 @@ internal class StateGrid(private val ui: GlanceUi, needs: Boolean = false, priva
                     gravity = Gravity.CENTER_HORIZONTAL
                     weightSum = COLUMNS.toFloat()
                     for ((value, name) in row) {
-                        val tile = WhenTile(ui, value, name)
+                        val tile = WhenTile(ui, value, name, look, icons[value] ?: WhenLook.drawable(ui, value))
+                        tile.set(value in chosen, animate = false)
                         tile.setOnClickListener { onToggle(value) }
                         tiles[value] = tile
                         addView(tile, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -331,6 +360,7 @@ internal class StateGrid(private val ui: GlanceUi, needs: Boolean = false, priva
     }
 
     fun show(chosen: Set<String>, animate: Boolean) {
+        this.chosen = chosen
         for ((value, tile) in tiles) tile.set(value in chosen, animate)
     }
 
@@ -339,6 +369,11 @@ internal class StateGrid(private val ui: GlanceUi, needs: Boolean = false, priva
 
     private companion object {
         const val COLUMNS = 4
+
+        /** The least the picker's part above the grid takes, and a section's title and row: less than drawn builds more at once, never less. */
+        const val ABOVE_DP = 340f
+        const val TITLE_DP = 36f
+        const val ROW_DP = 88f
         const val ENTER_AFTER_MS = 80L
         const val ENTER_STEP_MS = 30L
         const val ENTER_STEPS = 12
@@ -489,12 +524,14 @@ private object WhenLook {
     fun drawable(ui: GlanceUi, value: String?): Drawable? {
         val mode = value?.takeIf { it.startsWith(GlanceWhen.MODE_PREFIX) }?.removePrefix(GlanceWhen.MODE_PREFIX)
             ?: return ui.drawable(icon(value))?.mutate()
-        // The one Settings shows beside it.
-        val name = SharedPreferencesFocusStore(LauncherSettings.preferences(ui.context)).iconOf(mode)
-        return (FocusModeIcons.load(ui.context, name) ?: ui.drawable(R.drawable.ic_when_mode))?.mutate()
+        return modeDrawable(ui, SharedPreferencesFocusStore(LauncherSettings.preferences(ui.context)).iconOf(mode))
     }
 
-    private fun icon(value: String?): Int = when (value) {
+    /** The icon Settings shows beside a Mode, by its [name]. */
+    fun modeDrawable(ui: GlanceUi, name: String?): Drawable? =
+        (FocusModeIcons.load(ui.context, name) ?: ui.drawable(R.drawable.ic_when_mode))?.mutate()
+
+    fun icon(value: String?): Int = when (value) {
         null -> R.drawable.ic_glance_check
         GlanceWhen.MUSIC -> R.drawable.ic_glance_music
         GlanceWhen.HEADPHONES -> R.drawable.ic_glance_headphones
@@ -598,11 +635,17 @@ internal class CookieDrawable(private val lobes: Int, color: Int) : Drawable() {
 }
 
 /** One state of the phone: an icon on a circle that turns into its own shape and fills when chosen. */
-private class WhenTile(ui: GlanceUi, value: String, name: CharSequence) : LinearLayout(ui.context) {
+private class WhenTile(ui: GlanceUi, value: String, name: CharSequence, private val look: Look, drawable: Drawable?) : LinearLayout(ui.context) {
 
-    private val off = ExpressiveRole.SURFACE_BRIGHT.of(context)
-    private val on = ExpressiveRole.PRIMARY.of(context)
-    private val shape = CookieDrawable(WhenLook.lobes(value), off)
+    /** A grid's colours, read once for all its tiles. */
+    class Look(context: Context) {
+        val off = ExpressiveRole.SURFACE_BRIGHT.of(context)
+        val on = ExpressiveRole.PRIMARY.of(context)
+        val inkOff: ColorStateList = ColorStateList.valueOf(ExpressiveRole.ON_SURFACE_VARIANT.of(context))
+        val inkOn: ColorStateList = ColorStateList.valueOf(ExpressiveRole.ON_PRIMARY.of(context))
+    }
+
+    private val shape = CookieDrawable(WhenLook.lobes(value), look.off)
     private val icon = ImageView(context)
     private var running: ValueAnimator? = null
     private var chosen = false
@@ -614,7 +657,7 @@ private class WhenTile(ui: GlanceUi, value: String, name: CharSequence) : Linear
         isFocusable = true
         addView(FrameLayout(context).apply {
             background = shape
-            addView(icon.apply { setImageDrawable(WhenLook.drawable(ui, value)) },
+            addView(icon.apply { setImageDrawable(drawable) },
                 FrameLayout.LayoutParams(context.dpOf(24f), context.dpOf(24f), Gravity.CENTER))
         }, LayoutParams(context.dpOf(60f), context.dpOf(60f)))
         addView(TextView(context).apply {
@@ -641,7 +684,7 @@ private class WhenTile(ui: GlanceUi, value: String, name: CharSequence) : Linear
         running?.cancel()
         paint()
         val amount = if (chosen) 1f else 0f
-        val fill = if (chosen) on else off
+        val fill = if (chosen) look.on else look.off
         if (!animate) {
             shape.amount = amount
             shape.color = fill
@@ -667,7 +710,7 @@ private class WhenTile(ui: GlanceUi, value: String, name: CharSequence) : Linear
     private fun paint() {
         // Read out by TalkBack as selected.
         isSelected = chosen
-        icon.imageTintList = ColorStateList.valueOf((if (chosen) ExpressiveRole.ON_PRIMARY else ExpressiveRole.ON_SURFACE_VARIANT).of(context))
+        icon.imageTintList = if (chosen) look.inkOn else look.inkOff
     }
 
     private companion object {

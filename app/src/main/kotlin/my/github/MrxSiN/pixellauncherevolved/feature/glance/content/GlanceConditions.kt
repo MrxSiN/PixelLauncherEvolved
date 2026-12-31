@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -215,7 +216,15 @@ internal class GlanceConditions(
 
     // ---- The phone's own switches ------------------------------------------------------------
 
-    private val system = receiver { set(SYSTEM, systemBits()) }
+    private val system = receiver { set(SYSTEM, systemBits(wanted)) }
+
+    /** Hears the dark theme with the configuration it came in: the broadcast may arrive before [context]'s own has changed. */
+    private val theme = object : ComponentCallbacks {
+        override fun onConfigurationChanged(configuration: Configuration) = set(DARK, darkBit(configuration))
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = Unit
+    }
 
     private val switches = Watch(SYSTEM, {
         listen(
@@ -224,14 +233,18 @@ internal class GlanceConditions(
             Intent.ACTION_AIRPLANE_MODE_CHANGED,
             NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED,
             AudioManager.RINGER_MODE_CHANGED_ACTION,
-            Intent.ACTION_CONFIGURATION_CHANGED,
         )
-        set(SYSTEM, systemBits())
-    }, { context.unregisterReceiver(system) })
+        context.registerComponentCallbacks(theme)
+        set(SYSTEM, systemBits(wanted))
+    }, {
+        context.unregisterComponentCallbacks(theme)
+        context.unregisterReceiver(system)
+    })
 
-    /** A few Binder calls; only on one of their broadcasts or [update], never per list. Each fails alone. */
-    private fun systemBits(): Int {
-        fun flag(value: String, holds: () -> Boolean) = GlanceWhen.bitIf(runCatching(holds).getOrDefault(false), value)
+    /** A Binder call for each switch in [asked]; only on one of their broadcasts or [update], never per list. Each fails alone. */
+    private fun systemBits(asked: Int): Int {
+        fun flag(value: String, holds: () -> Boolean) =
+            if (asked and GlanceWhen.bit(value) == 0) 0 else GlanceWhen.bitIf(runCatching(holds).getOrDefault(false), value)
         return flag(GlanceWhen.SAVER) { service<PowerManager>().isPowerSaveMode } or
             flag(GlanceWhen.AIRPLANE) { Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0 } or
             flag(GlanceWhen.DND) {
@@ -240,7 +253,7 @@ internal class GlanceConditions(
             } or
             flag(GlanceWhen.SILENT) { service<AudioManager>().ringerMode == AudioManager.RINGER_MODE_SILENT } or
             flag(GlanceWhen.VIBRATE) { service<AudioManager>().ringerMode == AudioManager.RINGER_MODE_VIBRATE } or
-            flag(GlanceWhen.DARK) { context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
+            darkBit(context.resources.configuration)
     }
 
     // ---- Torch -------------------------------------------------------------------------------
@@ -409,8 +422,11 @@ internal class GlanceConditions(
     /** Watches what [values] need and stops watching the rest. */
     fun update(values: Collection<String>) {
         used = values.toSet()
+        val before = wanted
         wanted = used.fold(0) { bits, value -> bits or GlanceWhen.bit(value) }
         for (watch in watches) watch.want(wanted)
+        // Its watcher was on already, reading only what was wanted then.
+        if (before and SYSTEM != 0 && wanted and SYSTEM and before.inv() != 0) set(SYSTEM, systemBits(wanted))
 
         val wantClock = used.any(GlanceWhen::needsClock)
         if (wantClock && !watchingClock) {
@@ -461,7 +477,7 @@ internal class GlanceConditions(
             val manager = service<ConnectivityManager>()
             manager.activeNetwork?.let(manager::getNetworkCapabilities)?.let(::networkBits) ?: OFFLINE
         }
-        read(::systemBits)
+        read { systemBits(SYSTEM) }
         read {
             val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             tenths = battery?.let(::tenthsOf) ?: SystemLogic.UNKNOWN
@@ -483,16 +499,14 @@ internal class GlanceConditions(
         )
     }
 
-    /** [rule] as a whole; null is always. */
-    fun holds(rule: GlanceRule?): Boolean {
-        if (rule == null) return true
-        if (!rule.needsClock) return rule.holds(0, state, modesOn = ModeOverrides.activeModes, placesIn = inside)
-        val now = Calendar.getInstance()
-        return rule.holds(
-            now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), state, now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY,
-            ModeOverrides.activeModes, inside,
-        )
+    /** The minute of the day and the day of the week, packed for [holds]: a Calendar (several objects) read once for many rules. */
+    fun clock(): Int = Calendar.getInstance().let {
+        (it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE)) or (it.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY shl CLOCK_DAY)
     }
+
+    /** [rule] as a whole at [clock], which only counts when the rule [GlanceRule.needsClock]. */
+    fun holds(rule: GlanceRule, clock: Int): Boolean =
+        rule.holds(clock and (1 shl CLOCK_DAY) - 1, state, clock shr CLOCK_DAY, ModeOverrides.activeModes, inside)
 
     /** One [GlanceWhen] value, for a widget stack's rule. */
     fun holds(value: String): Boolean {
@@ -522,6 +536,7 @@ internal class GlanceConditions(
         val CALL = GlanceWhen.bit(GlanceWhen.CALL)
         val HOT = GlanceWhen.bit(GlanceWhen.HOT)
         val OFFLINE = GlanceWhen.bit(GlanceWhen.OFFLINE)
+        val DARK = GlanceWhen.bit(GlanceWhen.DARK)
         val TORCH = GlanceWhen.bit(GlanceWhen.TORCH)
         val ALARM = GlanceWhen.bit(GlanceWhen.ALARM)
         val LOW_STORAGE = GlanceWhen.bit(GlanceWhen.LOW_STORAGE)
@@ -541,6 +556,7 @@ internal class GlanceConditions(
         )
         val NOTIFICATIONS = bitsOf(GlanceWhen.NOTIFICATION, GlanceWhen.NAVIGATION, GlanceWhen.TIMER, GlanceWhen.PROGRESS)
 
+        const val CLOCK_DAY = 11
         const val ALARM_WITHIN_MS = 12 * 60 * 60 * 1000L
         const val EVENT_DEBOUNCE_MS = 250L
         const val NOTIFICATION_GATHER_MS = 500L
@@ -561,6 +577,9 @@ internal class GlanceConditions(
             AudioDeviceInfo.TYPE_BLE_SPEAKER,
             AudioDeviceInfo.TYPE_HEARING_AID,
         )
+
+        fun darkBit(configuration: Configuration): Int =
+            if (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) DARK else 0
 
         fun deviceBits(audio: AudioManager): Int {
             val types = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)

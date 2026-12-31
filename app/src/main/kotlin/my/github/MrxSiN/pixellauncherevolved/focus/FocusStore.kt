@@ -186,8 +186,13 @@ class SharedPreferencesFocusStore(
     /** The icon [modeId] had when it was last listed ([FocusMode.icon]), to draw it without reading the Modes. */
     fun iconOf(modeId: String): String? = preferences.getString(ICON + modeId, null)
 
-    fun rememberIcon(modeId: String, icon: String?) {
-        preferences.edit().putString(ICON + modeId, icon).apply()
+    /** Keeps the name and icon of each of [modes], in one write and only when any is new. */
+    fun remember(modes: List<FocusMode>) {
+        val news = modes.filter { nameOf(it.id) != it.name || iconOf(it.id) != it.icon }
+        if (news.isEmpty()) return
+        val editor = preferences.edit()
+        for (mode in news) editor.putString(NAME + mode.id, mode.name).putString(ICON + mode.id, mode.icon)
+        editor.apply()
     }
 
     override fun withOrdinary(modeId: String): Boolean = preferences.getBoolean(WITH_ORDINARY + modeId, false)
