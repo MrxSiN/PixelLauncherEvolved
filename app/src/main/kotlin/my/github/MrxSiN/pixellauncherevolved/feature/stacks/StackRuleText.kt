@@ -40,26 +40,6 @@ internal class StackRuleText(
             GlanceWhen.VPN -> R.string.widget_stacks_when_vpn
             GlanceWhen.AIRPLANE -> R.string.widget_stacks_when_airplane
             GlanceWhen.DND -> R.string.widget_stacks_when_dnd
-            GlanceWhen.UNPLUGGED -> R.string.widget_stacks_when_unplugged
-            GlanceWhen.FULL -> R.string.widget_stacks_when_full
-            GlanceWhen.WIRELESS -> R.string.widget_stacks_when_wireless_charging
-            GlanceWhen.HALF_BATTERY -> R.string.widget_stacks_when_half_battery
-            GlanceWhen.HOT -> R.string.widget_stacks_when_hot
-            GlanceWhen.BLUETOOTH -> R.string.widget_stacks_when_bluetooth
-            GlanceWhen.CALL -> R.string.widget_stacks_when_call
-            GlanceWhen.SILENT -> R.string.widget_stacks_when_silent
-            GlanceWhen.VIBRATE -> R.string.widget_stacks_when_vibrate
-            GlanceWhen.TORCH -> R.string.widget_stacks_when_torch
-            GlanceWhen.DARK -> R.string.widget_stacks_when_dark
-            GlanceWhen.LOW_STORAGE -> R.string.widget_stacks_when_low_storage
-            GlanceWhen.SIGN_IN -> R.string.widget_stacks_when_sign_in
-            GlanceWhen.ROAMING -> R.string.widget_stacks_when_roaming
-            GlanceWhen.ALARM -> R.string.widget_stacks_when_alarm
-            GlanceWhen.EVENT -> R.string.widget_stacks_when_event
-            GlanceWhen.NOTIFICATION -> R.string.widget_stacks_when_notification
-            GlanceWhen.NAVIGATION -> R.string.widget_stacks_when_navigation
-            GlanceWhen.TIMER -> R.string.widget_stacks_when_timer
-            GlanceWhen.PROGRESS -> R.string.widget_stacks_when_progress
             GlanceWhen.MORNING -> R.string.widget_stacks_when_morning
             GlanceWhen.AFTERNOON -> R.string.widget_stacks_when_afternoon
             GlanceWhen.EVENING -> R.string.widget_stacks_when_evening

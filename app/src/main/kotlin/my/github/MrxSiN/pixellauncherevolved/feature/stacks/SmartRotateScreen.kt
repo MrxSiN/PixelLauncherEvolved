@@ -504,7 +504,7 @@ internal class SmartRotateScreen(private val ui: GlanceUi, private val settings:
         }
 
         val phone = group(R.string.widget_stacks_group_phone)
-        for (value in GlanceWhen.stateValues) phone.value(value, ui.string(GlanceSourceDialog.shortLabel(value)))
+        for (value in StackRules.STATES) phone.value(value, ui.string(GlanceSourceDialog.shortLabel(value)))
 
         val modeChips = group(R.string.widget_stacks_group_modes)
         val known = modes.orEmpty()

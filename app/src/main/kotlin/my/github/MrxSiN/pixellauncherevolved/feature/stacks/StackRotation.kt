@@ -20,6 +20,9 @@ internal object StackRules {
     /** The parts of the day, in [StackGraph.Slot] order from morning. */
     val PARTS = listOf(GlanceWhen.MORNING, GlanceWhen.AFTERNOON, GlanceWhen.EVENING, GlanceWhen.NIGHT)
 
+    /** The states of the phone a widget can come forward for; At a Glance offers more. */
+    val STATES = GlanceWhen.stateValues.let { it.subList(0, it.indexOf(GlanceWhen.DND) + 1) }
+
     private const val RANK_PLACE = 8
     private const val RANK_MODE = 7
     private const val RANK_LISTENING = 6

@@ -1097,3 +1097,18 @@ entries 1–6 together as one candidate, not one change at a time.
 - **After only:** 9 swipes across cards 0 late of 1240 (p95 6 ms); Demo scrolled down and up 0 late of 231 (p95 8 ms).
 - **Size:** release APK 2,050,311 bytes before and after (DEX +2.6 KB, inside the alignment).
 - **Not measured:** allocations, battery, memory before the change, Pixel 11 Pro.
+
+## 60. At a Glance updates in place - ACCEPTED (measured)
+
+- **Found:** screen recordings, Pixel 8 Pro, CP4A.261205.008.B2, release builds, Charging card on. A blink is a frame that
+  differs from both its neighbours while they match each other.
+- **Change:** a card's picture is laid out in the frame it is added; its movement outlives its views; only a page that
+  came or changed animates, without fading; the customization preview swaps in place.
+- **Measured:**
+  | | before | after |
+  |---|---|---|
+  | blank frames on home, Charging card ticking | 3 in 15 s | 0 in 39 s (5 updates seen) |
+  | frames drawn for one option change in the preview | about 45 (over 300 ms, the card fading out and in) | 1 to 3 |
+  | lowest mean brightness of the preview during it (at rest 27.8 to 28.4) | 23.5 | 27.7 |
+  | Now playing preview, two style changes and back | not measured | 0 blinks |
+- **Not measured:** main thread CPU, allocations, Pixel 11 Pro.
