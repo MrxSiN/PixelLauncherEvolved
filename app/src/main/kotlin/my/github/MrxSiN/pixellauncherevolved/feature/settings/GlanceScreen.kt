@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
-import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.View
@@ -33,7 +32,8 @@ import my.github.MrxSiN.pixellauncherevolved.settings.SettingsStore
 
 /** What the At a Glance screen and its sheets need: a themed activity context and this module's strings. */
 internal class GlanceUi(val context: Context, val resources: Resources, val modulePackage: String, val logger: Logger) {
-    fun string(@StringRes id: Int, vararg args: Any): String = resources.getString(id, *args)
+    /** Formatted only with [args]: a plain text ("At 10% free or less") may hold a percent sign. */
+    fun string(@StringRes id: Int, vararg args: Any): String = if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
 
     fun drawable(id: Int): Drawable? = runCatching { resources.getDrawable(id, context.theme) }.getOrNull()
 }
@@ -43,7 +43,7 @@ internal class GlanceUi(val context: Context, val resources: Resources, val modu
  *
  * - a live, swipeable preview at the top, with **Live** and **Try** ([GlancePreviewView]);
  * - **Cards** and **Extras**: the ones switched on, as tiles two to a row, each with its icon and a
- *   short state ("On", "Charging"). A tap opens its own sheet ([GlanceSourceDialog]): its switch,
+ *   short state ("On", "Charging"). A tap opens its customization page ([GlanceStudio]): its switch,
  *   when it shows and its options; switched off there, the tile leaves. Touch and hold a tile to drag
  *   it into place ([DragGrid]). Cards hold one more tile, **Pixel's At a Glance**, the launcher's own
  *   pages, to drag among them. **Add** beside each heading opens the rest in a sheet ([GlanceAddSheet]);
@@ -85,10 +85,13 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                 marginStart = -dp(16f)
                 marginEnd = -dp(16f)
             })
+            addView(preview.controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             calendarNote = buildCalendarNote()
             addView(calendarNote, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
             section(this, GlanceSource.Kind.CARD, R.string.glance_section_cards)
             section(this, GlanceSource.Kind.EXTRA, R.string.glance_section_extras)
+            addView(heading(R.string.glance_section_plugins, null))
+            addView(pluginsCard())
             addView(heading(R.string.glance_section_where, null))
             addView(placementCard())
             addView(resetButton(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -103,6 +106,13 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             .backLabel(ui.string(R.string.app_labels_back))
             .content(column)
             .show()
+        // Back from the permission screens: the note leaves, and the cards read again at once. Health
+        // Connect finishes a grant a moment after its screen closes, so it is looked at once more.
+        column.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+            if (!focused || calendarNote.visibility != View.VISIBLE) return@addOnWindowFocusChangeListener
+            recheckAccess()
+            column.postDelayed(::recheckAccess, LATE_GRANT_MS)
+        }
         enter()
         pinPreview()
     }
@@ -152,6 +162,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                 .message(ui.string(R.string.glance_reset_message))
                 .confirm(ui.string(R.string.glance_reset_confirm)) {
                     GlancePrefs(preferences).replace(my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceChoices())
+                    GlancePrefs(preferences).forgetPrivate()
                     performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
                     rebuild(GlanceSource.Kind.CARD)
                     rebuild(GlanceSource.Kind.EXTRA)
@@ -309,13 +320,48 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             updateCalendarNote(animate)
         }
 
-        val open = { GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { refresh(animate = true) } }
+        val open = { GlanceSourceDialog.open(ui, source) { refresh(animate = true) } }
         tile = GlanceTile(context, icon, ui.string(source.titleRes), open)
         tile.tuneIcon(ui.drawable(R.drawable.ic_glance_tune), ui.string(R.string.glance_tile_settings, ui.string(source.titleRes)))
         tile.setOnClickListener { open() }
         if (!allowed) tile.alpha = UNAVAILABLE
         tile.set(allowed && preferences.getBoolean(key, false), status(allowed && preferences.getBoolean(key, false)), animate = false)
         return tile
+    }
+
+    /** The way into plugins: what they are, on a card in the tertiary colour. */
+    private fun pluginsCard(): View {
+        val ink = ExpressiveRole.ON_TERTIARY_CONTAINER.of(context)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Surface(context, ExpressiveRole.TERTIARY_CONTAINER.of(context), dp(28f).toFloat()).drawable
+            setPadding(dp(16f), dp(18f), dp(20f), dp(18f))
+            isClickable = true
+            isFocusable = true
+            addView(android.widget.FrameLayout(context).apply {
+                background = CookieDrawable(12, ink).apply { amount = 1f }
+                addView(ImageView(context).apply {
+                    setImageDrawable(ui.drawable(R.drawable.ic_scene_plugin)?.mutate())
+                    imageTintList = ColorStateList.valueOf(ExpressiveRole.TERTIARY_CONTAINER.of(context))
+                }, android.widget.FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(dp(52f), dp(52f)).apply { marginEnd = dp(16f) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply {
+                    text = ui.string(R.string.glance_plugins_title)
+                    ExpressiveType.TITLE_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
+                    setTextColor(ink)
+                })
+                addView(TextView(context).apply {
+                    text = ui.string(R.string.glance_plugins_summary)
+                    ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
+                    setTextColor(ink)
+                })
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            setOnClickListener { GlancePluginsSheet(ui, isOn = { id -> preferences.getBoolean(GlanceSources.KEY_PREFIX + id, false) }).show() }
+            GlanceMotion.pressable(this, 0.97f)
+        }
     }
 
     /** "Every home screen": the placement switch, as a card with a short line under its name. */
@@ -373,7 +419,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                     setTextColor(ink)
                 })
                 addView(TextView(context).apply {
-                    text = ui.string(R.string.glance_calendar_note_summary)
+                    calendarNoteText = this
                     ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
                     setTextColor(ink)
                 })
@@ -389,20 +435,33 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
         }
     }
 
+    private lateinit var calendarNoteText: TextView
+
+    /** What was missing when the note was last brought up to date. */
+    private var missing: Set<String> = emptySet()
+
+    private fun recheckAccess() {
+        val before = missing
+        updateCalendarNote(animate = true)
+        val granted = before - missing
+        if (granted.isNotEmpty()) GlanceSources.all.filter { isOn(it) && it.moduleAccess.any(granted::contains) }.forEach { it.onOptionsChanged() }
+    }
+
     private fun updateCalendarNote(animate: Boolean) {
         if (!::calendarNote.isInitialized) return
-        val shown = missingAccess().isNotEmpty()
+        missing = missingAccess()
+        val shown = missing.isNotEmpty()
+        // Which cards still wait, so an answer to one of several shows as progress.
+        val waiting = GlanceSources.all.filter { isOn(it) && it.moduleAccess.any(missing::contains) }.map { ui.string(it.titleRes) }
+        if (shown) calendarNoteText.text = ui.string(R.string.glance_calendar_note_for, android.icu.text.ListFormatter.getInstance().format(waiting))
         if ((calendarNote.visibility == View.VISIBLE) == shown) return
-        if (animate) TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
+        if (animate) TransitionManager.beginDelayedTransition(column, GlanceMotion.reflow())
         calendarNote.visibility = if (shown) View.VISIBLE else View.GONE
     }
 
     /** The module-app permissions that sources switched on need and the module's app does not hold. */
-    private fun missingAccess(): Set<String> = GlanceSources.all.mapNotNullTo(LinkedHashSet()) { source ->
-        source.moduleAccess?.takeIf {
-            isOn(source) && context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED
-        }
-    }
+    private fun missingAccess(): Set<String> = GlanceSources.all.filter(::isOn).flatMapTo(LinkedHashSet()) { it.moduleAccess }
+        .filterTo(LinkedHashSet()) { context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED }
 
     // ---- Add -------------------------------------------------------------------------------
 
@@ -419,7 +478,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
     private fun switchOn(source: GlanceSource): Boolean {
         val allowed = source.permission?.let { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED } ?: true
         if (!allowed) {
-            GlanceSourceDialog.open(ui, source, ui.drawable(iconOf(source.id))) { rebuild(source.kind) }
+            GlanceSourceDialog.open(ui, source) { rebuild(source.kind) }
             return false
         }
         // Last among those shown, wherever an earlier order put it.
@@ -434,7 +493,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
     private fun rebuild(kind: GlanceSource.Kind) {
         val heading = counters[kind]?.parent?.parent as? View ?: return
         val at = column.indexOfChild(heading) + 1
-        TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
+        TransitionManager.beginDelayedTransition(column, GlanceMotion.reflow())
         column.removeViewAt(at)
         column.addView(grid(kind), at)
         count(kind)
@@ -444,6 +503,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
 
     companion object {
         private const val UNAVAILABLE = 0.55f
+        private const val LATE_GRANT_MS = 1_500L
 
         /** Each source's tile icon, by its stable id; a source without one shows the date icon. */
         fun iconOf(id: String): Int = when (id) {
@@ -471,6 +531,19 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             "app_time" -> R.drawable.ic_glance_hourglass
             "note" -> R.drawable.ic_glance_note
             "headphone_battery" -> R.drawable.ic_glance_headphones
+            "smart_home" -> R.drawable.ic_scene_home
+            "steps" -> R.drawable.ic_scene_steps
+            "travel" -> R.drawable.ic_when_airplane
+            "delivery" -> R.drawable.ic_scene_parcel
+            "todo" -> R.drawable.ic_scene_todo
+            "devices" -> R.drawable.ic_scene_devices
+            "rates" -> R.drawable.ic_scene_rates
+            "automation" -> R.drawable.ic_scene_bolt
+            "air" -> R.drawable.ic_scene_air
+            "moon" -> R.drawable.ic_when_night
+            "time_left" -> R.drawable.ic_glance_hourglass
+            "water" -> R.drawable.ic_scene_water
+            "focus" -> R.drawable.ic_scene_focus
             else -> if (id.startsWith("wellbeing")) R.drawable.ic_glance_more_wellbeing else R.drawable.ic_glance_card_date
         }
     }

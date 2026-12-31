@@ -4,6 +4,37 @@
 
 ### Added
 
+- **At a Glance: 13 designed cards** (all off until you switch them on), each with its own moving picture:
+  **Smart home** (your Home Assistant), **Steps** (Health Connect), **Trips** and **Deliveries** (from the
+  notifications of apps you choose), **To-do**, **Devices** (batteries), **Rates** (currencies and coins),
+  **Automation**, **Focus timer**, **Water**, **Air quality**, **Moon** and **Time left**. On To-do, Focus
+  timer and Water a tap on the picture ticks off, starts or adds one. They move for about two seconds as they
+  arrive or change, then rest.
+- **At a Glance: every card has the new design.** Clock, date, greeting, calendar, torch, notifications,
+  screen time, charging, temperature, no internet, countdown, note, directions, new app, app time, weather,
+  birthdays, Now Playing and live updates now have a moving picture of their own beside their text, some with a
+  strip under it: rain through the day, the week, the charging readings.
+- **At a Glance: options for every card and extra.** Switch single readings on and off (charging power, peak,
+  charger, current, temperature), choose how times and dates are written or type your own format, and more:
+  a daily limit for screen time, your own greetings, words that hide a calendar event, a break after the focus
+  timer, litres instead of glasses, a train or a van for the trip. They are on each card's page.
+- **At a Glance: a new page for every card and extra.** The card itself stays at the top over your wallpaper and
+  plays each change as you make it; a card with nothing to show right now, or switched off, plays an example.
+  Under it are pictures of the styles to pick from, tiles for what it shows, sliders with their usual stops (tap
+  the number to type one), text written in place and a calendar leaf that flips to your date. **Reset this card**
+  can be undone. The page opens as every other settings page does.
+- **At a Glance plugins**: Tasker, MacroDroid, Home Assistant or any app that can send an intent can fill the
+  first eight of those cards. Only those with your key, or that you allow, are shown; the steps are in
+  At a Glance > Plugins and `docs/GLANCE_PLUGINS.md`.
+- **At a Glance: a new Demo.** Drag the sun over the day to try a time, or tap the time to set it, and turn the
+  phone's states on as shapes. The chips are gone here too.
+- The module app can now ask for steps, distance and exercise (Health Connect) and for the local network,
+  only when a card that needs them is on. The Home Assistant token and the plugin key are in no backup or preset.
+- **At a Glance: When to show takes any number of conditions**, and says whether **any** or **all** of
+  them have to hold. With all, one of the chosen times is enough. The chips are gone: a new picker
+  draws the day as a hill whose hours fill as you pick them, with the sun standing at now and a custom
+  time along the ridge, and the phone's states as circles that turn into their own shapes. What you chose is
+  written out in words. Choices made before keep working.
 - **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
   now come forward for a time you set, music, headphones, charging, low battery and the other phone
   states, a Mode, or a place. Its new page shows each stack as a deck of cards; tap what is
@@ -29,7 +60,9 @@
   take the free spaces after it, or join the same folder. Cancel or drop on Remove and nothing is
   added. Animations are skipped when animations are off.
 - **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
-  plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
+  plugged in: Charging, Charging wirelessly, Extreme charging (Pixel 11 Pro), Not charging or Charged with the
+  percent; with Pixel's battery protection, Charged to limit, Adaptive Charging, On hold to protect battery,
+  or why it goes past 80%, and the estimate says when the limit is reached. It has a second
   line you choose: power into the battery and Android's full-by estimate, that power alone, its peak
   since plugging in, the most the charger can supply, those three together, current and voltage,
   battery temperature, or what this plug-in added. **Charging speed** puts the power now, its peak,
@@ -95,6 +128,8 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Changed
 
+- **At a Glance starts faster and draws less.** Only the cards you switched on are made when the launcher starts,
+  and a card's picture stops drawing as soon as it has settled.
 - The At a Glance page's access note now covers every source that reads through this module's app
   (calendar, contacts, Bluetooth) and asks only for what is missing.
 - **The At a Glance page shows only what is on.** **Add** beside Cards and Extras (it replaces
@@ -103,6 +138,13 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **At a Glance settings: Demo's controls no longer leave a large empty space.** They faded out where they stood
+  when you scrolled; now they slide under the preview as every other row does. Switching between Live and Demo,
+  and turning cards on or off there, closes the gap while the rows fade instead of afterwards.
+- **At a Glance: Devices follows this phone's battery as it changes**; it could be five minutes behind.
+- **Free storage's options no longer close Settings.** Opening them crashed on a text with a percent sign.
+- **Widget stacks: a swiped stack could snap back to the widget it had.** After the home screen was
+  built again (dark mode turning on or off, for one), a widget not yet shown could not be placed on the page.
 - **Switching drawer categories dropped frames** when apps are renamed. The new names are now sorted
   in once per list, and building the list and laying it out no longer share a frame.
 - **App drawer chips glitched with search.** The chip row added its height to the drawer even while

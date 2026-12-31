@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The designed At a Glance cards: a picture, two or three lines and a strip under them. Built as remote
+    views by SceneDraw; the picture and the strip are drawn by views GlanceScenes adds to the two frames.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glance_scene_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Which card this is, for GlanceScenes; never shown. -->
+    <TextView
+        android:id="@+id/glance_scene_key"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/glance_music_side"
+        android:paddingEnd="@dimen/glance_music_side">
+
+        <FrameLayout
+            android:id="@+id/glance_scene_art"
+            android:layout_width="@dimen/glance_music_art"
+            android:layout_height="@dimen/glance_music_art" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/glance_scene_caption"
+                style="@style/GlanceMusicText"
+                android:alpha="0.85"
+                android:fontFamily="google-sans-text"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/glance_scene_title"
+                style="@style/GlanceMusicText"
+                android:fontFamily="google-sans-medium"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/glance_scene_hand"
+                style="@style/GlanceMusicText"
+                android:fontFamily="cursive"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/glance_scene_detail"
+                style="@style/GlanceMusicText"
+                android:alpha="0.85"
+                android:fontFamily="google-sans-text"
+                android:textSize="15sp" />
+
+            <FrameLayout
+                android:id="@+id/glance_scene_strip"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:layout_marginTop="4dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

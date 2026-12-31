@@ -13,7 +13,7 @@ import android.content.SharedPreferences
 class GlancePrefs(
     private val preferences: SharedPreferences,
     /** Source ids, to tell an option key's id from its name; ids may hold underscores. */
-    private val ids: () -> Collection<String> = { GlanceSources.all.map { it.id } + STOCK },
+    private val ids: () -> Collection<String> = { IDS },
 ) {
 
     fun choices(): GlanceChoices {
@@ -24,7 +24,7 @@ class GlancePrefs(
             if (key.startsWith(GlanceSources.KEY_PREFIX) && value == true) on += key.removePrefix(GlanceSources.KEY_PREFIX)
             if (key.startsWith(GlanceWhen.KEY_PREFIX) && value is String) whens[key.removePrefix(GlanceWhen.KEY_PREFIX)] = value
             if (key.startsWith(GlanceOptions.KEY_PREFIX) && value is String) {
-                GlanceOptions.split(key, ids())?.let { (id, name) -> options.getOrPut(id) { sortedMapOf() }[name] = value }
+                GlanceOptions.split(key, ids())?.takeIf { it.second !in GlanceOptions.SECRETS }?.let { (id, name) -> options.getOrPut(id) { sortedMapOf() }[name] = value }
             }
         }
         return GlanceChoices(on.sorted().toSet(), whens.toSortedMap(), order(), options)
@@ -34,6 +34,7 @@ class GlancePrefs(
     fun replace(choices: GlanceChoices) {
         val editor = preferences.edit()
         for (key in preferences.all.keys) {
+            if (isSecret(key)) continue
             if (key.startsWith(GlanceSources.KEY_PREFIX) || key.startsWith(GlanceWhen.KEY_PREFIX) ||
                 key.startsWith(GlanceOptions.KEY_PREFIX) || key.startsWith(GlanceOptions.SEEN_PREFIX) || key == ORDER
             ) editor.remove(key)
@@ -45,6 +46,15 @@ class GlancePrefs(
         editor.apply()
     }
 
+    private fun isSecret(key: String): Boolean = GlanceOptions.split(key, ids())?.second in GlanceOptions.SECRETS
+
+    /** A reset also forgets what [choices] never carries: tokens, and what cards counted for themselves. */
+    fun forgetPrivate() {
+        val editor = preferences.edit()
+        for (key in preferences.all.keys) if (key.startsWith(GlanceOptions.STATE_PREFIX) || isSecret(key)) editor.remove(key)
+        editor.apply()
+    }
+
     /** Source ids in the order chosen; ids never ordered are not listed. */
     fun order(): List<String> = preferences.getString(ORDER, null).orEmpty().split(',').filter { it.isNotBlank() }
 
@@ -53,6 +63,8 @@ class GlancePrefs(
     }
 
     companion object {
+        private val IDS by lazy { GlanceSources.entries.map { it.id } + STOCK }
+
         const val ORDER = "glance_order"
 
         /** In [ORDER]: where the launcher's own At a Glance pages go among the cards. Never a source id. */

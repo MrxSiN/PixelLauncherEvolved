@@ -3,38 +3,32 @@ package my.github.MrxSiN.pixellauncherevolved.feature.settings
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.smartspace.SmartspaceTarget
-import android.app.smartspace.uitemplatedata.BaseTemplateData
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.format.DateFormat
-import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 import my.github.MrxSiN.pixellauncherevolved.R
-import my.github.MrxSiN.pixellauncherevolved.feature.focus.recordedWallpaper
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlancePreview
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceTargets
@@ -57,17 +51,21 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.context) {
 
     private val context = ui.context
-    private val backdrop = context.resources.displayMetrics.let { metrics ->
-        Backdrop(recordedWallpaper(), ExpressiveRole.SURFACE_CONTAINER_HIGHEST.of(context), android.util.Size(metrics.widthPixels, metrics.heightPixels))
-    }
+    private val drawn = GlancePages(ui)
+    private val backdrop = GlancePages.Backdrop(context)
     private val panel = FrameLayout(context)
     private val pager = Pager()
     private val dots = LinearLayout(context)
     private val badge = TextView(context)
     private val pulse = View(context)
     private val tryPanel = LinearLayout(context)
-    private val timeChips = LinkedHashMap<String?, GlanceChip>()
-    private val stateChips = LinkedHashMap<String, GlanceChip>()
+    private val time = TextView(context)
+    private val now = TextView(context)
+    private val day = DayWave(ui, onScrub = { pick(it, move = false) }) { part -> GlanceMoment.minuteOf(part)?.let { pick(it, move = true) } }
+    private val states = StateGrid(ui) { toggleState(it) }
+
+    /** The phone states Demo tries. */
+    private val tried = LinkedHashSet<String>()
 
     private var pages: List<SmartspaceTarget> = emptyList()
     private var signature = ""
@@ -75,13 +73,14 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
     /** [signature] without live cards' ticking text ([GlanceTargets.live]): a change only there redraws unanimated. */
     private var shape = ""
     private var moment: GlanceMoment? = null
-    private var period: String? = null
 
-    /** A time picked in Demo with "Pick a time…", in minutes of the day; -1 when none. */
+    /** The time Demo tries, in minutes of the day; -1 is now. */
     private var picked = -1
-    private lateinit var group: View
     private var pinned = false
     private var pulsing: ValueAnimator? = null
+
+    /** Live and Demo, and Demo's controls: a row of the page of their own, right after this view. */
+    val controls = LinearLayout(context).apply { orientation = VERTICAL }
 
     private val update = Runnable { read(animate = true) }
 
@@ -95,7 +94,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         val column = LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(dp(24f), dp(44f), dp(24f), dp(20f))
-            addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, pageHeight()))
+            addView(pager, LayoutParams(LayoutParams.MATCH_PARENT, drawn.height))
             addView(dots, LayoutParams(LayoutParams.WRAP_CONTENT, dp(12f)).apply { topMargin = dp(6f) })
         }
         panel.addView(column)
@@ -105,13 +104,13 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        group = GlanceButtonGroup(context, listOf(ui.string(R.string.glance_preview_live), ui.string(R.string.glance_preview_try)), 0) { index ->
+        val group = GlanceButtonGroup(context, listOf(ui.string(R.string.glance_preview_live), ui.string(R.string.glance_preview_try)), 0) { index ->
             setTrying(index == 1)
         }
-        addView(group, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
+        controls.addView(group, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
 
         buildTryPanel()
-        addView(tryPanel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        controls.addView(tryPanel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         read(animate = false)
     }
 
@@ -134,8 +133,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
 
     /**
      * While the screen scrolls past, the panel stays in view at the top ([GlanceScreen] moves this
-     * view); the controls under it step aside so the tiles scrolling beneath stay usable, and the
-     * panel lifts with a shadow.
+     * view) and lifts with a shadow; [controls] scroll away beneath it as every other row does.
      */
     fun setPinned(pinned: Boolean) {
         if (pinned == this.pinned) return
@@ -149,15 +147,6 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         }
         band.fade(pinned)
         panel.animate().translationZ(if (pinned) dp(3f).toFloat() else 0f).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE).start()
-        for (view in arrayOf(group, tryPanel)) {
-            if (view === tryPanel && moment == null) continue
-            if (pinned) {
-                view.animate().alpha(0f).setDuration(GlanceMotion.SHORT).withEndAction { if (this.pinned) view.visibility = INVISIBLE }.start()
-            } else {
-                view.visibility = VISIBLE
-                view.animate().alpha(1f).setDuration(GlanceMotion.MEDIUM).start()
-            }
-        }
     }
 
     // ---- Live and Try ------------------------------------------------------------------------
@@ -193,75 +182,82 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         }
     }
 
+    /** Demo's controls: the day as the hill of "When to show", its sun dragged to any time, and the phone's states as shapes. */
     private fun buildTryPanel() {
         tryPanel.orientation = VERTICAL
         tryPanel.visibility = GONE
-        tryPanel.setPadding(dp(4f), dp(8f), dp(4f), 0)
-        fun heading(text: Int) = TextView(context).apply {
-            this.text = ui.string(text)
-            ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
-            setPadding(dp(4f), dp(12f), 0, dp(8f))
-        }
-        tryPanel.addView(heading(R.string.glance_try_time))
-        val times = ChipFlow(context, dp(8f))
-        for (value in listOf(null, GlanceWhen.MORNING, GlanceWhen.AFTERNOON, GlanceWhen.EVENING, GlanceWhen.NIGHT)) {
-            val chip = GlanceChip(context, ui.string(if (value == null) R.string.glance_try_now else GlanceSourceDialog.shortLabel(value)))
-            chip.setOnClickListener {
-                period = value
-                picked = -1
-                timeChips.forEach { (key, other) -> other.select(key == value) }
-                retry()
-            }
-            timeChips[value] = chip
-            times.addView(chip)
-        }
-        // Any minute of the day, to try a custom time's edges.
-        val pick = GlanceChip(context, ui.string(R.string.glance_try_pick))
-        pick.setOnClickListener {
-            val start = if (picked >= 0) picked else minuteNow()
-            android.app.TimePickerDialog(context, { _, hour, minute ->
-                picked = hour * 60 + minute
-                period = null
-                timeChips.forEach { (_, other) -> other.select(false) }
-                pick.label(GlanceSourceDialog.clock(context, picked))
-                pick.select(true)
-                retry()
-            }, start / 60, start % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
-        }
-        timeChips[PICK] = pick
-        times.addView(pick)
-        tryPanel.addView(times)
-        tryPanel.addView(heading(R.string.glance_try_state))
-        val states = ChipFlow(context, dp(8f))
-        for (value in GlanceWhen.stateValues) {
-            val chip = GlanceChip(context, ui.string(GlanceSourceDialog.shortLabel(value)))
-            chip.setOnClickListener {
-                chip.select(!chip.selectedChip)
-                retry()
-            }
-            stateChips[value] = chip
-            states.addView(chip)
-        }
-        tryPanel.addView(states)
+        tryPanel.setPadding(0, dp(12f), 0, 0)
+        tryPanel.addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48f)
+            setPadding(dp(8f), 0, 0, 0)
+            addView(LinearLayout(context).apply {
+                orientation = VERTICAL
+                // A tap on the time asks for an exact one, to try a custom time's edges.
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    val start = if (picked >= 0) picked else minuteNow()
+                    android.app.TimePickerDialog(context, { _, hour, minute -> pick(hour * 60 + minute, move = true) }, start / 60, start % 60, DateFormat.is24HourFormat(context)).show()
+                }
+                addView(time.apply { ExpressiveType.HEADLINE_SMALL.applyTo(this, ExpressiveRole.PRIMARY) })
+                addView(TextView(context).apply {
+                    text = ui.string(R.string.glance_try_drag)
+                    ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
+                })
+            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(now.apply {
+                text = ui.string(R.string.glance_try_now)
+                ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.ON_SECONDARY_CONTAINER)
+                gravity = Gravity.CENTER
+                minHeight = dp(40f)
+                minimumHeight = dp(40f)
+                setPadding(dp(20f), 0, dp(20f), 0)
+                background = Surface(context, ExpressiveRole.SECONDARY_CONTAINER.of(context), dp(20f).toFloat()).drawable
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { pick(-1, move = true) }
+                GlanceMotion.pressable(this, 0.92f)
+            })
+        })
+        tryPanel.addView(day, LayoutParams(LayoutParams.MATCH_PARENT, dp(132f)).apply { topMargin = dp(12f) })
+        tryPanel.addView(states, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f) })
+    }
+
+    /** Tries [minute] of the day, or now for -1; [move] sends the sun there, which a drag has done already. */
+    private fun pick(minute: Int, move: Boolean) {
+        picked = minute
+        if (move) day.sunTo(if (minute < 0) minuteNow() else minute)
+        retry()
+    }
+
+    private fun toggleState(value: String) {
+        if (!tried.add(value)) tried.remove(value)
+        performHapticFeedback(if (value in tried) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF)
+        states.show(tried, animate = true)
+        retry()
     }
 
     private fun setTrying(trying: Boolean) {
         // The whole screen's column, so the rows under the Demo controls slide with them instead of jumping.
         var root = parent as? ViewGroup
         while (root != null && root.parent !is android.widget.ScrollView) root = root.parent as? ViewGroup
-        (root ?: parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().excludeChildren(pager, true).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE)) }
+        (root ?: parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, GlanceMotion.reflow().excludeChildren(pager, true)) }
         // Switching always plays the pages' change, even when both show the same list.
         signature = ""
         shape = ""
         if (trying) {
             // Start from the phone as it is, so the first change is the one the person makes.
             val now = GlancePreview.now() ?: GlanceMoment(minuteNow())
-            period = null
             picked = -1
-            timeChips[PICK]?.label(ui.string(R.string.glance_try_pick))
-            timeChips.forEach { (key, chip) -> chip.select(key == null, animate = false) }
-            stateChips.forEach { (value, chip) -> chip.select(now.has(value), animate = false) }
+            tried.clear()
+            GlanceWhen.stateValues.filterTo(tried) { now.has(it) }
+            states.show(tried, animate = false)
             tryPanel.visibility = VISIBLE
+            day.sunTo(minuteNow())
+            day.enter()
+            states.enter()
             retry()
         } else {
             tryPanel.visibility = GONE
@@ -272,10 +268,15 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
     }
 
     private fun retry() {
+        val minute = if (picked >= 0) picked else minuteNow()
+        time.text = GlanceSourceDialog.clock(context, minute)
+        now.alpha = if (picked < 0) 0.38f else 1f
+        now.isEnabled = picked >= 0
+        day.show(setOfNotNull(GlanceMoment.periodAt(minute)), null, animate = true)
         moment = GlanceMoment(
-            minuteOfDay = if (picked >= 0) picked else period?.let { GlanceMoment.minuteOf(it) } ?: minuteNow(),
+            minuteOfDay = minute,
             dayOfWeek = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY,
-            state = stateChips.entries.fold(0) { bits, (value, chip) -> if (chip.selectedChip) bits or GlanceWhen.bit(value) else bits },
+            state = tried.fold(0) { bits, value -> bits or GlanceWhen.bit(value) },
         )
         read(animate = true)
     }
@@ -306,64 +307,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
             "${data?.subtitleSupplementalItem?.text?.text}|${target.headerAction?.title}|${target.remoteViews != null}"
     }
 
-    private fun pageOf(target: SmartspaceTarget?): View {
-        if (target == null) return template(null, emptyList())
-        target.remoteViews?.let { views -> return views.apply(context, pager) }
-        val data = target.templateData
-        if (data != null) return template(data.primaryItem?.text?.text, listOfNotNull(data.subtitleItem, data.subtitleSupplementalItem).map { chip(it) })
-        val header = target.headerAction
-        return template(header?.title, listOf(Chip(header?.subtitle, header?.icon?.loadDrawable(context), true)))
-    }
-
-    private fun chip(item: BaseTemplateData.SubItemInfo): Chip {
-        val icon = item.icon
-        return Chip(item.text?.text, icon?.icon?.loadDrawable(context), icon?.shouldTint() ?: true)
-    }
-
-    /** One page: a title (today's date when the target has none, as the launcher's date card) and its items. */
-    private fun template(title: CharSequence?, chips: List<Chip>): View = LinearLayout(context).apply {
-        orientation = VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(text(title?.takeIf { it.isNotEmpty() } ?: today(), ExpressiveType.HEADLINE_SMALL))
-        val line = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        for (chip in chips) {
-            if (chip.text.isNullOrEmpty() && chip.icon == null) continue
-            chip.icon?.let { drawable ->
-                if (chip.tint) drawable.mutate().setTint(Color.WHITE)
-                line.addView(ImageView(context).apply { setImageDrawable(drawable) }, LayoutParams(dp(20f), dp(20f)).apply { marginEnd = dp(6f) })
-            }
-            if (!chip.text.isNullOrEmpty()) {
-                line.addView(text(chip.text, ExpressiveType.BODY_LARGE), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(14f) })
-            }
-        }
-        if (line.childCount > 0) addView(line, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6f) })
-    }
-
-    private fun text(value: CharSequence, type: ExpressiveType) = TextView(context).apply {
-        text = value
-        type.applyTo(this, ExpressiveRole.ON_SURFACE)
-        setTextColor(Color.WHITE)
-        setShadowLayer(dp(2f).toFloat(), 0f, dp(1f).toFloat(), SHADOW)
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-    }
-
-    private fun today(): String =
-        DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), DATE_SKELETON), Date()).toString()
-
-    /** The launcher's own At a Glance pager height, by resource name; [PAGE_DP] if this build has none. */
-    private fun pageHeight(): Int {
-        val res = context.resources
-        val id = res.getIdentifier(PAGER_HEIGHT, "dimen", context.packageName)
-        return if (id != 0) res.getDimensionPixelSize(id) else dp(PAGE_DP)
-    }
-
     private fun dp(value: Float): Int = (value * context.resources.displayMetrics.density).roundToInt()
-
-    private class Chip(val text: CharSequence?, val icon: Drawable?, val tint: Boolean)
 
     private val band = PinnedBand()
 
@@ -417,7 +361,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         fun fade(on: Boolean) {
             fading?.cancel()
             fading = ValueAnimator.ofFloat(level, if (on) 1f else 0f).apply {
-                duration = GlanceMotion.MEDIUM
+                duration = GlanceMotion.SHORT
                 interpolator = GlanceMotion.MOVE
                 addUpdateListener {
                     level = it.animatedValue as Float
@@ -485,9 +429,9 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
             val count = pages.size.coerceAtLeast(1)
             if (position > count - 1) position = (count - 1).toFloat()
             val views = (0 until count).map { index ->
-                runCatching { pageOf(pages.getOrNull(index)) }
+                runCatching { drawn.card(pages.getOrNull(index), this) }
                     .onFailure { ui.logger.warn("The At a Glance preview could not draw a page", it) }
-                    .getOrNull() ?: template(null, emptyList())
+                    .getOrNull() ?: drawn.template(null, emptyList())
             }
             for (view in current()) {
                 if (animate) {
@@ -650,52 +594,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         }
     }
 
-    /** The top of the home wallpaper, one screen of it, drifting sideways with the pages. */
-    private class Backdrop(private val wallpaper: Bitmap?, private val fallback: Int, private val screen: android.util.Size) : Drawable() {
-        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private val source = Rect()
-
-        /** How far to slide, as a share of one screen of wallpaper. */
-        var drift = 0f
-            set(value) {
-                field = value
-                invalidateSelf()
-            }
-
-        override fun draw(canvas: Canvas) {
-            val area = bounds
-            val bitmap = wallpaper
-            if (bitmap == null || bitmap.isRecycled || area.width() <= 0) {
-                canvas.drawColor(fallback)
-                return
-            }
-            // The wallpaper spans every page; the first page's slice is one screen wide, at its
-            // left edge. The strip is taken from where At a Glance sits, near the top.
-            val width = (bitmap.height.toLong() * screen.width / screen.height).toInt().coerceIn(1, bitmap.width)
-            val height = (width.toLong() * area.height() / area.width()).toInt().coerceAtMost(bitmap.height)
-            val top = (bitmap.height * TOP_SHARE).toInt().coerceAtMost(bitmap.height - height)
-            val left = (drift * width).toInt().coerceIn(0, bitmap.width - width)
-            source.set(left, top, left + width, top + height)
-            canvas.drawBitmap(bitmap, source, area, paint)
-            // A light scrim keeps white text and dots readable on a bright wallpaper.
-            canvas.drawColor(SCRIM)
-        }
-
-        override fun setAlpha(alpha: Int) = Unit
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) = Unit
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
-    }
-
     private companion object {
-        const val PAGER_HEIGHT = "enhanced_smartspace_height"
-        /** Only when the launcher has no [PAGER_HEIGHT]: its value on CP4A. */
-        const val PAGE_DP = 104f
-        const val DATE_SKELETON = "EEEMMMd"
-        const val SHADOW = 0x66000000
-        const val SCRIM = 0x14000000
-        /** Where At a Glance's strip starts down the wallpaper, as a share of its height. */
-        const val TOP_SHARE = 0.03f
         /** How far the wallpaper slides per page, as a share of one screen of it. */
         const val DRIFT = 0.12f
         const val FLING_MS = 250L
@@ -709,7 +608,5 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         const val BAND_CORNER_DP = 32f
         const val SHADOW_STEPS = 4
         const val SHADOW_ALPHA = 0.18f
-        /** The time chips' key for "Pick a time…". */
-        const val PICK = "\u0000pick"
     }
 }

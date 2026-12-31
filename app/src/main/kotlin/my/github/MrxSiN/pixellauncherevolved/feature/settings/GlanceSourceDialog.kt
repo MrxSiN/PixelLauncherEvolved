@@ -1,29 +1,30 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.settings
 
 import android.content.Context
-import android.graphics.drawable.Drawable
 import android.content.Intent
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.icu.text.ListFormatter
+import android.icu.util.ULocale
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
-import kotlin.math.roundToInt
 
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.focus.FocusPagesDialog
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceRule
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
-import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSources
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.CalendarBridge
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationPick
@@ -31,36 +32,39 @@ import my.github.MrxSiN.pixellauncherevolved.glance.CalendarList
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
 /**
- * One At a Glance source's own sheet: its icon, name and what it shows; a main switch; "When to
- * show" as a row of chips ([GlanceWhen], `glance_when_<id>`, absent is always); then its options
- * ([GlanceOption]; Hide after is on every source), stored as `glance_option_<id>_<name>`, absent the
- * default. Everything is stored the moment it changes, so the preview behind follows along. The
- * calendar names are read from this module's app off the main thread before the sheet opens.
+ * Opens an At a Glance source's customization page ([GlanceStudio]), says in words what is set for a
+ * source, and holds the small dialogs the page and "When to show" share.
  */
 internal object GlanceSourceDialog {
 
-    /** Opens [source]'s sheet; [onClosed] runs when it is dismissed. */
-    fun open(ui: GlanceUi, source: GlanceSource, icon: Drawable?, onClosed: () -> Unit) {
-        val preferences = LauncherSettings.preferences(ui.context)
-        val options = GlanceOptions.of(source)
-        if (options.any { it.type == GlanceOption.Type.CALENDAR }) {
+    /** Opens [source]'s page as a Settings screen of its own; [onClosed] runs when it is left. Calendar names are read off the main thread first. */
+    fun open(ui: GlanceUi, source: GlanceSource, onClosed: () -> Unit) {
+        if (source.options.any { it.type == GlanceOption.Type.CALENDAR }) {
             FocusPagesDialog.readThen(ui.context, { CalendarBridge.calendars(ui.context.contentResolver, ui.modulePackage, ui.logger) }) { calendars ->
-                show(ui, preferences, source, icon, options, calendars, onClosed)
+                show(ui, source, calendars, onClosed)
             }
         } else {
-            show(ui, preferences, source, icon, options, null, onClosed)
+            show(ui, source, null, onClosed)
         }
     }
+
+    private fun show(ui: GlanceUi, source: GlanceSource, calendars: CalendarList?, onClosed: () -> Unit) =
+        PageHost.open(ui.context, ui.string(source.titleRes)) { screen ->
+            GlanceStudio(GlanceUi(screen, ui.resources, ui.modulePackage, ui.logger), source, calendars, onClosed).show()
+        }
 
     /** What is set for [source] besides the defaults, in a few words: when it shows, then options. */
     fun summary(ui: GlanceUi, source: GlanceSource): String? {
         val preferences = LauncherSettings.preferences(ui.context)
         val set = ArrayList<String>()
-        preferences.getString(GlanceWhen.key(source), null)?.let { set += whenText(ui, it) }
+        preferences.getString(GlanceWhen.key(source), null)?.let { set += ruleText(ui, GlanceRule.parse(it)) }
         for (option in GlanceOptions.of(source)) {
             val value = preferences.getString(GlanceOptions.key(source.id, option.name), null)?.takeIf { it.isNotEmpty() } ?: continue
             set += when (option.type) {
                 GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value
+                GlanceOption.Type.LINES -> value.lines().filter { it.isNotBlank() }.joinToString(", ")
+                GlanceOption.Type.SECRET, GlanceOption.Type.TOGGLE -> continue
+                GlanceOption.Type.PATTERN -> GlanceFormats.write(value, System.currentTimeMillis()) ?: continue
                 GlanceOption.Type.CALENDAR -> ui.string(R.string.glance_option_calendars_one)
                 GlanceOption.Type.APPS -> ui.string(R.string.glance_notification_apps_count, NotificationPick.apps(value).size)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(ui.context, value)?.toString()?.substringBefore(" (") ?: continue
@@ -70,7 +74,20 @@ internal object GlanceSourceDialog {
         return if (set.isEmpty()) null else set.joinToString(" · ")
     }
 
-    /** A "When to show" value as shown: a word or two, or a custom time's range and days. */
+    /** A whole "When to show" in words: "Always", "Morning or Charging", "Morning or Evening, and Charging". */
+    fun ruleText(ui: GlanceUi, rule: GlanceRule): String {
+        val or = ListFormatter.getInstance(ULocale.getDefault(), ListFormatter.Type.OR, ListFormatter.Width.WIDE)
+        val times = rule.times.map { whenText(ui, it) }
+        val states = rule.states.map { whenText(ui, it) }
+        return when {
+            rule.values.isEmpty() -> ui.string(R.string.glance_short_always)
+            !rule.all || !rule.canMatchAll -> or.format(times + states)
+            else -> ListFormatter.getInstance(ULocale.getDefault(), ListFormatter.Type.AND, ListFormatter.Width.WIDE)
+                .format((if (times.isEmpty()) emptyList() else listOf(or.format(times))) + states)
+        }
+    }
+
+    /** One "When to show" value as shown: a word or two, or a custom time's range and days. */
     fun whenText(ui: GlanceUi, value: String?): String {
         val custom = GlanceWhen.parseCustom(value)
         if (custom < 0) return ui.string(shortLabel(value))
@@ -102,7 +119,7 @@ internal object GlanceSourceDialog {
     }
 
     /** A choice's words: its label, or the custom number read through its plural. */
-    private fun choiceText(ui: GlanceUi, option: GlanceOption, value: String?): String? {
+    fun choiceText(ui: GlanceUi, option: GlanceOption, value: String?): String? {
         if (value == null) return null
         option.choices.firstOrNull { it.value == value }?.let { return ui.string(it.labelRes) }
         val number = value.toIntOrNull()?.takeIf { it > 0 && option.customRes != 0 } ?: return null
@@ -130,160 +147,59 @@ internal object GlanceSourceDialog {
         else -> R.string.glance_short_always
     }
 
-    private fun show(
-        ui: GlanceUi,
-        preferences: SharedPreferences,
-        source: GlanceSource,
-        icon: Drawable?,
-        options: List<GlanceOption>,
-        calendars: CalendarList?,
-        onClosed: () -> Unit,
-    ) {
+    /** The calendars chosen, in words. */
+    fun calendarsText(ui: GlanceUi, option: GlanceOption, value: String?, calendars: CalendarList?): CharSequence {
+        val ids = NotificationPick.apps(value)
+        return when (ids.size) {
+            0 -> ui.string(option.defaultRes)
+            1 -> calendarChoices(ui, calendars).firstOrNull { it.first == ids.first() }?.second ?: ui.string(R.string.glance_option_calendars_one)
+            else -> ui.string(R.string.glance_option_calendars_many, ids.size)
+        }
+    }
+
+    /** Several calendars at once; none ticked reads every calendar. */
+    fun pickCalendars(ui: GlanceUi, option: GlanceOption, calendars: CalendarList?, value: String?, onDone: (String?) -> Unit) =
+        pickMany(ui, option, calendarChoices(ui, calendars), NotificationPick.apps(value), icons = false, onDone)
+
+    /** A date or time pattern of the person's own, read as it would be now while they type; one that says nothing is not kept. */
+    fun editPattern(ui: GlanceUi, option: GlanceOption, current: String?, onDone: (String) -> Unit, onClosed: () -> Unit) {
         val context = ui.context
-        val dp = { v: Float -> (v * context.resources.displayMetrics.density).roundToInt() }
-        val values = options.map { TextView(context) }
-
-        fun store(option: GlanceOption, value: String?) {
-            val key = GlanceOptions.key(source.id, option.name)
-            preferences.edit().apply { if (value.isNullOrEmpty()) remove(key) else putString(key, value) }.apply()
+        val preview = TextView(context)
+        fun read(text: String?) {
+            preview.text = GlanceFormats.write(text, System.currentTimeMillis()) ?: ui.string(R.string.glance_option_format_wrong)
         }
-
-        fun current(option: GlanceOption): String? = preferences.getString(GlanceOptions.key(source.id, option.name), null)?.takeIf { it.isNotEmpty() }
-
-        fun label(option: GlanceOption): CharSequence {
-            val value = current(option)
-            return when (option.type) {
-                GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value ?: ui.string(R.string.glance_option_text_empty)
-                GlanceOption.Type.CHOICE -> choiceText(ui, option, value) ?: ui.string(option.defaultRes)
-                GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(context, value) ?: ui.string(option.defaultRes)
-                GlanceOption.Type.CALENDAR -> {
-                    val ids = NotificationPick.apps(value)
-                    when {
-                        ids.isEmpty() -> ui.string(option.defaultRes)
-                        ids.size == 1 -> calendarChoices(ui, option, calendars).firstOrNull { it.first == ids.first() }?.second
-                            ?: ui.string(R.string.glance_option_calendars_one)
-                        else -> ui.string(R.string.glance_option_calendars_many, ids.size)
-                    }
-                }
-                GlanceOption.Type.APPS -> if (value == null) ui.string(option.defaultRes) else ui.string(R.string.glance_notification_apps_count, NotificationPick.apps(value).size)
-            }
+        val input = EditText(context).apply {
+            setText(current.orEmpty())
+            setSelection(text.length)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setSingleLine()
+            ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) = read(s?.toString())
+            })
         }
-
-        fun heading(text: Int) = TextView(context).apply {
-            this.text = ui.string(text)
-            ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.PRIMARY)
-            setPadding(dp(28f), dp(20f), dp(28f), dp(10f))
-        }
-
-        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-
-        // The main switch: a big pill that fills with the primary container colour when on.
-        val key = GlanceSources.key(source)
-        column.addView(
-            mainSwitch(ui, preferences.getBoolean(key, false)) { on -> preferences.edit().putBoolean(key, on).apply() },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = dp(16f)
-                marginEnd = dp(16f)
-            },
-        )
-
-        // When to show: one chip per choice, one chosen.
-        column.addView(heading(R.string.glance_sheet_when))
-        val whenKey = GlanceWhen.key(source)
-        val chips = LinkedHashMap<String?, GlanceChip>()
-        val flow = ChipFlow(context, dp(8f)).apply { setPadding(dp(24f), 0, dp(24f), 0) }
-        val chosen = preferences.getString(whenKey, null)
-        for (value in listOf<String?>(null) + GlanceWhen.values) {
-            val chip = GlanceChip(context, ui.string(shortLabel(value)))
-            chip.select(value == chosen, animate = false)
-            chip.setOnClickListener {
-                preferences.edit().apply { if (value == null) remove(whenKey) else putString(whenKey, value) }.apply()
-                chips.forEach { (other, view) -> view.select(other == value) }
-            }
-            chips[value] = chip
-            flow.addView(chip)
-        }
-        // Custom time: its chip names the range it holds once one is set.
-        val customChosen = GlanceWhen.parseCustom(chosen) >= 0
-        val custom = GlanceChip(context, if (customChosen) whenText(ui, chosen) else ui.string(R.string.glance_when_custom))
-        custom.select(customChosen, animate = false)
-        custom.setOnClickListener {
-            editCustomTime(ui, preferences.getString(whenKey, null)) { value ->
-                preferences.edit().putString(whenKey, value).apply()
-                chips.forEach { (_, view) -> view.select(false) }
-                custom.label(whenText(ui, value))
-                custom.select(true)
-            }
-        }
-        flow.addView(custom)
-        column.addView(flow)
-
-        // Options: a card row each, its value under its name.
-        column.addView(heading(R.string.glance_sheet_options))
-        val rows = options.mapIndexed { index, option ->
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(16f), dp(12f), dp(20f), dp(12f))
-                addView(TextView(context).apply {
-                    text = ui.string(option.titleRes)
-                    ExpressiveType.TITLE_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
-                })
-                addView(values[index].apply {
-                    text = label(option)
-                    ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
-                })
-            }
-        }
-        column.addView(ExpressiveCardList.build(context, rows) { index ->
-            val option = options[index]
-            val changed = { value: String?, text: CharSequence -> store(option, value); values[index].text = text }
-            when (option.type) {
-                GlanceOption.Type.TEXT -> editText(ui, context, option, current(option)) { text -> store(option, text); values[index].text = label(option) }
-                GlanceOption.Type.DATE -> {
-                    val day = runCatching { java.time.LocalDate.parse(current(option)) }.getOrElse { java.time.LocalDate.now() }
-                    android.app.DatePickerDialog(context, { _, year, month, dayOfMonth ->
-                        store(option, java.time.LocalDate.of(year, month + 1, dayOfMonth).toString())
-                        values[index].text = label(option)
-                    }, day.year, day.monthValue - 1, day.dayOfMonth).show()
-                }
-                GlanceOption.Type.CHOICE -> {
-                    val listed = listOf<Pair<String?, CharSequence>>(null to ui.string(option.defaultRes)) + option.choices.map { it.value to ui.string(it.labelRes) }
-                    val now = current(option)
-                    val choices = if (option.customRes == 0) listed else listed + (CUSTOM to (choiceText(ui, option, now)?.takeIf { now !in option.choices.map { c -> c.value } } ?: ui.string(R.string.glance_option_custom)))
-                    val selected = if (option.customRes != 0 && now != null && option.choices.none { it.value == now }) CUSTOM else now
-                    FocusPagesDialog.choose(context, ui.resources, ui.string(option.titleRes), choices, selected) { value, text ->
-                        if (value == CUSTOM) {
-                            editNumber(ui, option, now?.toIntOrNull()) { number -> store(option, number.toString()); values[index].text = label(option) }
-                        } else {
-                            changed(value, text)
-                        }
-                    }
-                }
-                GlanceOption.Type.WIDGET -> GlanceWidgetOption.choose(ui, option, current(option)) { value -> store(option, value); values[index].text = label(option) }
-                // Several calendars at once; none ticked reads every calendar, as before.
-                GlanceOption.Type.CALENDAR -> pickMany(
-                    ui, context, option,
-                    calendarChoices(ui, option, calendars).mapNotNull { (id, label) -> id?.let { it to label } },
-                    NotificationPick.apps(current(option)),
-                ) { value -> store(option, value); values[index].text = label(option) }
-                GlanceOption.Type.APPS -> FocusPagesDialog.readThen(context, { launchableApps(context) }) { apps ->
-                    pickMany(ui, context, option, apps, NotificationPick.apps(current(option))) { value -> store(option, value); values[index].text = label(option) }
-                }
-            }
-        })
-
+        read(current)
+        val side = context.dpOf(24f)
         ExpressiveDialog(context)
-            .icon(icon)
-            .title(ui.string(source.titleRes))
-            .message(ui.string(source.descriptionRes))
-            .content(column)
-            .confirm(ui.string(R.string.glance_order_done))
+            .title(ui.string(option.titleRes))
+            .message(ui.string(R.string.glance_option_format_help))
+            .content(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(side, 0, side, 0)
+                addView(preview.apply { ExpressiveType.HEADLINE_SMALL.applyTo(this, ExpressiveRole.PRIMARY) })
+                addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            })
+            .confirm(ui.string(R.string.glance_order_done)) { input.text.toString().trim().takeIf { GlanceFormats.write(it, System.currentTimeMillis()) != null }?.let(onDone) }
+            .dismiss(context.getString(android.R.string.cancel))
             .show()
             .setOnDismissListener { onClosed() }
+        input.requestFocus()
     }
 
     /** A large pill with a switch, as Settings puts at the top of a page: primary container when on. */
-    private fun mainSwitch(ui: GlanceUi, checked: Boolean, onChange: (Boolean) -> Unit): View {
+    fun mainSwitch(ui: GlanceUi, checked: Boolean, onChange: (Boolean) -> Unit): View {
         val context = ui.context
         val surface = Surface(context, 0, context.dpOf(28f).toFloat())
         val label = TextView(context)
@@ -312,15 +228,12 @@ internal object GlanceSourceDialog {
         }
     }
 
-    /** "All calendars", then each visible calendar by name and account; just the first when none could be read. */
-    private fun calendarChoices(ui: GlanceUi, option: GlanceOption, calendars: CalendarList?): List<Pair<String?, CharSequence>> =
-        listOf<Pair<String?, CharSequence>>(null to ui.string(option.defaultRes)) +
-            calendars?.ids?.indices?.map { i ->
-                calendars.ids[i].toString() to ui.string(R.string.glance_option_calendars_choice, calendars.names[i], calendars.accounts[i])
-            }.orEmpty()
+    /** Each visible calendar by name and account; none when they could not be read. */
+    private fun calendarChoices(ui: GlanceUi, calendars: CalendarList?): List<Pair<String, CharSequence>> =
+        calendars?.ids?.indices?.map { i -> calendars.ids[i].toString() to ui.string(R.string.glance_option_calendars_choice, calendars.names[i], calendars.accounts[i]) }.orEmpty()
 
     /** Every app with a launcher icon, by name; read off the main thread. */
-    private fun launchableApps(context: Context): List<Pair<String, CharSequence>> {
+    fun launchableApps(context: Context): List<Pair<String, CharSequence>> {
         val manager = context.packageManager
         val probe = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return runCatching { manager.queryIntentActivities(probe, PackageManager.MATCH_ALL) }.getOrDefault(emptyList())
@@ -329,23 +242,22 @@ internal object GlanceSourceDialog {
             .sortedBy { it.second.toString().lowercase() }
     }
 
-    /** A checkbox row per item (apps, calendars); Done stores the ticked ones, none ticked meaning all of them. */
-    private fun pickMany(
-        ui: GlanceUi,
-        context: Context,
-        option: GlanceOption,
-        apps: List<Pair<String, CharSequence>>,
-        chosen: Set<String>,
-        onDone: (String?) -> Unit,
-    ) {
+    /**
+     * A row per item (apps with their [icons], calendars), the ticked ones first; Done stores the ticked
+     * ones, none ticked meaning what the option says it does.
+     */
+    fun pickMany(ui: GlanceUi, option: GlanceOption, items: List<Pair<String, CharSequence>>, chosen: Set<String>, icons: Boolean, onDone: (String?) -> Unit) {
+        val context = ui.context
+        val listed = items.sortedBy { it.first !in chosen }
         val ticked = HashSet(chosen)
-        val boxes = apps.map { (name, _) -> CheckBox(context).apply { isChecked = name in ticked; isClickable = false; isFocusable = false } }
-        val rows = apps.mapIndexed { index, (_, label) ->
+        val boxes = listed.map { (name, _) -> CheckBox(context).apply { isChecked = name in ticked; isClickable = false; isFocusable = false } }
+        val pictures = listed.map { ImageView(context) }
+        val rows = listed.mapIndexed { index, (_, label) ->
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                val dp = { v: Float -> (v * context.resources.displayMetrics.density).roundToInt() }
-                setPadding(dp(16f), dp(8f), dp(20f), dp(8f))
+                setPadding(context.dpOf(16f), context.dpOf(8f), context.dpOf(20f), context.dpOf(8f))
+                if (icons) addView(pictures[index], LinearLayout.LayoutParams(context.dpOf(36f), context.dpOf(36f)).apply { marginEnd = context.dpOf(16f) })
                 addView(TextView(context).apply {
                     text = label
                     ExpressiveType.TITLE_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
@@ -354,16 +266,24 @@ internal object GlanceSourceDialog {
             }
         }
         val list = ExpressiveCardList.build(context, rows) { index ->
-            val name = apps[index].first
+            val name = listed[index].first
             if (!ticked.remove(name)) ticked.add(name)
             boxes[index].isChecked = name in ticked
         }
-        ExpressiveDialog(context)
+        val dialog = ExpressiveDialog(context)
             .title(ui.string(option.titleRes))
             .content(ScrollView(context).apply { addView(list) })
             .confirm(ui.string(R.string.glance_order_done)) { onDone(NotificationPick.encode(ticked).ifEmpty { null }) }
             .dismiss(context.getString(android.R.string.cancel))
             .show()
+        // Icons are read one by one off the main thread and appear as they come, while the list is open.
+        if (icons) Thread({
+            for ((index, item) in listed.withIndex()) {
+                if (!dialog.isShowing) return@Thread
+                val icon = runCatching { context.packageManager.getApplicationIcon(item.first) }.getOrNull() ?: continue
+                pictures[index].post { pictures[index].setImageDrawable(icon) }
+            }
+        }, "ple-glance-icons").start()
     }
 
     /**
@@ -481,7 +401,7 @@ internal object GlanceSourceDialog {
     }
 
     /** A whole number for an option, read through its plural as it is typed. */
-    private fun editNumber(ui: GlanceUi, option: GlanceOption, current: Int?, onDone: (Int) -> Unit) {
+    fun editNumber(ui: GlanceUi, option: GlanceOption, current: Int?, onDone: (Int) -> Unit) {
         val context = ui.context
         val preview = TextView(context)
         val input = EditText(context).apply {
@@ -495,7 +415,7 @@ internal object GlanceSourceDialog {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
                 override fun afterTextChanged(s: android.text.Editable?) {
-                    val number = s?.toString()?.toIntOrNull()?.takeIf { it in 1..MAX_NUMBER }
+                    val number = s?.toString()?.toIntOrNull()?.takeIf { it in 1..DialSteps.MOST }
                     preview.text = if (number == null) "" else ui.resources.getQuantityString(option.customRes, number, number)
                 }
             })
@@ -510,38 +430,14 @@ internal object GlanceSourceDialog {
         ExpressiveDialog(context)
             .title(ui.string(option.titleRes))
             .content(holder as View)
-            .confirm(ui.string(R.string.glance_order_done)) { input.text.toString().toIntOrNull()?.takeIf { it in 1..MAX_NUMBER }?.let(onDone) }
+            .confirm(ui.string(R.string.glance_order_done)) { input.text.toString().toIntOrNull()?.takeIf { it in 1..DialSteps.MOST }?.let(onDone) }
             .dismiss(context.getString(android.R.string.cancel))
             .show()
         input.requestFocus()
     }
 
-    private const val CUSTOM = "\u0000custom"
     private const val DEFAULT_START = 9 * 60
     private const val DEFAULT_END = 17 * 60
     private const val WEEKDAYS = 0b0111110
     private const val WEEKENDS = 0b1000001
-    private const val MAX_NUMBER = 9999
-
-    private fun editText(ui: GlanceUi, context: Context, option: GlanceOption, current: String?, onDone: (String) -> Unit) {
-        val input = EditText(context).apply {
-            setText(current.orEmpty())
-            setSelection(text.length)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            setSingleLine()
-            if (option.defaultRes != 0) hint = ui.string(option.defaultRes)
-            ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
-        }
-        val holder = LinearLayout(context).apply {
-            val side = (24f * context.resources.displayMetrics.density).roundToInt()
-            setPadding(side, 0, side, 0)
-            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        ExpressiveDialog(context)
-            .title(ui.string(option.titleRes))
-            .content(holder as View)
-            .confirm(ui.string(R.string.glance_order_done)) { onDone(input.text.toString().trim()) }
-            .dismiss(context.getString(android.R.string.cancel))
-            .show()
-    }
 }

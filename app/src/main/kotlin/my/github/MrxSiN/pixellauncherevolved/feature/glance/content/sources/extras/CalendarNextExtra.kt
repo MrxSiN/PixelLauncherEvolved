@@ -1,21 +1,21 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.extras
 
-import android.content.ContentUris
-import android.content.Intent
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
-
 import java.time.ZoneId
 import java.util.Date
-
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.CalendarBridge
@@ -34,9 +34,16 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.Cale
  */
 class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.glance_extra_calendar_title, R.string.glance_extra_calendar_description) {
 
-    override val moduleAccess: String = android.Manifest.permission.READ_CALENDAR
+    override val moduleAccess = listOf(android.Manifest.permission.READ_CALENDAR)
 
-    override val options = listOf(GlanceOptions.calendars)
+    override val options = listOf(
+        GlanceOptions.calendars,
+        GlanceFormats.time(),
+        GlanceOption(
+            SHOW, R.string.glance_option_calendar_show, GlanceOption.Type.CHOICE, R.string.glance_option_calendar_time,
+            listOf(GlanceOption.Choice(TITLE, R.string.glance_option_calendar_name), GlanceOption.Choice(BOTH, R.string.glance_option_calendar_both)),
+        ),
+    )
 
     /** The stored calendar ids ([GlanceOptions.CALENDARS]); null reads every calendar. */
     @Volatile private var calendars: String? = null
@@ -57,7 +64,6 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
 
     override fun onOptionsChanged() {
         val chosen = option(GlanceOptions.CALENDARS)
-        if (chosen == calendars) return
         calendars = chosen
         worker?.let { it.removeCallbacks(query); it.post(query) }
     }
@@ -85,14 +91,15 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
         handler.removeCallbacks(query)
         val now = System.currentTimeMillis()
         var found = 0L
+        var name = ""
         val events = CalendarBridge.read(host.context.contentResolver, host.modulePackage, host.logger, calendars)
         if (events != null) {
             for (i in events.begins.indices) {
                 val start = events.begins[i]
-                if (start > now && start <= now + DAY_MILLIS) { found = start; break }
+                if (start > now && start <= now + DAY_MILLIS) { found = start; name = events.titles[i]; break }
             }
         }
-        val shown = if (found == 0L) "" else DateFormat.getTimeFormat(host.context).format(Date(found))
+        val shown = if (found == 0L) "" else said(found, name)
         val at = if (found == 0L) GlanceExtraLogic.nextMidnight(now, ZoneId.systemDefault()) else found
         handler.postAtTime(query, SystemClock.uptimeMillis() + (at - now))
         if (found == begin && shown == text) return
@@ -101,9 +108,21 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
         host.changed()
     }
 
-    override fun content(): GlanceItem? {
-        val shown = text
-        if (shown.isEmpty()) return null
+    private fun said(start: Long, name: String): String {
+        val time = GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), start)
+        return when (option(SHOW)) {
+            TITLE -> name.ifBlank { time }
+            BOTH -> "$time $name".trim()
+            else -> time
+        }
+    }
+
+    override fun content(): GlanceItem? = text.takeIf { it.isNotEmpty() }?.let { item(it, begin) }
+
+    override fun example(): GlanceItem? =
+        (System.currentTimeMillis() + 45 * 60_000L).let { item(said(it, host.string(R.string.studio_sample_event)), it) }
+
+    private fun item(shown: String, begin: Long): GlanceItem {
         return GlanceItem(
             title = shown,
             icon = host.icon(R.drawable.ic_glance_extra_date),
@@ -114,6 +133,9 @@ class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.gla
     }
 
     private companion object {
+        const val SHOW = "show"
+        const val TITLE = "title"
+        const val BOTH = "both"
         const val DAY_MILLIS = 24L * 60 * 60 * 1000
     }
 }

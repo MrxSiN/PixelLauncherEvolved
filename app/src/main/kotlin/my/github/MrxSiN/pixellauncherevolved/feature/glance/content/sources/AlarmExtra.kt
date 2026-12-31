@@ -7,10 +7,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import android.text.format.DateFormat
-
 import java.util.Date
-
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
@@ -37,7 +36,12 @@ class AlarmExtra : GlanceSource("alarm", Kind.EXTRA, R.string.glance_source_alar
                 GlanceOption.Choice("6", R.string.glance_option_alarm_6),
                 GlanceOption.Choice("24", R.string.glance_option_alarm_24),
             ),
-            R.plurals.glance_unit_hours_before,
+            R.plurals.glance_unit_hours_before, number = 12,
+        ),
+        GlanceFormats.time(),
+        GlanceOption(
+            SHOW, R.string.glance_option_alarm_show, GlanceOption.Type.CHOICE, R.string.glance_option_alarm_time,
+            listOf(GlanceOption.Choice(LEFT, R.string.glance_option_alarm_left)),
         ),
     )
 
@@ -79,7 +83,8 @@ class AlarmExtra : GlanceSource("alarm", Kind.EXTRA, R.string.glance_source_alar
         if (next != null) {
             val now = System.currentTimeMillis()
             val shows = next.triggerTime - window
-            val at = if (now < shows) shows else next.triggerTime
+            // The time left turns with the minute.
+            val at = if (now < shows) shows else if (option(SHOW) == LEFT) minOf(next.triggerTime, now + MINUTE - (now - next.triggerTime).mod(MINUTE)) else next.triggerTime
             if (at > now) host.main.postAtTime(recheck, SystemClock.uptimeMillis() + (at - now))
         }
         host.changed()
@@ -93,15 +98,25 @@ class AlarmExtra : GlanceSource("alarm", Kind.EXTRA, R.string.glance_source_alar
     private fun at(now: Long): GlanceItem? {
         val next = manager?.nextAlarmClock ?: return null
         if (next.showIntent == null || kotlin.math.abs(next.triggerTime - now) > window) return null
-        return GlanceItem(
-            title = DateFormat.getTimeFormat(host.context).format(Date(next.triggerTime)),
-            icon = host.icon(R.drawable.ic_glance_alarm),
-            tap = next.showIntent,
-            feature = "FEATURE_UPCOMING_ALARM",
-        )
+        return item(next.triggerTime, now, next.showIntent)
     }
 
+    override fun example(): GlanceItem? = System.currentTimeMillis().let { item(it + 45 * MINUTE, it, null) }
+
+    private fun item(rings: Long, now: Long, tap: android.app.PendingIntent?) = GlanceItem(
+        title = if (option(SHOW) == LEFT) left(((rings - now).coerceAtLeast(0L) + MINUTE - 1) / MINUTE) else GlanceFormats.clock(host.context, option(GlanceFormats.FORMAT), rings),
+        icon = host.icon(R.drawable.ic_glance_alarm),
+        tap = tap,
+        feature = "FEATURE_UPCOMING_ALARM",
+    )
+
+    private fun left(minutes: Long): String =
+        if (minutes >= 60) host.string(R.string.glance_more_wellbeing_hm, (minutes / 60).toInt(), (minutes % 60).toInt()) else host.string(R.string.glance_more_wellbeing_m, minutes.toInt())
+
     private companion object {
+        const val MINUTE = 60_000L
+        const val SHOW = "show"
+        const val LEFT = "left"
         const val HOUR = 60L * 60 * 1000
         const val WINDOW_MILLIS = 12 * HOUR
         const val WINDOW = "window"

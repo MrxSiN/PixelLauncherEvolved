@@ -15,14 +15,17 @@
     <string name="glance_system_charging_wirelessly">Charging wirelessly</string>
     <string name="glance_system_not_charging">Not charging</string>
     <string name="glance_system_charged">Charged</string>
+    <string name="glance_system_extreme">Extreme charging</string>
+    <string name="glance_system_charged_to_limit">Charged to limit</string>
+    <string name="glance_system_adaptive">Adaptive Charging</string>
+    <string name="glance_system_held">On hold to protect battery</string>
+    <string name="glance_system_recalibrating">Past 80% to recalibrate</string>
     <string name="glance_system_state_percent">%1$s · %2$d%%</string>
-    <string name="glance_system_into_battery">%1$s into battery</string>
     <string name="glance_system_full_by">Full by ~%1$s</string>
+    <string name="glance_system_done_by">Done by ~%1$s</string>
     <string name="glance_system_full_by_short">~%1$s</string>
     <string name="glance_system_ma">%1$d mA</string>
     <string name="glance_system_battery_temperature">Battery %1$s</string>
-    <string name="glance_system_charger">Charger up to %1$s (%2$s, %3$s)</string>
-    <string name="glance_system_power_now">%1$s now</string>
     <string name="glance_system_power_peak">%1$s peak</string>
     <string name="glance_system_power_charger">%1$s charger</string>
     <string name="glance_system_session">+%1$d%% in %2$d min</string>
@@ -32,14 +35,7 @@
     <string name="glance_system_no_internet">No internet</string>
     <string name="glance_system_sign_in">Sign in to network</string>
 
-    <string name="glance_option_charging_detail_title">Second line</string>
-    <string name="glance_option_charging_detail_power">Power and full-by time</string>
-    <string name="glance_option_charging_detail_current">Current and voltage</string>
-    <string name="glance_option_charging_detail_temperature">Battery temperature</string>
-    <string name="glance_option_charging_detail_session">Since plugged in</string>
     <string name="glance_option_charging_detail_charger">What the charger can supply</string>
-    <string name="glance_option_charging_detail_all">Now, peak and charger</string>
-    <string name="glance_option_power_now">Power now</string>
     <string name="glance_option_power_peak">Peak power since plugged in</string>
     <string name="glance_option_speed_title">Show</string>
     <string name="glance_option_speed_watts">Power now</string>

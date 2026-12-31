@@ -15,6 +15,8 @@ import java.util.WeakHashMap
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScenes
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneDraw
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
@@ -63,9 +65,9 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     @Volatile
     private var hideStock = false
 
-    /** Each running source's "When to show" value ([GlanceWhen]); absent is always. */
+    /** Each running source's "When to show" ([GlanceRule]); absent is always. */
     @Volatile
-    private var whenOf: Map<String, String> = emptyMap()
+    private var whenOf: Map<String, GlanceRule> = emptyMap()
 
     /** Each running source's Hide after minutes ([GlanceOptions]); absent is never. */
     @Volatile
@@ -95,6 +97,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
     private lateinit var update: Method
     private lateinit var preferences: SharedPreferences
     private lateinit var host: GlanceHost
+    private lateinit var scenes: SceneDraw
 
     private var refreshPosted = false
 
@@ -127,6 +130,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         targets = GlanceTargets(ComponentName(context.appContext.packageName, COMPONENT))
         preferences = LauncherSettings.preferences(context.appContext)
         host = Host(context.appContext, context.moduleResources, context.xposed.moduleApplicationInfo.packageName, main, context.logger)
+        scenes = SceneDraw(host, ::refreshLater)
         conditions = GlanceConditions(context.appContext, main, ::refresh)
 
         context.xposed.hook(updated).intercept { chain ->
@@ -137,6 +141,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 if (!seen) main.post {
                     owner.addOnLayoutChangeListener(measurer)
                     MusicVisualizer.watch(owner)
+                    GlanceScenes.watch(owner)
                 }
             }
             if (owner == null || given == null) return@intercept chain.proceed()
@@ -158,6 +163,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
         GlancePreview.simulator = ::preview
         GlancePreview.reader = conditions::moment
+        GlancePreview.looker = ::look
         main.post { sync() }
         preferences.registerOnSharedPreferenceChangeListener(this)
         context.logger.info("At a Glance content ready")
@@ -169,9 +175,11 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             main.post { sync() }
         } else if (key.startsWith(GlanceOptions.KEY_PREFIX)) {
             main.post {
-                sync()
-                // Key ids may hold underscores, so every running source is told; each re-reads only its own.
+                // Hide after and the choice about the launcher's own pages are this feature's; the rest are the sources'.
+                if (key.endsWith(GlanceOptions.HIDE_AFTER) || key == GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE)) sync() else refresh()
+                // One id may begin another ("date", "date_short"): then both are told. The others have nothing to read again.
                 for (source in running.values) {
+                    if (!key.startsWith(source.id + "_", GlanceOptions.KEY_PREFIX.length)) continue
                     runCatching { source.onOptionsChanged() }.onFailure { host.logger.warn("At a Glance source ${source.id} failed on an option", it) }
                 }
             }
@@ -180,17 +188,20 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
     /** Starts the sources switched on and stops the ones switched off, then refreshes. */
     private fun sync() {
-        for (source in GlanceSources.all) {
-            val on = preferences.getBoolean(GlanceSources.key(source), false)
-            val isRunning = source.id in running
-            if (on && !isRunning) {
+        for (entry in GlanceSources.entries) {
+            val on = preferences.getBoolean(entry.key, false)
+            if (on == entry.id in running) continue
+            val source = entry.source
+            if (on) {
                 source.host = host
                 runCatching { source.start() }
                     .onSuccess { running[source.id] = source }
                     .onFailure { host.logger.warn("At a Glance source ${source.id} could not start", it) }
-            } else if (!on && isRunning) {
+            } else {
                 running.remove(source.id)
                 targets.forget(source.targetId)
+                scenes.forget(source.id)
+                scenes.forget(source.id + SAMPLE)
                 runCatching { source.stop() }.onFailure { host.logger.warn("At a Glance source ${source.id} could not stop", it) }
             }
         }
@@ -198,8 +209,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         active = GlancePrefs.ordered(running.values.toList(), order) { it.id }
         beforeStock = GlancePrefs.beforeStock(order)
         hideStock = preferences.getString(GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE), null) == GlancePrefs.HIDE_WITH_CARDS
-        whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to it } }.toMap()
-        conditions.update(whenOf.values)
+        whenOf = running.values.mapNotNull { source -> preferences.getString(GlanceWhen.key(source), null)?.let { source.id to GlanceRule.parse(it) } }.toMap()
+        conditions.update(whenOf.values.flatMapTo(HashSet()) { it.values })
         hideOf = running.values.mapNotNull { source ->
             if (source.showsFor) return@mapNotNull null
             GlanceOptions.hideMinutes(preferences.getString(GlanceOptions.key(source.id, GlanceOptions.HIDE_AFTER), null))
@@ -248,7 +259,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 }
                 val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
-                    cards += targets.card(id, item)
+                    cards += targets.card(id, scenes.draw(source, item))
                     if (before?.contains(source.id) == true) lead++
                 } else {
                     extras += id to item
@@ -284,6 +295,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         for (source in running.values) {
             runCatching { source.onCardSizeChanged() }.onFailure { host.logger.warn("At a Glance source ${source.id} failed on a size", it) }
         }
+        refresh()
     }
 
     /**
@@ -303,7 +315,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 val item = source.preview(moment) ?: return@runCatching
                 val id = source.targetId
                 if (source.kind == GlanceSource.Kind.CARD) {
-                    cards += targets.sample(id, item)
+                    cards += targets.sample(id, scenes.draw(source, item, source.id + SAMPLE))
                     if (before?.contains(source.id) == true) lead++
                 } else {
                     extras += id to item
@@ -311,6 +323,20 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             }.onFailure { host.logger.warn("At a Glance source ${source.id} failed in the preview", it) }
         }
         return targets.merge(given, cards, if (before == null) -1 else lead, extras, hideStock)
+    }
+
+    /** [source] alone as it is now: its content while it has some, else an example, else its name. Main thread. */
+    private fun look(source: GlanceSource, editing: String?): GlancePreview.Look {
+        val on = source.id in running
+        // A source switched off has no host yet; [sync] sets this same one when it starts.
+        if (!on) source.host = host
+        val asked = editing?.let(source::exampleOf)
+        val real = if (on && asked == null) source.content() else null
+        val item = asked ?: real
+            ?: runCatching { source.example() }.onFailure { host.logger.warn("At a Glance source ${source.id} has no example", it) }.getOrNull()
+            ?: GlanceItem(title = host.string(source.titleRes), subtitle = host.string(source.descriptionRes))
+        val card = source.kind == GlanceSource.Kind.CARD
+        return GlancePreview.Look(item, if (card) targets.sample(source.targetId, scenes.draw(source, item, source.id + SAMPLE)) else null, real != null)
     }
 
     /** After [owner] took [list] (on any thread): its changes animate in on the main thread ([GlanceMotion]). */
@@ -348,6 +374,11 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
         override fun changed() = refreshLater()
 
+        /** One Icon per drawable, so equal items compare equal. */
+        private val icons = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.drawable.Icon>()
+
+        override fun icon(drawable: Int) = icons.getOrPut(drawable) { super.icon(drawable) }
+
         override fun option(source: String, name: String): String? = preferences.getString(GlanceOptions.key(source, name), null)
     }
 
@@ -361,6 +392,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         const val PAGER = "smartspace_card_pager"
         const val DOTS = "smartspace_page_indicator"
         const val COMPONENT = "my.github.MrxSiN.pixellauncherevolved.glance"
+        /** The settings preview's own copy of a card, beside the one on the home screen. */
+        const val SAMPLE = "#demo"
         /** Prefixes every id this module adds, so none can equal a system target's. */
         const val ID_PREFIX = "ple_glance_"
     }

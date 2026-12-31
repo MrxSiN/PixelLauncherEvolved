@@ -4,10 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -17,7 +19,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life
 /**
  * What the system sources share, so turning several on costs one of each: the background thread
  * ([GlanceWorker], shared with the life sources),
- * one screen on/off receiver, and, for the battery users, one `ACTION_BATTERY_CHANGED` receiver.
+ * one screen on/off receiver, and, for the battery users, one `ACTION_BATTERY_CHANGED` receiver and one
+ * observer of Extreme charging's setting, which changes with no battery broadcast.
  *
  * While the phone is plugged in and the screen is on, every [SAMPLE_MILLIS] the thread reads
  * `BATTERY_PROPERTY_CURRENT_AVERAGE` (`CURRENT_NOW` where the device has no average) and `computeChargeTimeRemaining` (Binder calls, so never on the
@@ -53,6 +56,12 @@ internal object SystemMeter {
     /** The charger's agreed maximum current (µA) and voltage (µV), from the broadcast; 0 when it gives none. */
     @Volatile var maxMicroamps = 0; private set
     @Volatile var maxMicrovolts = 0; private set
+    /** The health HAL's charging state ([SystemLogic.STATE_LONG_LIFE] and [SystemLogic.STATE_ADAPTIVE] matter here). */
+    @Volatile var chargingState = SystemLogic.UNKNOWN; private set
+    /** Whether Settings' Charging optimization is set to Limit to 80%. */
+    @Volatile var limitOn = false; private set
+    /** Whether Pixel's Extreme charging (Pixel 11 Pro) is on. */
+    @Volatile var extreme = false; private set
     /** Android's estimate of when charging ends, wall-clock ms; 0 when it has none. */
     @Volatile var fullAt = 0L; private set
     /** The plug-in this process saw: its level and elapsed-realtime start; -1 when it was plugged before it watched. */
@@ -110,6 +119,8 @@ internal object SystemMeter {
         override fun onReceive(context: Context, intent: Intent) = readBattery(intent)
     }
 
+    private var extremeObserver: ContentObserver? = null
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
@@ -139,6 +150,16 @@ internal object SystemMeter {
             watchingBattery = true
             // The sticky broadcast is delivered to the receiver on the thread straight away.
             context.registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, handler, Context.RECEIVER_NOT_EXPORTED)
+            val observer = object : ContentObserver(handler) {
+                override fun onChange(selfChange: Boolean) {
+                    val now = readExtreme(context)
+                    if (now == extreme) return
+                    extreme = now
+                    notifyUsers()
+                }
+            }
+            extremeObserver = observer
+            context.contentResolver.registerContentObserver(Settings.Global.getUriFor(EXTREME_CHARGING), false, observer)
         }
         handler.post { if (user in users) user.onMeter() }
     }
@@ -150,6 +171,8 @@ internal object SystemMeter {
         if (watchingBattery && users.none { it.battery }) {
             watchingBattery = false
             runCatching { context.unregisterReceiver(batteryReceiver) }
+            extremeObserver?.let(context.contentResolver::unregisterContentObserver)
+            extremeObserver = null
             worker?.post { forgetBattery() }
         }
         if (users.isNotEmpty()) return
@@ -171,6 +194,9 @@ internal object SystemMeter {
         tenths = SystemLogic.UNKNOWN
         maxMicroamps = 0
         maxMicrovolts = 0
+        chargingState = SystemLogic.UNKNOWN
+        limitOn = false
+        extreme = false
         microamps = SystemLogic.UNKNOWN
         peakMilliwatts = SystemLogic.UNKNOWN
         fullAt = 0L
@@ -189,6 +215,11 @@ internal object SystemMeter {
         val nowTenths = if (intent.hasExtra(BatteryManager.EXTRA_TEMPERATURE)) intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) else SystemLogic.UNKNOWN
         val nowMaxAmps = intent.getIntExtra(EXTRA_MAX_CHARGING_CURRENT, 0)
         val nowMaxVolts = intent.getIntExtra(EXTRA_MAX_CHARGING_VOLTAGE, 0)
+        val nowState = intent.getIntExtra(EXTRA_CHARGING_STATUS, SystemLogic.UNKNOWN)
+        val context = context
+        // Changing the limit changes the charging state too, so the broadcast follows it.
+        val nowLimit = context != null && readLimit(context)
+        val nowExtreme = context != null && readExtreme(context)
         val first = level < 0
         if (nowPlugged == 0) peakMilliwatts = SystemLogic.UNKNOWN
         if (nowPlugged != 0 && plugged == 0 && !first) {
@@ -198,7 +229,8 @@ internal object SystemMeter {
             sessionLevel = -1
         }
         val changed = nowLevel != level || nowPlugged != plugged || nowStatus != status || nowVolts != millivolts || nowTenths != tenths ||
-            nowMaxAmps != maxMicroamps || nowMaxVolts != maxMicrovolts
+            nowMaxAmps != maxMicroamps || nowMaxVolts != maxMicrovolts ||
+            nowState != chargingState || nowLimit != limitOn || nowExtreme != extreme
         level = nowLevel
         plugged = nowPlugged
         status = nowStatus
@@ -206,6 +238,9 @@ internal object SystemMeter {
         tenths = nowTenths
         maxMicroamps = nowMaxAmps
         maxMicrovolts = nowMaxVolts
+        chargingState = nowState
+        limitOn = nowLimit
+        extreme = nowExtreme
         if (changed) notifyUsers()
         sample.run()
     }
@@ -214,6 +249,22 @@ internal object SystemMeter {
     private fun notifyUsers() {
         for (user in users) runCatching { user.onMeter() }.onFailure { logger?.warn("A system At a Glance source failed", it) }
     }
+
+    private fun readLimit(context: Context): Boolean =
+        runCatching { Settings.Secure.getInt(context.contentResolver, CHARGE_OPTIMIZATION, 0) == LIMIT_TO_80 }.getOrDefault(false)
+
+    private fun readExtreme(context: Context): Boolean =
+        runCatching { Settings.Global.getInt(context.contentResolver, EXTREME_CHARGING, 0) == 1 }.getOrDefault(false)
+
+    /** Pixel's Charging optimization and its Limit to 80% value, as SystemUI's `PowerUtils.isChargeLimitEnabledForUser` reads them. */
+    private const val CHARGE_OPTIMIZATION = "charge_optimization_mode"
+    private const val LIMIT_TO_80 = 1
+
+    /** Where SystemUI's `BatteryChargingRepository` keeps Extreme charging; cleared as the phone is unplugged. Only ever read here. */
+    private const val EXTREME_CHARGING = "bodega_enabled"
+
+    /** `BatteryManager.EXTRA_CHARGING_STATUS`, hidden from the SDK. */
+    private const val EXTRA_CHARGING_STATUS = "android.os.extra.CHARGING_STATUS"
 
     private const val SAMPLE_MILLIS = 5_000L
 

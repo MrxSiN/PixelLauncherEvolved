@@ -4,16 +4,21 @@ import android.content.Intent
 import android.os.BatteryManager
 import android.os.SystemClock
 import android.text.format.DateFormat
-
 import java.util.Date
 import java.util.Locale
-
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Pill
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Strip
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.system.SystemLogic.Charge
+import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
 /**
  * A source fed by [SystemMeter]: [compose] builds what it shows on the meter's thread, and At a
@@ -57,7 +62,7 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
     protected fun refresh() {
         val next = compose()
         val now = item
-        if (next?.title?.toString() == now?.title?.toString() && next?.subtitle?.toString() == now?.subtitle?.toString()) return
+        if (next?.scene == now?.scene && next?.title?.toString() == now?.title?.toString() && next?.subtitle?.toString() == now?.subtitle?.toString()) return
         item = next
         host.changed()
     }
@@ -67,7 +72,10 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
         refresh()
     }
 
-    protected fun watts(milliwatts: Int): String = String.format(Locale.getDefault(), "%.1f W", milliwatts / 1000f)
+    /** Whether watts are read to a tenth. */
+    protected open val decimals: Boolean get() = true
+
+    protected fun watts(milliwatts: Int): String = String.format(Locale.getDefault(), if (decimals) "%.1f W" else "%.0f W", milliwatts / 1000f)
 
     /** Watts into the battery now, or null without a reading. */
     protected fun power(): String? =
@@ -91,119 +99,130 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
 }
 
 /**
- * While plugged in: Charging, Charging wirelessly, Not charging or Charged, with the percent, and a
- * second line the person picks: power into the battery and Android's full-by estimate (the default),
- * that power alone, its peak since plugging in, what the charger can supply, those three together,
- * current and voltage, battery temperature, or what this plug-in added so far.
+ * While plugged in: Charging, Charging wirelessly, Extreme charging, Not charging or Charged, or what
+ * Pixel's battery protection is doing ([SystemLogic.Charge]), with the percent, beside a
+ * bolt that fills as the phone does. Under it, a pill for each reading the person switched on: the
+ * power into the battery, its peak since plugging in, what the charger can supply, current and voltage,
+ * battery temperature, what this plug-in added; over it, when Android expects it full.
  *
  * Watts, milliamps, volts and °C are the battery's own readings, so the battery side only. The
- * charger's number is the most it agreed to supply, not what flows. "Not charging" while plugged in says only that: Android does
- * not say why (adaptive charging, a charge limit, heat), so the card does not guess.
+ * charger's number is the most it agreed to supply, not what flows. "Not charging" while plugged in says only that: with no
+ * battery protection holding it Android does not say why (heat, a weak charger), so the card does not guess.
  */
 class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_charging_title, R.string.glance_system_charging_description) {
 
     override val options = listOf(
-        GlanceOption(
-            DETAIL, R.string.glance_option_charging_detail_title, GlanceOption.Type.CHOICE, R.string.glance_option_charging_detail_power,
-            listOf(
-                GlanceOption.Choice(NOW, R.string.glance_option_power_now),
-                GlanceOption.Choice(PEAK, R.string.glance_option_power_peak),
-                GlanceOption.Choice(CHARGER, R.string.glance_option_charging_detail_charger),
-                GlanceOption.Choice(ALL, R.string.glance_option_charging_detail_all),
-                GlanceOption.Choice(CURRENT, R.string.glance_option_charging_detail_current),
-                GlanceOption.Choice(TEMPERATURE, R.string.glance_option_charging_detail_temperature),
-                GlanceOption.Choice(SESSION, R.string.glance_option_charging_detail_session),
-            ),
-        ),
+        GlanceOptions.toggle(NOW, R.string.glance_option_charging_now),
+        GlanceOptions.toggle(PEAK, R.string.glance_option_charging_peak),
+        GlanceOptions.toggle(CHARGER, R.string.glance_option_charging_charger, on = false),
+        GlanceOptions.toggle(CURRENT, R.string.glance_option_charging_current, on = false),
+        GlanceOptions.toggle(TEMPERATURE, R.string.glance_option_charging_temperature, on = false),
+        GlanceOptions.toggle(SESSION, R.string.glance_option_charging_session, on = false),
+        GlanceOptions.toggle(FULL_BY, R.string.glance_option_charging_full_by),
     )
 
-    @Volatile private var detail: String? = null
+    /** The names of the readings switched on. */
+    @Volatile private var shown: Set<String> = emptySet()
 
     override fun readOptions() {
-        detail = option(DETAIL)
+        // Before each reading had a switch, one choice named the reading shown.
+        option(DETAIL)?.let { old ->
+            val on = if (old == ALL) setOf(NOW, PEAK, CHARGER) else setOf(old)
+            LauncherSettings.preferences(host.context).edit().apply {
+                for (reading in options) putString(GlanceOptions.key(id, reading.name), if (reading.name in on) GlanceOptions.ON else GlanceOptions.OFF)
+                remove(GlanceOptions.key(id, DETAIL))
+            }.apply()
+        }
+        shown = options.map { it.name }.filterTo(HashSet(), ::on)
     }
 
     override fun compose(): GlanceItem? {
         val m = SystemMeter
         if (m.plugged == 0 || m.level < 0) return null
-        val full = m.status == BatteryManager.BATTERY_STATUS_FULL
-        val state = when {
-            full -> R.string.glance_system_charged
-            !m.charging -> R.string.glance_system_not_charging
-            m.plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.glance_system_charging_wirelessly
-            else -> R.string.glance_system_charging
+        val charge = SystemLogic.charge(m.charging, m.status == BatteryManager.BATTERY_STATUS_FULL, m.level, m.chargingState, m.limitOn, m.extreme)
+        val state = when (charge) {
+            Charge.FULL -> R.string.glance_system_charged
+            Charge.AT_LIMIT -> R.string.glance_system_charged_to_limit
+            Charge.ADAPTIVE -> R.string.glance_system_adaptive
+            Charge.HELD -> R.string.glance_system_held
+            Charge.NOT_CHARGING -> R.string.glance_system_not_charging
+            Charge.EXTREME -> R.string.glance_system_extreme
+            Charge.RECALIBRATING, Charge.CHARGING ->
+                if (m.plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS) R.string.glance_system_charging_wirelessly else R.string.glance_system_charging
         }
-        return GlanceItem(
-            title = host.string(R.string.glance_system_state_percent, host.string(state), m.level),
-            subtitle = if (full) null else detail(),
-            icon = host.icon(R.drawable.ic_glance_extra_battery_charging),
-            tapIntent = batteryTap,
-            live = true,
+        val by = if (FULL_BY !in shown || !m.charging || m.fullAt <= 0) null
+        else host.string(if (SystemLogic.endsAtLimit(m.level, m.limitOn)) R.string.glance_system_done_by else R.string.glance_system_full_by, clock(m.fullAt))
+        return card(
+            host.string(state), m.level,
+            listOfNotNull(if (charge == Charge.RECALIBRATING) host.string(R.string.glance_system_recalibrating) else null, by).joinToString(" · ").ifEmpty { null },
+            readings(),
         )
     }
+
+    private fun card(state: String, level: Int, detail: String?, readings: List<String>) = GlanceItem(
+        title = host.string(R.string.glance_system_state_percent, state, level),
+        subtitle = detail,
+        icon = host.icon(R.drawable.ic_glance_extra_battery_charging),
+        tapIntent = batteryTap,
+        live = true,
+        scene = GlanceScene(
+            Art.LIQUID, if (readings.isEmpty()) Strip.NONE else Strip.PILLS, icon = host.icon(R.drawable.ic_scene_bolt), progress = level / 100f,
+            pills = readings.map { Pill(it) },
+        ),
+    )
 
     /** Demo: shown while the moment is plugged in; unplugged for real, the state and percent without readings. */
     override fun preview(moment: GlanceMoment): GlanceItem? {
         if (!moment.has(GlanceWhen.CHARGING)) return null
-        return content() ?: GlanceItem(
-            title = host.string(R.string.glance_system_state_percent, host.string(R.string.glance_system_charging), SystemMeter.level.coerceAtLeast(0)),
-            icon = host.icon(R.drawable.ic_glance_extra_battery_charging),
-            tapIntent = batteryTap,
-            live = true,
-        )
+        return content() ?: card(host.string(R.string.glance_system_charging), SystemMeter.level.coerceAtLeast(0), null, emptyList())
     }
 
-    private fun detail(): String? {
+    override fun example(): GlanceItem? {
+        readOptions()
+        val readings = listOfNotNull(
+            watts(18_200).takeIf { NOW in shown },
+            host.string(R.string.glance_system_power_peak, watts(27_000)).takeIf { PEAK in shown },
+            host.string(R.string.glance_system_power_charger, watts(30_000)).takeIf { CHARGER in shown },
+            host.string(R.string.glance_system_ma, 4_300).takeIf { CURRENT in shown },
+            String.format(Locale.getDefault(), "%.2f V", 4.21f).takeIf { CURRENT in shown },
+            celsius(312).takeIf { TEMPERATURE in shown },
+            host.string(R.string.glance_system_session, 22, 35).takeIf { SESSION in shown },
+        )
+        val by = if (FULL_BY in shown) host.string(R.string.glance_system_full_by, clock(System.currentTimeMillis() + 50 * 60_000L)) else null
+        return card(host.string(R.string.glance_system_charging), 64, by, readings)
+    }
+
+    /** What the battery and the charger read now, as short as a pill. */
+    private fun readings(): List<String> {
         val m = SystemMeter
-        return when (detail) {
-            CURRENT -> {
-                if (!m.charging) return null
-                val ma = SystemLogic.milliamps(m.microamps)
-                val parts = ArrayList<String>(2)
-                if (ma != SystemLogic.UNKNOWN) parts += host.string(R.string.glance_system_ma, ma)
-                if (m.millivolts != SystemLogic.UNKNOWN) parts += String.format(Locale.getDefault(), "%.2f V", m.millivolts / 1000f)
-                parts.joinToString(" · ").ifEmpty { null }
-            }
-            TEMPERATURE -> m.tenths.takeIf { it != SystemLogic.UNKNOWN }?.let { host.string(R.string.glance_system_battery_temperature, celsius(it)) }
-            NOW -> if (m.charging) power()?.let { host.string(R.string.glance_system_into_battery, it) } else null
-            PEAK -> if (m.charging) peak() else null
-            ALL -> {
-                if (!m.charging) return null
-                val now = power()?.let { host.string(R.string.glance_system_power_now, it) }
-                listOfNotNull(now, peak(), charger()).joinToString(" · ").ifEmpty { null }
-            }
-            CHARGER -> {
-                val mw = SystemLogic.chargerMilliwatts(m.maxMicroamps, m.maxMicrovolts)
-                if (mw == SystemLogic.UNKNOWN) return null
-                host.string(
-                    R.string.glance_system_charger, watts(mw),
-                    String.format(Locale.getDefault(), "%.0f V", m.maxMicrovolts / 1_000_000f),
-                    String.format(Locale.getDefault(), "%.1f A", m.maxMicroamps / 1_000_000f),
-                )
-            }
-            SESSION -> {
-                if (m.sessionLevel < 0) return null
-                val minutes = ((SystemClock.elapsedRealtime() - m.sessionStart) / 60_000L).toInt()
-                host.string(R.string.glance_system_session, m.level - m.sessionLevel, minutes)
-            }
-            else -> {
-                if (!m.charging) return null
-                val power = power()?.let { host.string(R.string.glance_system_into_battery, it) }
-                val by = if (m.fullAt > 0) host.string(R.string.glance_system_full_by, clock(m.fullAt)) else null
-                listOfNotNull(power, by).joinToString(" · ").ifEmpty { null }
-            }
+        val out = ArrayList<String>()
+        if (m.charging) {
+            if (NOW in shown) power()?.let { out += it }
+            if (PEAK in shown) peak()?.let { out += it }
         }
+        if (CHARGER in shown) charger()?.let { out += it }
+        if (CURRENT in shown && m.charging) {
+            SystemLogic.milliamps(m.microamps).takeIf { it != SystemLogic.UNKNOWN }?.let { out += host.string(R.string.glance_system_ma, it) }
+            if (m.millivolts != SystemLogic.UNKNOWN) out += String.format(Locale.getDefault(), "%.2f V", m.millivolts / 1000f)
+        }
+        if (TEMPERATURE in shown && m.tenths != SystemLogic.UNKNOWN) out += celsius(m.tenths)
+        if (SESSION in shown && m.sessionLevel >= 0) {
+            out += host.string(R.string.glance_system_session, m.level - m.sessionLevel, ((SystemClock.elapsedRealtime() - m.sessionStart) / 60_000L).toInt())
+        }
+        return out
     }
 
     private companion object {
+        /** The one choice there was before, and its value for three of them. */
         const val DETAIL = "detail"
+        const val ALL = "all"
         const val NOW = "now"
         const val PEAK = "peak"
-        const val ALL = "all"
         const val CURRENT = "current"
         const val TEMPERATURE = "temperature"
         const val SESSION = "session"
         const val CHARGER = "charger"
+        const val FULL_BY = "full_by"
     }
 }
 
@@ -220,12 +239,17 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
                 GlanceOption.Choice(FULL_BY, R.string.glance_option_speed_full_by),
             ),
         ),
+        GlanceOptions.toggle(DECIMALS, R.string.glance_option_speed_decimals),
     )
+
+    override val decimals: Boolean get() = tenths
+    @Volatile private var tenths = true
 
     @Volatile private var show: String? = null
 
     override fun readOptions() {
         show = option(SHOW)
+        tenths = on(DECIMALS)
     }
 
     override fun compose(): GlanceItem? {
@@ -238,7 +262,22 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
             CHARGER -> charger()
             else -> power()
         } ?: return null
-        return GlanceItem(title = title, icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
+        return item(title)
+    }
+
+    private fun item(title: String) = GlanceItem(title = title, icon = host.icon(R.drawable.ic_glance_extra_battery_charging), tapIntent = batteryTap)
+
+    override fun example(): GlanceItem? {
+        readOptions()
+        return item(
+            when (show) {
+                MILLIAMPS -> host.string(R.string.glance_system_ma, 4_300)
+                FULL_BY -> host.string(R.string.glance_system_full_by_short, clock(System.currentTimeMillis() + 50 * 60_000L))
+                PEAK -> host.string(R.string.glance_system_power_peak, watts(27_000))
+                CHARGER -> host.string(R.string.glance_system_power_charger, watts(30_000))
+                else -> watts(EXAMPLE_MILLIWATTS)
+            },
+        )
     }
 
     /** Demo: shown while the moment is charging; with no reading for real, "Charging" stands in for the number. */
@@ -248,7 +287,9 @@ class ChargingExtra : MeterSource("charging_speed", Kind.EXTRA, R.string.glance_
     }
 
     private companion object {
+        const val EXAMPLE_MILLIWATTS = 18_200
         const val SHOW = "show"
+        const val DECIMALS = "decimals"
         const val PEAK = "peak"
         const val CHARGER = "charger"
         const val MILLIAMPS = "ma"

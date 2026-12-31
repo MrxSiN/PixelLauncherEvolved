@@ -69,6 +69,7 @@ class CalendarProvider : ContentProvider() {
         var begins = LongArray(CAPACITY)
         var ends = LongArray(CAPACITY)
         var titles = arrayOfNulls<String>(CAPACITY)
+        val places = ArrayList<String>()
         var n = 0
         runCatching {
             context.contentResolver.query(
@@ -85,11 +86,12 @@ class CalendarProvider : ContentProvider() {
                         ids = ids.copyOf(n * 2); begins = begins.copyOf(n * 2); ends = ends.copyOf(n * 2); titles = titles.copyOf(n * 2)
                     }
                     ids[n] = it.getLong(0); titles[n] = it.getString(1); begins[n] = it.getLong(2); ends[n] = it.getLong(3)
+                    places += it.getString(4).orEmpty()
                     n++
                 }
             }
         }.onFailure { Log.w(AndroidLogger.TAG, "The calendar could not be read", it) }
-        return CalendarWire.events(ids.copyOf(n), Array(n) { titles[it].orEmpty() }, begins.copyOf(n), ends.copyOf(n))
+        return CalendarWire.events(ids.copyOf(n), Array(n) { titles[it].orEmpty() }, begins.copyOf(n), ends.copyOf(n), places.toTypedArray())
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
@@ -102,12 +104,13 @@ class CalendarProvider : ContentProvider() {
         const val CAPACITY = 32
         const val LIMIT = 512
 
-        // The four columns the launcher uses.
+        // The columns the launcher uses.
         val PROJECTION = arrayOf(
             CalendarContract.Instances.EVENT_ID,
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END,
+            CalendarContract.Instances.EVENT_LOCATION,
         )
     }
 }

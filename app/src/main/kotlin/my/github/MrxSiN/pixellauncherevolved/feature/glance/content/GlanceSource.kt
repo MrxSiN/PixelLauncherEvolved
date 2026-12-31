@@ -6,10 +6,9 @@ import android.content.Intent
 import android.content.res.Resources
 import android.graphics.drawable.Icon
 import android.os.Handler
-
 import androidx.annotation.StringRes
-
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
 
 /**
  * One kind of content At a Glance can show, rewritten from a Smartspacer built-in.
@@ -36,8 +35,8 @@ abstract class GlanceSource(
     /** A permission the launcher's process must hold for this source to show anything, or null. */
     open val permission: String? = null
 
-    /** A permission this module's app must hold for this source (it reads there for the launcher), or null. */
-    open val moduleAccess: String? = null
+    /** The permissions this module's app must hold for this source (it reads there for the launcher). */
+    open val moduleAccess: List<String> = emptyList()
 
     /** What this source lets the person choose about its content; Hide after applies to every source besides. */
     open val options: List<GlanceOption> = emptyList()
@@ -63,6 +62,16 @@ abstract class GlanceSource(
      */
     open fun preview(moment: GlanceMoment): GlanceItem? = content()
 
+    /**
+     * What the customization page shows while there is nothing real: made-up content through the same
+     * options, read as they are now, so each change can be seen. Main thread; [host] is set, but the
+     * source may be switched off, so nothing [start] prepares may be needed. Null when only real content will do.
+     */
+    open fun example(): GlanceItem? = content()
+
+    /** An example showing what option [name] changes, when what shows now would not; null when it does. */
+    open fun exampleOf(name: String): GlanceItem? = null
+
     /** Main thread: one of the `glance_option_` values changed. Cache what is needed in `@Volatile` fields. */
     open fun onOptionsChanged() {}
 
@@ -71,6 +80,9 @@ abstract class GlanceSource(
 
     /** This source's stored value for option [name], or null for the default. */
     protected fun option(name: String): String? = host.option(id, name)
+
+    /** Whether the [GlanceOption.Type.TOGGLE] option [name] is on. */
+    protected fun on(name: String): Boolean = GlanceOptions.isOn(options.firstOrNull { it.name == name }, option(name))
 }
 
 /**
@@ -93,6 +105,11 @@ data class GlanceItem(
     val remoteViews: android.widget.RemoteViews? = null,
     /** A card only: its text is a reading that ticks (watts, °C), so a change in it updates in place, unanimated. */
     val live: Boolean = false,
+    /** A card only: what is drawn around its text ([SceneDraw] turns it into [remoteViews]). */
+    val scene: GlanceScene? = null,
+    /** What a tap on the scene's picture does, when that is not what a tap on the card does, and its name. */
+    val action: PendingIntent? = null,
+    @param:StringRes val actionRes: Int = 0,
 )
 
 /** What a running source may use. */
@@ -128,5 +145,6 @@ interface GlanceHost {
     /** One of this module's drawables as an Icon the launcher can draw. */
     fun icon(drawable: Int): Icon = Icon.createWithResource(modulePackage, drawable)
 
-    fun string(@StringRes id: Int, vararg args: Any): String = resources?.getString(id, *args).orEmpty()
+    /** Formatted only with [args]: a plain text may hold a percent sign. */
+    fun string(@StringRes id: Int, vararg args: Any): String = (if (args.isEmpty()) resources?.getString(id) else resources?.getString(id, *args)).orEmpty()
 }

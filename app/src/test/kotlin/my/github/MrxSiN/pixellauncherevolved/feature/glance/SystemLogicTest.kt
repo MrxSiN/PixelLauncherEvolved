@@ -1,6 +1,7 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance
 
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.system.SystemLogic
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.system.SystemLogic.Charge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +27,37 @@ class SystemLogicTest {
         assertEquals(19_800, SystemLogic.chargerMilliwatts(2_200_000, 9_000_000))
         assertEquals(SystemLogic.UNKNOWN, SystemLogic.chargerMilliwatts(0, 9_000_000))
         assertEquals(SystemLogic.UNKNOWN, SystemLogic.chargerMilliwatts(2_200_000, 0))
+    }
+
+    @Test
+    fun chargeFollowsTheBatterysProtection() {
+        fun charge(level: Int, charging: Boolean = true, state: Int = 1, limitOn: Boolean = true, extreme: Boolean = false) =
+            SystemLogic.charge(charging, level == 100, level, state, limitOn, extreme)
+        val longLife = SystemLogic.STATE_LONG_LIFE
+        val adaptive = SystemLogic.STATE_ADAPTIVE
+
+        // Long life is told all the way up with the limit on: still charging.
+        assertEquals(Charge.CHARGING, charge(48, state = longLife))
+        assertEquals(Charge.AT_LIMIT, charge(80, state = longLife))
+        assertEquals(Charge.AT_LIMIT, charge(80, charging = false, state = longLife))
+        assertEquals(Charge.HELD, charge(60, charging = false, state = longLife))
+        assertEquals(Charge.RECALIBRATING, charge(81))
+        assertEquals(Charge.RECALIBRATING, charge(90, state = longLife))
+        assertEquals(Charge.FULL, charge(100, state = longLife))
+
+        assertEquals(Charge.CHARGING, charge(90, limitOn = false))
+        assertEquals(Charge.HELD, charge(80, charging = false, state = longLife, limitOn = false))
+        assertEquals(Charge.ADAPTIVE, charge(80, charging = false, state = adaptive, limitOn = false))
+        assertEquals(Charge.CHARGING, charge(90, state = adaptive, limitOn = false))
+        assertEquals(Charge.NOT_CHARGING, charge(60, charging = false, limitOn = false))
+
+        assertEquals(Charge.EXTREME, charge(48, state = longLife, extreme = true))
+        assertEquals(Charge.AT_LIMIT, charge(80, charging = false, state = longLife, extreme = true))
+        assertEquals(Charge.NOT_CHARGING, charge(48, charging = false, extreme = true))
+
+        assertTrue(SystemLogic.endsAtLimit(79, limitOn = true))
+        assertFalse(SystemLogic.endsAtLimit(81, limitOn = true))
+        assertFalse(SystemLogic.endsAtLimit(50, limitOn = false))
     }
 
     @Test

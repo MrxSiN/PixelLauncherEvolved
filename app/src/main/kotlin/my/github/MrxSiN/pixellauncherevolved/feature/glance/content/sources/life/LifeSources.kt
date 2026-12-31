@@ -8,24 +8,30 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
+import android.icu.util.ULocale
 import android.net.Uri
 import android.os.Handler
 import android.os.PowerManager
 import android.os.SystemClock
 import android.text.format.DateFormat
-
 import java.time.LocalDate
+import java.time.MonthDay
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Date
 import java.util.TimeZone
-
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.cards.GlanceCardTimes
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationPick
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.WellbeingTally
@@ -64,7 +70,7 @@ abstract class ItemSource(id: String, kind: Kind, title: Int, description: Int) 
     protected fun publish(next: GlanceItem?, force: Boolean = false) {
         val now = item
         // TextUtils.equals compares the text without copying it into new strings.
-        if (!force && (next == null) == (now == null) &&
+        if (!force && next?.scene == now?.scene && next?.live == now?.live && (next == null) == (now == null) &&
             android.text.TextUtils.equals(next?.title, now?.title) && android.text.TextUtils.equals(next?.subtitle, now?.subtitle)
         ) {
             item = next
@@ -123,25 +129,55 @@ class CountdownCard : DailySource("countdown", Kind.CARD, R.string.glance_life_c
     override val options = listOf(
         GlanceOption(LABEL, R.string.glance_option_countdown_label, GlanceOption.Type.TEXT, R.string.glance_option_countdown_label_hint),
         GlanceOption(DAY, R.string.glance_option_countdown_day, GlanceOption.Type.DATE),
+        GlanceOption(
+            COUNT, R.string.glance_option_countdown_count, GlanceOption.Type.CHOICE, R.string.glance_option_countdown_days,
+            listOf(GlanceOption.Choice(WEEKS, R.string.glance_option_countdown_weeks), GlanceOption.Choice(SLEEPS, R.string.glance_option_countdown_sleeps)),
+        ),
+        GlanceOptions.toggle(DATE, R.string.glance_option_countdown_date),
+        GlanceOptions.toggle(YEARLY, R.string.glance_option_countdown_yearly, on = false),
     )
 
     override fun build(today: LocalDate): GlanceItem? {
-        val day = LifeLogic.date(option(DAY)) ?: return null
+        val day = LifeLogic.date(option(DAY))?.let { if (on(YEARLY)) today.plusDays(LifeLogic.daysToBirthday(today, MonthDay.from(it))) else it } ?: return null
+        return build(today, day)
+    }
+
+    override fun example(): GlanceItem? = LocalDate.now().let { build(it) ?: build(it, it.plusDays(12)) }
+
+    private fun build(today: LocalDate, day: LocalDate): GlanceItem? {
         val days = LifeLogic.daysUntil(today, day)
         if (days < 0) return null
         val label = option(LABEL)?.trim()?.takeIf { it.isNotEmpty() } ?: host.string(R.string.glance_option_countdown_label_hint)
         val title = when (days) {
             0L -> host.string(R.string.glance_life_countdown_today, label)
             1L -> host.string(R.string.glance_life_countdown_tomorrow, label)
-            else -> host.resources?.getQuantityString(R.plurals.glance_life_countdown_days, days.toInt(), label, days.toInt()) ?: return null
+            else -> when (option(COUNT)) {
+                WEEKS -> host.string(R.string.glance_life_countdown_in, label, weeks(days))
+                SLEEPS -> host.resources?.getQuantityString(R.plurals.glance_life_countdown_sleeps, days.toInt(), label, days.toInt())
+                else -> host.resources?.getQuantityString(R.plurals.glance_life_countdown_days, days.toInt(), label, days.toInt())
+            } ?: return null
         }
         val date = DateFormat.getLongDateFormat(host.context).format(Date(day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()))
-        return GlanceItem(title = title, subtitle = date, icon = host.icon(R.drawable.ic_glance_card_calendar))
+        return GlanceItem(
+            title = title, subtitle = date.takeIf { on(DATE) }, icon = host.icon(R.drawable.ic_glance_card_calendar),
+            scene = GlanceScene(Art.FLIP, glyph = days.toString()),
+        )
+    }
+
+    /** "3 weeks, 2 days", in the phone's language. */
+    private fun weeks(days: Long): String {
+        val parts = listOf(Measure(days / 7, MeasureUnit.WEEK), Measure(days % 7, MeasureUnit.DAY)).filter { it.number.toLong() > 0 }
+        return MeasureFormat.getInstance(ULocale.getDefault(), MeasureFormat.FormatWidth.WIDE).formatMeasures(*parts.toTypedArray())
     }
 
     private companion object {
         const val LABEL = "label"
         const val DAY = "day"
+        const val COUNT = "count"
+        const val WEEKS = "weeks"
+        const val SLEEPS = "sleeps"
+        const val DATE = "date"
+        const val YEARLY = "yearly"
     }
 }
 
@@ -151,25 +187,38 @@ class NoteCard : ItemSource("note", Kind.CARD, R.string.glance_life_note_title, 
     override val options = listOf(
         GlanceOption(TEXT, R.string.glance_option_note_text, GlanceOption.Type.TEXT, R.string.glance_option_note_text_hint),
         GlanceOption(DETAIL, R.string.glance_option_note_detail, GlanceOption.Type.TEXT),
+        GlanceOptions.toggle(HAND, R.string.glance_option_note_hand),
     )
 
     override fun onStart() = onOptionsChanged()
 
-    override fun onOptionsChanged() {
-        val text = option(TEXT)?.trim()?.takeIf { it.isNotEmpty() }
-        publish(text?.let { GlanceItem(title = it, subtitle = option(DETAIL)?.trim()?.takeIf { d -> d.isNotEmpty() }, icon = host.icon(R.drawable.ic_glance_note)) })
-    }
+    override fun onOptionsChanged() = publish(note()?.let(::item))
+
+    override fun example(): GlanceItem? = item(note() ?: host.string(R.string.glance_option_note_text_hint))
+
+    private fun note() = option(TEXT)?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun item(text: String) = GlanceItem(
+        title = text, subtitle = option(DETAIL)?.trim()?.takeIf { it.isNotEmpty() }, icon = host.icon(R.drawable.ic_glance_note),
+        scene = GlanceScene(Art.COOKIE, lobes = 6, icon = host.icon(R.drawable.ic_glance_note), hand = on(HAND)),
+    )
 
     private companion object {
         const val TEXT = "text"
         const val DETAIL = "detail"
+        const val HAND = "hand"
     }
 }
 
 /** Another city's time beside the date ("London 10:42"), driven by `ACTION_TIME_TICK`. */
 class WorldClockExtra : ItemSource("world_clock", Kind.EXTRA, R.string.glance_life_world_title, R.string.glance_life_world_description) {
 
-    override val options = listOf(GlanceOption(CITY, R.string.glance_option_world_city, GlanceOption.Type.TEXT, R.string.glance_option_world_city_hint))
+    override val options = listOf(
+        GlanceOption(CITY, R.string.glance_option_world_city, GlanceOption.Type.TEXT, R.string.glance_option_world_city_hint),
+        GlanceFormats.time(),
+        GlanceOptions.toggle(NAMED, R.string.glance_option_world_named),
+        GlanceOption(CALLED, R.string.glance_option_world_called, GlanceOption.Type.TEXT, R.string.glance_option_world_called_hint),
+    )
 
     @Volatile private var zone: ZoneId? = null
 
@@ -204,17 +253,24 @@ class WorldClockExtra : ItemSource("world_clock", Kind.EXTRA, R.string.glance_li
     override fun preview(moment: GlanceMoment): GlanceItem? =
         zone?.let { z -> item(z, java.time.Instant.ofEpochMilli(moment.millis()).atZone(z)) }
 
+    override fun example(): GlanceItem? = (LifeLogic.zone(option(CITY))?.let(ZoneId::of) ?: ZoneId.of(EXAMPLE_ZONE)).let { item(it, ZonedDateTime.now(it)) }
+
     private fun item(z: ZoneId, time: ZonedDateTime): GlanceItem {
         val format = if (DateFormat.is24HourFormat(host.context)) "%02d:%02d" else "%d:%02d"
         val hour = if (DateFormat.is24HourFormat(host.context)) time.hour else (time.hour + 11) % 12 + 1
+        val said = GlanceFormats.write(option(GlanceFormats.FORMAT), time.toInstant().toEpochMilli(), z.id) ?: String.format(format, hour, time.minute)
+        val name = option(CALLED)?.trim()?.takeIf { it.isNotEmpty() } ?: LifeLogic.city(z.id)
         return GlanceItem(
-            title = "${LifeLogic.city(z.id)} ${String.format(format, hour, time.minute)}",
+            title = if (on(NAMED)) "$name $said" else said,
             icon = host.icon(R.drawable.ic_glance_world),
         )
     }
 
     private companion object {
         const val CITY = "city"
+        const val EXAMPLE_ZONE = "Europe/London"
+        const val NAMED = "named"
+        const val CALLED = "called"
     }
 }
 
@@ -236,12 +292,18 @@ class CommuteCard : ItemSource("commute", Kind.CARD, R.string.glance_life_commut
                 GlanceOption.Choice("bicycling", R.string.glance_option_commute_bicycling),
             ),
         ),
+        GlanceOptions.toggle(ADDRESS, R.string.glance_option_commute_address),
     )
 
     override fun onStart() = onOptionsChanged()
 
-    override fun onOptionsChanged() {
-        val place = option(PLACE)?.trim()?.takeIf { it.isNotEmpty() } ?: return publish(null)
+    override fun onOptionsChanged() = publish(place()?.let(::item))
+
+    override fun example(): GlanceItem? = item(place() ?: host.string(R.string.studio_sample_office))
+
+    private fun place() = option(PLACE)?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun item(place: String): GlanceItem {
         val label = option(LABEL)?.trim()?.takeIf { it.isNotEmpty() }
         val mode = option(MODE) ?: "driving"
         val uri = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
@@ -249,13 +311,12 @@ class CommuteCard : ItemSource("commute", Kind.CARD, R.string.glance_life_commut
             .appendQueryParameter("destination", place)
             .appendQueryParameter("travelmode", mode)
             .build()
-        publish(
-            GlanceItem(
-                title = host.string(R.string.glance_life_commute_to, label ?: place),
-                subtitle = if (label != null) place else host.string(R.string.glance_life_commute_tap),
-                icon = host.icon(R.drawable.ic_glance_directions),
-                tapIntent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            ),
+        return GlanceItem(
+            title = host.string(R.string.glance_life_commute_to, label ?: place),
+            subtitle = if (label != null && on(ADDRESS)) place else host.string(R.string.glance_life_commute_tap),
+            scene = GlanceScene(Art.COOKIE, lobes = 8),
+            icon = host.icon(R.drawable.ic_glance_directions),
+            tapIntent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 
@@ -263,6 +324,7 @@ class CommuteCard : ItemSource("commute", Kind.CARD, R.string.glance_life_commut
         const val PLACE = "place"
         const val LABEL = "label"
         const val MODE = "mode"
+        const val ADDRESS = "address"
     }
 }
 
@@ -277,8 +339,9 @@ class NewAppCard : ItemSource("new_app", Kind.CARD, R.string.glance_life_new_app
         GlanceOption(
             HOURS, R.string.glance_option_new_app_hours, GlanceOption.Type.CHOICE, R.string.glance_option_new_app_24,
             listOf(GlanceOption.Choice("6", R.string.glance_option_new_app_6), GlanceOption.Choice("72", R.string.glance_option_new_app_72)),
-            R.plurals.glance_unit_hours,
+            R.plurals.glance_unit_hours, number = 24,
         ),
+        GlanceOptions.toggle(WHEN, R.string.glance_option_new_app_when),
     )
 
     override val showsFor: Boolean get() = true
@@ -319,25 +382,33 @@ class NewAppCard : ItemSource("new_app", Kind.CARD, R.string.glance_life_new_app
             .sortedByDescending { it.firstInstallTime }
             .firstOrNull { pm.getLaunchIntentForPackage(it.packageName) != null }
         if (newest == null) return publish(null)
+        publish(item(newest))
+        runOnWorker(read, newest.firstInstallTime + hours * HOUR - now + 1_000L)
+    }
+
+    /** This module's own app, as if just installed. */
+    override fun example(): GlanceItem? = item(host.context.packageManager.getPackageInfo(host.modulePackage, 0))
+
+    private fun item(newest: android.content.pm.PackageInfo): GlanceItem {
+        val pm = host.context.packageManager
         val info = newest.applicationInfo
-        publish(
-            GlanceItem(
+        return GlanceItem(
                 title = host.string(R.string.glance_life_new_app_name, info?.loadLabel(pm) ?: newest.packageName),
-                subtitle = host.string(
+                subtitle = if (!on(WHEN)) null else host.string(
                     R.string.glance_life_new_app_when,
                     if (android.text.format.DateUtils.isToday(newest.firstInstallTime)) clock(newest.firstInstallTime)
                     else DateFormat.getMediumDateFormat(host.context).format(Date(newest.firstInstallTime)),
                 ),
                 icon = info?.icon?.takeIf { it != 0 }?.let { Icon.createWithResource(newest.packageName, it) },
                 tintIcon = false,
+                scene = GlanceScene(Art.COOKIE, lobes = 12, coloured = true),
                 tapIntent = launch(newest.packageName),
-            ),
-        )
-        runOnWorker(read, newest.firstInstallTime + hours * HOUR - now + 1_000L)
+            )
     }
 
     private companion object {
         const val HOURS = "hours"
+        const val WHEN = "when"
         const val DEFAULT_HOURS = 24
         const val HOUR = 3_600_000L
     }
@@ -357,8 +428,9 @@ class AppTimeCard : ItemSource("app_time", Kind.CARD, R.string.glance_life_app_t
         GlanceOption(
             LIMIT, R.string.glance_option_app_time_limit, GlanceOption.Type.CHOICE, R.string.glance_option_app_time_60,
             listOf(GlanceOption.Choice("30", R.string.glance_option_app_time_30), GlanceOption.Choice("120", R.string.glance_option_app_time_120)),
-            R.plurals.glance_unit_minutes,
+            R.plurals.glance_unit_minutes, number = 60,
         ),
+        GlanceOptions.toggle(OVER, R.string.glance_option_app_time_over),
     )
 
     @Volatile private var apps: Set<String> = emptySet()
@@ -426,24 +498,32 @@ class AppTimeCard : ItemSource("app_time", Kind.CARD, R.string.glance_life_app_t
         val top = tally.top(1).firstOrNull() ?: return publish(null)
         val millis = tally.millisOf(top)
         if (millis < limit * 60_000L) return publish(null)
-        val pm = host.context.packageManager
-        val label = runCatching { pm.getApplicationInfo(top, 0).loadLabel(pm) }.getOrDefault(top)
+        publish(item(label(top) ?: top, millis, limit).copy(tapIntent = launch(top)))
+    }
+
+    private fun label(pkg: String): CharSequence? = host.context.packageManager.let { pm -> runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm) }.getOrNull() }
+
+    override fun example(): GlanceItem? {
+        val limit = GlanceOptions.number(option(LIMIT), DEFAULT_LIMIT)
+        return item(NotificationPick.apps(option(APPS)).firstOrNull()?.let(::label) ?: host.string(R.string.studio_sample_videos), (limit + 12) * 60_000L, limit)
+    }
+
+    private fun item(label: CharSequence, millis: Long, limit: Int): GlanceItem {
         val h = WellbeingTally.hours(millis)
         val m = WellbeingTally.minutes(millis)
         val time = if (h > 0) host.string(R.string.glance_more_wellbeing_hm, h, m) else host.string(R.string.glance_more_wellbeing_m, m)
-        publish(
-            GlanceItem(
-                title = host.string(R.string.glance_life_app_time_used, label, time),
-                subtitle = host.resources?.getQuantityString(R.plurals.glance_life_app_time_over, limit, limit),
-                icon = host.icon(R.drawable.ic_glance_hourglass),
-                tapIntent = launch(top),
-            ),
+        return GlanceItem(
+            title = host.string(R.string.glance_life_app_time_used, label, time),
+            subtitle = if (on(OVER)) host.resources?.getQuantityString(R.plurals.glance_life_app_time_over, limit, limit) else null,
+            scene = GlanceScene(Art.SAND, progress = 1f),
+            icon = host.icon(R.drawable.ic_glance_hourglass),
         )
     }
 
     private companion object {
         const val APPS = "apps"
         const val LIMIT = "limit"
+        const val OVER = "over"
         const val DEFAULT_LIMIT = 60
         const val REFRESH_MILLIS = 5 * 60_000L
     }

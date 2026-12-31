@@ -36,15 +36,13 @@
     <string name="glance_where_all_title">Every home screen</string>
     <string name="glance_where_all_summary">Also on pages with a free top row</string>
     <string name="glance_calendar_note_title">Allow access</string>
-    <string name="glance_calendar_note_summary">Tap so the cards you switched on can read what they show</string>
 
     <string name="glance_preview_page">At a Glance preview, page %1$d of %2$d</string>
     <string name="glance_preview_live">Live</string>
     <string name="glance_preview_try">Demo</string>
     <string name="glance_preview_badge_live">Live</string>
     <string name="glance_preview_badge_try">Demo</string>
-    <string name="glance_try_time">Time of day</string>
-    <string name="glance_try_state">Phone</string>
+    <string name="glance_try_drag">Drag the sun, or tap the time</string>
     <string name="glance_try_now">Now</string>
 
     <string name="glance_sheet_on">On</string>
@@ -71,7 +69,12 @@
     <string name="glance_short_hide">Hides after %1$s</string>
 
     <string name="glance_menu_settings">Customize</string>
-    <string name="glance_when_custom">Custom time…</string>
+    <string name="glance_when_custom">Set a custom time</string>
+    <string name="glance_when_custom_clear">Remove custom time</string>
+    <string name="glance_when_hint">Always, until you pick something below</string>
+    <string name="glance_when_any">Any of these</string>
+    <string name="glance_when_all">All of these</string>
+    <string name="glance_when_reset">Always show</string>
     <string name="glance_when_custom_title">Custom time</string>
     <string name="glance_custom_from">From</string>
     <string name="glance_custom_to">To</string>
@@ -80,7 +83,6 @@
     <string name="glance_days_every">Every day</string>
     <string name="glance_days_weekdays">Weekdays</string>
     <string name="glance_days_weekends">Weekends</string>
-    <string name="glance_try_pick">Pick a time…</string>
     <string name="glance_reset">Reset At a Glance</string>
     <string name="glance_reset_title">Reset At a Glance?</string>
     <string name="glance_reset_message">Every card and extra turns off, and every choice goes back to its default. Where it shows stays as it is.</string>

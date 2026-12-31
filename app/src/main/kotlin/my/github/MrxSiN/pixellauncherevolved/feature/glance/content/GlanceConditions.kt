@@ -196,10 +196,19 @@ internal class GlanceConditions(
         )
     }
 
-    fun holds(value: String?): Boolean {
+    /** [rule] as a whole; null is always. */
+    fun holds(rule: GlanceRule?): Boolean {
+        if (rule == null) return true
+        if (!rule.needsClock) return rule.holds(0, state)
+        val now = Calendar.getInstance()
+        return rule.holds(now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), state, now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY)
+    }
+
+    /** One [GlanceWhen] value, for a widget stack's rule. */
+    fun holds(value: String): Boolean {
         // Most sources show always, and the rest mostly on a state: neither needs the clock, which
         // costs a Calendar (several objects) per source per At a Glance update.
-        if (value == null || GlanceWhen.isState(value)) return GlanceWhen.holds(value, 0, state)
+        if (GlanceWhen.isState(value)) return GlanceWhen.holds(value, 0, state)
         val now = Calendar.getInstance()
         return GlanceWhen.holds(
             value, now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), state, now.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY,

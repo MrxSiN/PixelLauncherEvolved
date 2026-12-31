@@ -10,16 +10,18 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.text.format.DateFormat
-
 import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
-
 import my.github.MrxSiN.pixellauncherevolved.R
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceFormats
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.CalendarBridge
 
 /**
@@ -27,8 +29,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.Cale
  * settings: every visible calendar, events starting within 15 minutes or already started and not yet
  * over, no all-day or cancelled events. Title (with "in 12m" for the last hour), the time range as
  * subtitle, and a tap that opens the event. The calendars option narrows it to one calendar (Smartspacer
- * allows several). Without dismissing, location
- * line and several events at once: the earliest event that qualifies is shown.
+ * allows several). Without dismissing and several events at once: the earliest event that qualifies is shown.
  *
  * The launcher's process holds no Calendar permission, so the events come from this module's app
  * ([CalendarBridge]), which the person lets read the calendar from the At a Glance settings; without
@@ -44,7 +45,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.Cale
  */
 class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_calendar_title, R.string.glance_card_calendar_description) {
 
-    override val moduleAccess: String = android.Manifest.permission.READ_CALENDAR
+    override val moduleAccess = listOf(android.Manifest.permission.READ_CALENDAR)
 
     private class Events(
         val day: Long,
@@ -52,6 +53,7 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
         val titles: Array<String>,
         val starts: LongArray,
         val ends: LongArray,
+        val places: Array<String>,
     )
 
     override val options = listOf(
@@ -63,8 +65,13 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
                 GlanceOption.Choice("60", R.string.glance_option_lead_60),
                 GlanceOption.Choice("120", R.string.glance_option_lead_120),
             ),
-            R.plurals.glance_unit_minutes_before,
+            R.plurals.glance_unit_minutes_before, number = 15,
         ),
+        GlanceFormats.time(),
+        GlanceOptions.toggle(COUNTDOWN, R.string.glance_option_calendar_countdown),
+        GlanceOptions.toggle(END, R.string.glance_option_calendar_end),
+        GlanceOptions.toggle(PLACE, R.string.glance_option_calendar_place),
+        GlanceOption(SKIP, R.string.glance_option_calendar_skip, GlanceOption.Type.TEXT, R.string.glance_option_calendar_skip_hint),
     )
 
     /** How long before an event the card shows it ([LEAD]; 15 minutes by default). */
@@ -100,7 +107,7 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
             reload()
             return
         }
-        if (chosen == calendars) return
+        if (chosen == calendars) return host.changed()
         calendars = chosen
         reload()
     }
@@ -146,9 +153,9 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
         val begin = GlanceCardTimes.startOfDay(now, zone)
         val read = CalendarBridge.read(host.context.contentResolver, host.modulePackage, host.logger, calendars)
         events = if (read == null) {
-            Events(begin, LongArray(0), emptyArray(), LongArray(0), LongArray(0))
+            Events(begin, LongArray(0), emptyArray(), LongArray(0), LongArray(0), emptyArray())
         } else {
-            Events(begin, read.ids, read.titles, read.begins, read.ends)
+            Events(begin, read.ids, read.titles, read.begins, read.ends, read.places)
         }
         host.main.post { reschedule() }
     }
@@ -174,25 +181,43 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
 
     private fun at(now: Long): GlanceItem? {
         val loaded = events ?: return null
-        val zone = TimeZone.getDefault()
+        val skip = option(SKIP).orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
         for (i in loaded.starts.indices) {
             val start = loaded.starts[i]
             val end = loaded.ends[i]
             if (!GlanceCardTimes.shows(start, end, now, lead)) continue
-            val time = DateFormat.getTimeFormat(host.context)
-            val title = loaded.titles[i].ifBlank { host.string(R.string.glance_card_calendar_untitled) }
-            val minutes = GlanceCardTimes.countdown(start, now)
-            return GlanceItem(
-                title = if (minutes > 0) host.string(R.string.glance_card_calendar_in_minutes, shorten(title), minutes) else title,
-                subtitle = subtitle(time.format(Date(start)), time.format(Date(end)), start, end, now, zone),
-                icon = host.icon(R.drawable.ic_glance_card_calendar),
-                tapIntent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, loaded.ids[i]))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                // Left out while Pixel's own calendar card shows, as the torch card is.
-                feature = "FEATURE_CALENDAR",
+            if (skip.any { loaded.titles[i].contains(it, ignoreCase = true) }) continue
+            return item(
+                loaded.titles[i].ifBlank { host.string(R.string.glance_card_calendar_untitled) }, loaded.places.getOrNull(i), start, end, now,
+                Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, loaded.ids[i])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
         return null
+    }
+
+    override fun example(): GlanceItem? {
+        val now = System.currentTimeMillis()
+        val start = now + 12 * GlanceCardTimes.MINUTE
+        return item(host.string(R.string.studio_sample_event), host.string(R.string.studio_sample_place), start, start + 60 * GlanceCardTimes.MINUTE, now, null)
+    }
+
+    private fun item(title: String, at: String?, start: Long, end: Long, now: Long, tap: Intent?): GlanceItem {
+        val format = option(GlanceFormats.FORMAT)
+        val from = GlanceFormats.clock(host.context, format, start)
+        val place = at?.takeIf { it.isNotBlank() && on(PLACE) }
+        val page = GlanceFormats.write("LLL", start).orEmpty().replace(' ', '\u00A0').uppercase(Locale.getDefault()) + " " + GlanceFormats.write("d", start)
+        val minutes = GlanceCardTimes.countdown(start, now)
+        return GlanceItem(
+            title = if (minutes > 0 && on(COUNTDOWN)) host.string(R.string.glance_card_calendar_in_minutes, shorten(title), minutes) else title,
+            subtitle = listOfNotNull(
+                if (on(END)) subtitle(from, GlanceFormats.clock(host.context, format, end), start, end, now, TimeZone.getDefault()) else from, place,
+            ).joinToString(" · "),
+            icon = host.icon(R.drawable.ic_glance_card_calendar),
+            tapIntent = tap,
+            // Left out while Pixel's own calendar card shows, as the torch card is.
+            feature = "FEATURE_CALENDAR",
+            scene = GlanceScene(Art.LEAF, glyph = page),
+        )
     }
 
     private fun shorten(title: String): String = if (title.length <= TITLE_LENGTH) title else title.substring(0, TITLE_LENGTH - 1) + "…"
@@ -218,5 +243,9 @@ class CalendarCard : GlanceSource("calendar", Kind.CARD, R.string.glance_card_ca
         const val LEAD = "lead"
         const val DEBOUNCE_MILLIS = 250L
         const val TITLE_LENGTH = 30
+        const val COUNTDOWN = "countdown"
+        const val END = "end"
+        const val PLACE = "place"
+        const val SKIP = "skip"
     }
 }

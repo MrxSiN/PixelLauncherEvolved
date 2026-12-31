@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.health.connect.HealthPermissions
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -15,12 +16,19 @@ import android.provider.Settings
  * stacks use ([ALLOWED]); any other name is ignored, so a caller cannot make it ask for anything else.
  *
  * Android takes Location in two asks: while in use first, then all the time. Once Android no longer
- * shows a Location dialog at all, this app's own Settings page opens instead.
+ * shows a dialog for something at all (it was refused twice), this app's own Settings page opens
+ * instead, after the rest was asked for.
  */
 class CalendarAccessActivity : Activity() {
 
     private var wanted: List<String> = emptyList()
     private var askedAt = 0L
+
+    /** Something was refused with no dialog: only Settings can still allow it. */
+    private var unseen = false
+
+    /** Asked already, so an answer of no is not asked over. */
+    private val asked = HashSet<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,29 +37,36 @@ class CalendarAccessActivity : Activity() {
     }
 
     private fun ask() {
-        val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        // All the time is asked on its own, once the rest is granted.
-        val now = missing.filter { it != Manifest.permission.ACCESS_BACKGROUND_LOCATION }.ifEmpty { missing }
+        val missing = wanted.filter { it !in asked && checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        // Android asks for these apart from the rest, and each once what it builds on is granted: Location
+        // all the time, then Health Connect (its own screen), then Health Connect in the background.
+        val now = missing.filter { it != Manifest.permission.ACCESS_BACKGROUND_LOCATION && it !in HEALTH }
+            .ifEmpty { missing.filter { it == Manifest.permission.ACCESS_BACKGROUND_LOCATION } }
+            .ifEmpty { missing.filter { it in HEALTH && it != HealthPermissions.READ_HEALTH_DATA_IN_BACKGROUND } }
+            .let { if (HealthPermissions.READ_STEPS in it) HEALTH_READ else it }
+            .ifEmpty { missing }
         if (now.isEmpty()) {
             finish()
             return
         }
+        asked += now
         askedAt = SystemClock.elapsedRealtime()
         requestPermissions(now.toTypedArray(), 0)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         val denied = permissions.filterIndexed { index, _ -> grantResults[index] != PackageManager.PERMISSION_GRANTED }
-        val location = denied.any { it in LOCATION }
+        // Refused without a dialog to refuse: answered too fast to have been seen.
+        if (denied.isNotEmpty() && denied.none(::shouldShowRequestPermissionRationale) && SystemClock.elapsedRealtime() - askedAt < UNSEEN_MS) unseen = true
         when {
             denied.isEmpty() && permissions.isNotEmpty() && Manifest.permission.ACCESS_BACKGROUND_LOCATION in wanted &&
                 Manifest.permission.ACCESS_BACKGROUND_LOCATION !in permissions -> ask()
-            // Refused without a dialog to refuse: answered too fast to have been seen.
-            location && denied.none(::shouldShowRequestPermissionRationale) && SystemClock.elapsedRealtime() - askedAt < UNSEEN_MS -> {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            // The rest of what was wanted: other permissions do not wait on a no to one of them.
+            wanted.any { it in HEALTH && it !in asked } -> ask()
+            else -> {
+                if (unseen) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
                 finish()
             }
-            else -> finish()
         }
     }
 
@@ -62,7 +77,11 @@ class CalendarAccessActivity : Activity() {
             Manifest.permission.ACCESS_COARSE_LOCATION,
             Manifest.permission.ACCESS_BACKGROUND_LOCATION,
         )
-        val ALLOWED = setOf(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS, Manifest.permission.BLUETOOTH_CONNECT) + LOCATION
+        /** Steps, and what the card shows beside them; only steps are needed. */
+        private val HEALTH_READ = listOf(HealthPermissions.READ_STEPS, HealthPermissions.READ_DISTANCE, HealthPermissions.READ_EXERCISE)
+        private val HEALTH = HEALTH_READ + HealthPermissions.READ_HEALTH_DATA_IN_BACKGROUND
+        val ALLOWED = setOf(Manifest.permission.READ_CALENDAR, Manifest.permission.READ_CONTACTS, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_LOCAL_NETWORK) +
+            LOCATION + HEALTH
         private const val UNSEEN_MS = 400L
     }
 }

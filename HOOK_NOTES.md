@@ -3779,3 +3779,114 @@ It is the view's (the launcher's) resources, not the module's, and the module's 
 Places and the location permission, the music and headphones conditions, no rotation while dragging or
 resizing, reordering home screens with pictures set, sharing a preset to another app or as a file,
 TalkBack and right-to-left layouts, any Pixel other than the 11 Pro.
+
+## Stack swipes that snapped back, and the charging state (2026-12-31)
+
+Launcher 907 on `CP4A.261205.008.B2`, both phones; release APK sha256 `11ca331fc5dff92eeb1e681afff4e6f77173ed02af477c3754b40540c5b912f6`.
+
+### A view parked in an overlay has plain layout params
+
+`ViewGroupOverlay.add` gives a view with none `ViewGroup.LayoutParams`, not `CellLayoutLayoutParams`.
+`StackHost.addAt` clears `useTmpCoords` on the params through a kept `Field`; kept from an earlier swipe, it
+threw on a freshly parked widget, so nothing was placed and the stack went back. Before the first swipe of a
+process nothing is kept, the lookup answers null and the swipe works, which hid it. `StackHost.FieldOf` now
+uses the kept field only on an owner that has it (`StackHostTest`).
+
+- EXECUTED, before: Pixel 11 Pro as found, 4 swipes, none kept, `Expected receiver of type
+  CellLayoutLayoutParams` in the log. Pixel 8 Pro: 4 of 4 kept, then dark mode off and on, 0 of 4.
+- EXECUTED, after: Pixel 8 Pro 4 of 4 fresh and 4 of 4 after dark mode off and on; Pixel 11 Pro 2 of 2 and 2 of 2.
+
+### Charging state
+
+Same sources and rules as PixelLockScreenEvolved's `ChargeState`, read only: secure `charge_optimization_mode`
+(1 is Limit to 80%), the battery broadcast's `android.os.extra.CHARGING_STATUS` (4 long life, 5 adaptive),
+global `bodega_enabled` (Extreme charging, observed, as it changes with no battery broadcast). The launcher may
+read all three. SystemUI and Settings say "Done charging by" beside "Fully charged by", so under the limit the
+card says "Done by".
+
+- EXECUTED with `am broadcast -p com.google.android.apps.nexuslauncher` battery broadcasts, limit on: Pixel 8
+  Pro 48% long life, 80% held, 90%, full, adaptive at 80%, wireless, not charging, unplugged, Extreme on and off
+  while plugged in; Pixel 11 Pro 80% held, 90%, unplugged, Extreme on and off.
+- On the Pixel 11 Pro SystemUI clears `bodega_enabled` within 0.3 s while it believes the phone unplugged, so
+  a simulated Extreme charge needs the broadcast sent to SystemUI too.
+- NOT RUN: a real charger, the real Extreme mode, the "Done by" time (the estimate needs real charging) and
+  whether Android's estimate aims at the limit.
+
+## When to show with several conditions (2026-12-31)
+
+No hook. `glance_when_<id>` holds `GlanceWhen` values joined by commas, with `all` first when all have to
+hold; one value reads as before. `GlanceRule` parses it once per settings change. An older module version
+reads a value with a comma as unknown, which is always. Widget stacks still take one value per widget.
+
+Launcher 907 on `CP4A.261205.008.B2`, Pixel 8 Pro.
+
+- EXECUTED: several times and states picked together and kept over a launcher restart; "all" with Charging
+  while unplugged hid the clock on the home screen, "any" in the evening showed it; custom time set; Always
+  show removes the key; the tile follows; light and dark theme; font at 130 % (Any or All needs a scroll).
+- MEASURED: opening the picker and three picks while recording the screen, 1349 frames, 7 janky (0.52 %), 95th
+  percentile 15 ms.
+- NOT RUN: animations off, TalkBack, right-to-left layouts, the Pixel 11 Pro, going back to an older version.
+
+### At a Glance scenes and plugins (tested on Pixel 8 Pro, `CP4A.261205.008.B2`, December 31, 2026)
+
+No new hook. A scene card is the remote views of `glance_scene_card.xml` with two empty frames; `GlanceScenes`
+adds a `SceneView` to each. The launcher's pager is a `ViewPager2`: a page built while swiping is added by its
+recycler without any layout of the At a Glance view or its window, so neither a layout listener on the view nor
+`OnGlobalLayoutListener` sees it. `GlanceScenes.watch` therefore also sets an `OnHierarchyChangeListener` on the
+view inside that scrolls sideways (found by `canScrollHorizontally`, as its class is renamed); a page bound again
+in place does bring a window layout. A `SceneView` draws until its springs settle after it
+appears or changes (2.2 s if it holds a rolling wave), then none.
+
+Plugins: `GlanceInbox` registers two exported receivers in the launcher (one filter for the bare action, one with
+the `glance` scheme) only while a card that shows plugins is on. Trust is the key, or `getSentFromPackage()` of an
+allowed app. Contract: `docs/GLANCE_PLUGINS.md`.
+
+Module app: `LifeProvider` methods `home`, `steps`, `rate`, `air`. Plain http is allowed by the network
+configuration only because a Home Assistant address cannot be known in advance; `home` refuses it outside private
+networks, and follows no redirects with the token. Health Connect needs `HealthRationaleActivity` in the manifest
+before it grants anything, and its permissions asked apart from all others.
+
+EXECUTED: all 13 designs; broadcasts by extras and by address, a wrong key refused; taps on Water, Focus timer and
+To-do; readings from a stand-in Home Assistant server over `adb reverse`; real steps and a real USD/EUR month; Deliveries
+from two posted notifications; the permission screens; Demo; 130% text. MEASURED: 8 swipes across cards, 1152
+frames, 2 janky (0.17%), 95th percentile 7 ms.
+NOT RUN: a real Home Assistant, Tasker or MacroDroid; an app allowed by identity; a coin rate; Air quality with real
+data (this phone's AdGuard filtering fails the certificate check for its host); dark text on a light wallpaper;
+right-to-left; TalkBack; animations off; Pixel 11 Pro.
+
+Every card (same day, same phone): an item may carry a `GlanceScene`; `SceneDraw` turns it into the scene layout as
+the cards are merged, for the older sources too. `ChargingCard` replaces its old one-of-many `detail` choice by a
+switch per reading and moves a stored choice over once. Devices take their picture from
+`BluetoothClass.getDeviceClass`, else from words in the name; before, every device had the laptop picture.
+
+The access note: Health Connect finishes a grant after its screen closes, so the note is read again when the window
+gets focus and once 1.5 s later. It now names the cards that wait. A permission refused with no dialog (refused
+twice before) opens the app's Settings page; before, only Location did.
+
+EXECUTED: every card's look except those below, on the home screen or in Demo; Contacts allowed in the real prompt,
+the note left; option switches and the format dialog; earbuds, a watch and the phone sent by broadcast, each with its
+own picture. MEASURED: 6 swipes across cards, 1535 frames, 1 janky (0.07%), 95th percentile 7 ms.
+NOT RUN: Weather, Air quality and Rates with real data (AdGuard, as above); the torch, calendar event, no internet, Now
+Playing and live update cards on screen; a real Bluetooth device's class; the Settings page after two refusals; light
+wallpaper; right-to-left; TalkBack; Pixel 11 Pro.
+
+Customization pages (same day, same phone): `GlanceStudio` opens through `PageHost`, so the page and its transition
+are the launcher's own Settings screen; no new hook. `GlancePreview.of` hands it one card's item: the real one, else
+`GlanceSource.example()`, made-up content through the same options. An option that would not show now (the night
+greeting in the evening) gives its own example (`exampleOf`). The preview is pinned over the scrolling rows on screens
+of 600 dp and taller. `ScrollView` leaves its bottom padding out when it reveals a field, so the page scrolls the field
+over the keyboard itself (`ExpressivePage.showField`). `Resources.getString(id, *emptyArray)` still formats: a plain
+text with a percent sign threw `MissingFormatArgumentException` (Free storage); `string()` formats only with arguments.
+
+EXECUTED: the page of all 47 cards and extras opened, each with a preview; the slider, a step, Reset and Undo; text, a
+list and a token (never shown again, cleared); the date, app, calendar and widget pickers; a card switched off there
+leaving the list; the page transition recorded. MEASURED: 4 opens and closes, 1621
+frames, 12 janky (0.74%), 95th percentile 8 ms.
+NOT RUN: a low screen (the preview scrolls there); light theme; right-to-left; TalkBack; animations off; Pixel 11 Pro.
+Known: turning the phone on its side closes a module page back to the home screen, as before.
+
+Second pass (same day, same phone): `GlancePreviewView.controls` holds Live/Demo and Demo's controls as a row of the
+page, so only the panel is pinned. Rows that come and go move and fade together (`GlanceMotion.reflow`). Devices follows
+`ACTION_BATTERY_CHANGED`. EXECUTED: Demo scrolled down and up, both switches, sun and state tiles, Add, When to show and
+Plugins opened; the page of each card with its picture; a time format reaching the home screen at once; a faked battery
+level on Devices; a stack swipe staying put. NOT RUN: Pixel 11 Pro; real data for the cards listed above.

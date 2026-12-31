@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An At a Glance card's customization page, and the made-up content its preview shows. -->
+<resources>
+    <string name="studio_badge_live">Live</string>
+    <string name="studio_badge_example">Example</string>
+    <string name="studio_badge_off">Off</string>
+    <string name="studio_stage">Preview: %1$s</string>
+    <string name="studio_setup">Set it up</string>
+    <string name="studio_style">Style</string>
+    <string name="studio_pieces">What it shows</string>
+    <string name="studio_limits">Fine-tune</string>
+    <string name="studio_format_phone">As the phone does</string>
+    <string name="studio_format_own">Write your own</string>
+    <string name="studio_less">Less</string>
+    <string name="studio_more">More</string>
+    <string name="studio_type_number">Tap to type a number</string>
+    <string name="studio_secret_saved">Saved. Type a new one to replace it</string>
+    <string name="studio_clear">Clear</string>
+    <string name="studio_day_none">Pick a day</string>
+    <string name="studio_reset">Reset this card</string>
+    <string name="studio_undo">Undo reset</string>
+
+    <string name="studio_sample_event">Lunch with Maya</string>
+    <string name="studio_sample_place">Corner Café</string>
+    <string name="studio_sample_person">Maya</string>
+    <string name="studio_sample_message">Are you free for lunch?</string>
+    <string name="studio_sample_app">Messages</string>
+    <string name="studio_sample_videos">Videos</string>
+    <string name="studio_sample_maps">Maps</string>
+    <string name="studio_sample_song">Golden Hour</string>
+    <string name="studio_sample_artist">Night Swim</string>
+    <string name="studio_sample_player">Music</string>
+    <string name="studio_sample_ride">Your ride is 3 minutes away</string>
+    <string name="studio_sample_ride_text">White hatchback, gate 2</string>
+    <string name="studio_sample_office">the office</string>
+    <string name="studio_sample_city">Kuala Lumpur</string>
+</resources>

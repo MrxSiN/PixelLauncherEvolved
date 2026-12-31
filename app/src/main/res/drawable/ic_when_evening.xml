@@ -1,0 +1,10 @@
+<!-- A setting sun: half a disc sinking into the water. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,13a7,7 0,0 1,14 0zM2,15h20v2H2zM6,19h12v2H6z" />
+</vector>

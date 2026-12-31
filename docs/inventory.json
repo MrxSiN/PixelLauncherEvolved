@@ -42,6 +42,14 @@
    "theme": "@android:style/Theme.Translucent.NoTitleBar"
   },
   {
+   "kind": "activity",
+   "name": ".glance.HealthRationaleActivity",
+   "exported": "true",
+   "excludeFromRecents": "true",
+   "permission": "android.permission.START_VIEW_PERMISSION_USAGE",
+   "theme": "@android:style/Theme.Translucent.NoTitleBar"
+  },
+  {
    "kind": "provider",
    "name": ".glance.LifeProvider",
    "authorities": "${applicationId}.life",
@@ -1310,6 +1318,26 @@
    "binder": [],
    "preferences": true
   },
+  "feature/glance/content/scene/GlanceInbox.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
+  },
+  "feature/glance/content/scene/SceneDraw.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 1,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
   "feature/glance/content/sources/AlarmExtra.kt": {
    "host_classes": [],
    "host_members": [],
@@ -1333,6 +1361,28 @@
    "preferences": false
   },
   "feature/glance/content/sources/TorchCard.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/cards/ClockCard.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/glance/content/sources/extras/BatteryExtra.kt": {
    "host_classes": [],
    "host_members": [],
    "hooks": 0,
@@ -2240,14 +2290,36 @@
    ],
    "preferences": false
   },
-  "feature/settings/GlanceSourceDialog.kt": {
+  "feature/settings/GlancePluginsSheet.kt": {
    "host_classes": [],
    "host_members": [],
    "hooks": 0,
    "threads": 0,
    "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
+  },
+  "feature/settings/GlanceSourceDialog.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 1,
+   "root": false,
    "binder": [],
-   "preferences": true
+   "preferences": false
+  },
+  "feature/settings/GlanceStudioControls.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "getSystemService"
+   ],
+   "preferences": false
   },
   "feature/settings/HomeScreenRows.kt": {
    "host_classes": [],

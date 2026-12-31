@@ -458,6 +458,8 @@ internal class GlanceAddSheet(
         TIME(R.string.glance_group_time),
         PLANS(R.string.glance_group_plans),
         OUTSIDE(R.string.glance_group_outside),
+        WELLBEING(R.string.glance_group_wellbeing),
+        CONNECTED(R.string.glance_group_connected),
         PHONE(R.string.glance_group_phone),
         APPS(R.string.glance_group_apps),
     }
@@ -466,10 +468,12 @@ internal class GlanceAddSheet(
         /** Each source's group, by its stable id, as [GlanceScreen.iconOf] picks its icon. */
         fun groupOf(id: String): Group = when (id) {
             "now_playing", "resume", "music", "ambient_music", "headphone_battery" -> Group.MUSIC
-            "clock", "time", "date", "date_short", "world_clock", "countdown", "greeting", "alarm" -> Group.TIME
-            "calendar", "calendar_next", "birthdays", "note" -> Group.PLANS
-            "weather", "sun", "commute" -> Group.OUTSIDE
-            "battery", "charging", "charging_speed", "heat", "storage", "connectivity", "torch" -> Group.PHONE
+            "steps", "water", "focus" -> Group.WELLBEING
+            "smart_home", "rates", "automation" -> Group.CONNECTED
+            "clock", "time", "date", "date_short", "world_clock", "countdown", "greeting", "alarm", "time_left" -> Group.TIME
+            "calendar", "calendar_next", "birthdays", "note", "todo", "delivery" -> Group.PLANS
+            "weather", "sun", "commute", "travel", "air", "moon" -> Group.OUTSIDE
+            "battery", "charging", "charging_speed", "heat", "storage", "connectivity", "torch", "devices" -> Group.PHONE
             else -> Group.APPS
         }
 
