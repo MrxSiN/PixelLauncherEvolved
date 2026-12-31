@@ -29,7 +29,9 @@
   take the free spaces after it, or join the same folder. Cancel or drop on Remove and nothing is
   added. Animations are skipped when animations are off.
 - **At a Glance: phone sources** (all off until you switch them on). **Charging** shows while
-  plugged in: Charging, Charging wirelessly, Not charging or Charged with the percent, and a second
+  plugged in: Charging, Charging wirelessly, Extreme charging (Pixel 11 Pro), Not charging or Charged with the
+  percent; with Pixel's battery protection, Charged to limit, Adaptive Charging, On hold to protect battery,
+  or why it goes past 80%, and the estimate says when the limit is reached. It has a second
   line you choose: power into the battery and Android's full-by estimate, that power alone, its peak
   since plugging in, the most the charger can supply, those three together, current and voltage,
   battery temperature, or what this plug-in added. **Charging speed** puts the power now, its peak,
@@ -103,6 +105,8 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **Widget stacks: a swiped stack could snap back to the widget it had.** After the home screen was
+  built again (dark mode turning on or off, for one), a widget not yet shown could not be placed on the page.
 - **Switching drawer categories dropped frames** when apps are renamed. The new names are now sorted
   in once per list, and building the list and laying it out no longer share a frame.
 - **App drawer chips glitched with search.** The chip row added its height to the drawer even while

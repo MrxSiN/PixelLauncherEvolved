@@ -31,6 +31,60 @@ internal object SystemLogic {
     /** Milliamps from microamps, without the sign ([milliwatts]); [UNKNOWN] passes through. */
     fun milliamps(microamps: Int): Int = if (microamps == UNKNOWN || microamps == 0) UNKNOWN else Math.abs(microamps / 1000)
 
+    /** What a plugged-in phone is doing, as the Charging card says it. */
+    enum class Charge {
+        CHARGING,
+
+        /** Pixel's Extreme charging is on. */
+        EXTREME,
+
+        /** Charging past the limit, which Pixel lets a limited battery do now and then to keep its reading of the capacity right. */
+        RECALIBRATING,
+        FULL,
+
+        /** At the 80% limit, where it stops on purpose. */
+        AT_LIMIT,
+
+        /** Held by Adaptive Charging, which finishes later, in time for the alarm. */
+        ADAPTIVE,
+
+        /** Held to protect the battery with no limit set (Battery Defender), or below the limit. */
+        HELD,
+        NOT_CHARGING,
+    }
+
+    /**
+     * The level Pixel's battery protection holds at: the limit, Battery Defender and Adaptive Charging's
+     * wait. SystemUI compares with this same 80 (`BatteryControllerImplGoogle.isBatteryDefenderMode`).
+     */
+    const val LIMIT = 80
+
+    /** The health HAL's `BatteryChargingState`, in the battery broadcast's `android.os.extra.CHARGING_STATUS`. */
+    const val STATE_LONG_LIFE = 4
+    const val STATE_ADAPTIVE = 5
+
+    /**
+     * The state of a plugged-in phone, by the rules PixelLockScreenEvolved's `ChargeState` follows. Long life
+     * is told all the way up with the limit on (MEASURED there, a Pixel 11 Pro charging at 48%), so it means
+     * held only once charging has stopped or the limit is reached.
+     */
+    fun charge(charging: Boolean, full: Boolean, level: Int, chargingState: Int, limitOn: Boolean, extreme: Boolean): Charge {
+        val longLife = chargingState == STATE_LONG_LIFE
+        val adaptive = chargingState == STATE_ADAPTIVE
+        return when {
+            full -> Charge.FULL
+            charging && level > LIMIT && !adaptive && (limitOn || longLife) -> Charge.RECALIBRATING
+            adaptive && (!charging || level == LIMIT) -> Charge.ADAPTIVE
+            longLife && (!charging || level == LIMIT) -> if (limitOn && level >= LIMIT) Charge.AT_LIMIT else Charge.HELD
+            !charging -> Charge.NOT_CHARGING
+            extreme -> Charge.EXTREME
+            else -> Charge.CHARGING
+        }
+    }
+
+    /** Whether charging ends at [LIMIT] rather than full, so its estimate is not one of a full battery. */
+    fun endsAtLimit(level: Int, limitOn: Boolean): Boolean = limitOn && level < LIMIT
+
     const val PROBLEM_NONE = 0
     const val PROBLEM_NO_INTERNET = 1
     const val PROBLEM_SIGN_IN = 2

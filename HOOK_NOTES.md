@@ -3779,3 +3779,35 @@ It is the view's (the launcher's) resources, not the module's, and the module's 
 Places and the location permission, the music and headphones conditions, no rotation while dragging or
 resizing, reordering home screens with pictures set, sharing a preset to another app or as a file,
 TalkBack and right-to-left layouts, any Pixel other than the 11 Pro.
+
+## Stack swipes that snapped back, and the charging state (2026-12-31)
+
+Launcher 907 on `CP4A.261205.008.B2`, both phones; release APK sha256 `11ca331fc5dff92eeb1e681afff4e6f77173ed02af477c3754b40540c5b912f6`.
+
+### A view parked in an overlay has plain layout params
+
+`ViewGroupOverlay.add` gives a view with none `ViewGroup.LayoutParams`, not `CellLayoutLayoutParams`.
+`StackHost.addAt` clears `useTmpCoords` on the params through a kept `Field`; kept from an earlier swipe, it
+threw on a freshly parked widget, so nothing was placed and the stack went back. Before the first swipe of a
+process nothing is kept, the lookup answers null and the swipe works, which hid it. `StackHost.FieldOf` now
+uses the kept field only on an owner that has it (`StackHostTest`).
+
+- EXECUTED, before: Pixel 11 Pro as found, 4 swipes, none kept, `Expected receiver of type
+  CellLayoutLayoutParams` in the log. Pixel 8 Pro: 4 of 4 kept, then dark mode off and on, 0 of 4.
+- EXECUTED, after: Pixel 8 Pro 4 of 4 fresh and 4 of 4 after dark mode off and on; Pixel 11 Pro 2 of 2 and 2 of 2.
+
+### Charging state
+
+Same sources and rules as PixelLockScreenEvolved's `ChargeState`, read only: secure `charge_optimization_mode`
+(1 is Limit to 80%), the battery broadcast's `android.os.extra.CHARGING_STATUS` (4 long life, 5 adaptive),
+global `bodega_enabled` (Extreme charging, observed, as it changes with no battery broadcast). The launcher may
+read all three. SystemUI and Settings say "Done charging by" beside "Fully charged by", so under the limit the
+card says "Done by".
+
+- EXECUTED with `am broadcast -p com.google.android.apps.nexuslauncher` battery broadcasts, limit on: Pixel 8
+  Pro 48% long life, 80% held, 90%, full, adaptive at 80%, wireless, not charging, unplugged, Extreme on and off
+  while plugged in; Pixel 11 Pro 80% held, 90%, unplugged, Extreme on and off.
+- On the Pixel 11 Pro SystemUI clears `bodega_enabled` within 0.3 s while it believes the phone unplugged, so
+  a simulated Extreme charge needs the broadcast sent to SystemUI too.
+- NOT RUN: a real charger, the real Extreme mode, the "Done by" time (the estimate needs real charging) and
+  whether Android's estimate aims at the limit.

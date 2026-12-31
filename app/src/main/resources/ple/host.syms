@@ -396,6 +396,7 @@ N	blur
 N	blurStrength
 N	blurWorkspaceDepthTargets
 N	blur_radius
+N	bodega_enabled
 N	boolean
 N	borderSpace
 N	borderSpacePx
@@ -429,6 +430,7 @@ N	cellY
 N	chances
 N	changeListeners
 N	changed
+N	charge_optimization_mode
 N	charger
 N	charging
 N	charging_speed

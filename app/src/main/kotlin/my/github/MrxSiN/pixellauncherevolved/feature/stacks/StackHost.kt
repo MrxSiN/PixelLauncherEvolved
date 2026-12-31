@@ -140,8 +140,8 @@ internal class StackHost(
         return synchronized(data) { read(items) }
     }
 
-    // Launcher members found on first use and kept: each owner's class is the same for the
-    // whole process, and a lookup walks the class chain with an exception per miss.
+    // Launcher members found on first use and kept: a lookup walks the class chain with an
+    // exception per miss.
     private val workspaceOf = FieldOf("mWorkspace")
     private val itemInflaterOf = FieldOf("mItemInflater")
     private val modelOf = FieldOf("mModel")
@@ -154,11 +154,16 @@ internal class StackHost(
     private var modifyItem: Method? = null
     private var closeAllOpenViews: Method? = null
 
-    /** Field [name] of an owner's class, looked up the first time it is found and kept. */
-    private class FieldOf(private val name: String) {
+    /**
+     * Field [name] of an owner's class, looked up the first time it is found and kept. An owner without
+     * it answers null, kept or not: a widget view parked in an overlay has plain layout params, not the
+     * page's, until it is first placed.
+     */
+    internal class FieldOf(private val name: String) {
         private var field: Field? = null
 
-        fun of(owner: Any): Field? = field ?: Reflect.field(owner.javaClass, name)?.also { field = it }
+        fun of(owner: Any): Field? =
+            field?.takeIf { it.declaringClass.isInstance(owner) } ?: Reflect.field(owner.javaClass, name)?.also { field = it }
 
         operator fun get(owner: Any): Any? = of(owner)?.get(owner)
     }

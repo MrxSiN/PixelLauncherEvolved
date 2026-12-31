@@ -14,6 +14,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceMoment
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.system.SystemLogic.Charge
 
 /**
  * A source fed by [SystemMeter]: [compose] builds what it shows on the meter's thread, and At a
@@ -91,14 +92,15 @@ abstract class MeterSource(id: String, kind: Kind, title: Int, description: Int)
 }
 
 /**
- * While plugged in: Charging, Charging wirelessly, Not charging or Charged, with the percent, and a
+ * While plugged in: Charging, Charging wirelessly, Extreme charging, Not charging or Charged, or what
+ * Pixel's battery protection is doing ([SystemLogic.Charge]), with the percent, and a
  * second line the person picks: power into the battery and Android's full-by estimate (the default),
  * that power alone, its peak since plugging in, what the charger can supply, those three together,
  * current and voltage, battery temperature, or what this plug-in added so far.
  *
  * Watts, milliamps, volts and °C are the battery's own readings, so the battery side only. The
- * charger's number is the most it agreed to supply, not what flows. "Not charging" while plugged in says only that: Android does
- * not say why (adaptive charging, a charge limit, heat), so the card does not guess.
+ * charger's number is the most it agreed to supply, not what flows. "Not charging" while plugged in says only that: with no
+ * battery protection holding it Android does not say why (heat, a weak charger), so the card does not guess.
  */
 class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_charging_title, R.string.glance_system_charging_description) {
 
@@ -126,16 +128,25 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
     override fun compose(): GlanceItem? {
         val m = SystemMeter
         if (m.plugged == 0 || m.level < 0) return null
-        val full = m.status == BatteryManager.BATTERY_STATUS_FULL
-        val state = when {
-            full -> R.string.glance_system_charged
-            !m.charging -> R.string.glance_system_not_charging
-            m.plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.glance_system_charging_wirelessly
-            else -> R.string.glance_system_charging
+        val charge = SystemLogic.charge(m.charging, m.status == BatteryManager.BATTERY_STATUS_FULL, m.level, m.chargingState, m.limitOn, m.extreme)
+        val state = when (charge) {
+            Charge.FULL -> R.string.glance_system_charged
+            Charge.AT_LIMIT -> R.string.glance_system_charged_to_limit
+            Charge.ADAPTIVE -> R.string.glance_system_adaptive
+            Charge.HELD -> R.string.glance_system_held
+            Charge.NOT_CHARGING -> R.string.glance_system_not_charging
+            Charge.EXTREME -> R.string.glance_system_extreme
+            Charge.RECALIBRATING, Charge.CHARGING ->
+                if (m.plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS) R.string.glance_system_charging_wirelessly else R.string.glance_system_charging
+        }
+        val subtitle = when (charge) {
+            Charge.FULL -> null
+            Charge.RECALIBRATING -> listOfNotNull(host.string(R.string.glance_system_recalibrating), detail()).joinToString(" · ")
+            else -> detail()
         }
         return GlanceItem(
             title = host.string(R.string.glance_system_state_percent, host.string(state), m.level),
-            subtitle = if (full) null else detail(),
+            subtitle = subtitle,
             icon = host.icon(R.drawable.ic_glance_extra_battery_charging),
             tapIntent = batteryTap,
             live = true,
@@ -189,7 +200,7 @@ class ChargingCard : MeterSource("charging", Kind.CARD, R.string.glance_system_c
             else -> {
                 if (!m.charging) return null
                 val power = power()?.let { host.string(R.string.glance_system_into_battery, it) }
-                val by = if (m.fullAt > 0) host.string(R.string.glance_system_full_by, clock(m.fullAt)) else null
+                val by = if (m.fullAt > 0) host.string(if (SystemLogic.endsAtLimit(m.level, m.limitOn)) R.string.glance_system_done_by else R.string.glance_system_full_by, clock(m.fullAt)) else null
                 listOfNotNull(power, by).joinToString(" · ").ifEmpty { null }
             }
         }
