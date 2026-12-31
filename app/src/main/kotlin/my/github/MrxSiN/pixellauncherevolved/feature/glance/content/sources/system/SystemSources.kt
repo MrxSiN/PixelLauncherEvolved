@@ -24,7 +24,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.Glance
  * "Phone is warm" or "Phone is hot": at Android's MODERATE thermal status or above
  * (`PowerManager.OnThermalStatusChangedListener`), or when the battery reaches the chosen temperature.
  */
-class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_title, R.string.glance_system_heat_description) {
+class ThermalCard : MeterSource(ID, Kind.CARD, R.string.glance_system_heat_title, R.string.glance_system_heat_description) {
 
     override val options = listOf(
         GlanceOption(
@@ -100,7 +100,9 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
         )
     }
 
-    private companion object {
+    /** The id and threshold the "Phone hot" condition reads too. */
+    internal companion object {
+        const val ID = "heat"
         const val ABOVE = "above"
         const val DEFAULT_ABOVE = 40
         const val UNIT = "unit"
@@ -115,7 +117,7 @@ class ThermalCard : MeterSource("heat", Kind.CARD, R.string.glance_system_heat_t
  * Free internal storage beside the date ("12 GB free"), when it is at or below the chosen share.
  * Read with `StatFs` on the meter's thread when the source starts and each time the screen turns on.
  */
-class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_storage_title, R.string.glance_system_storage_description) {
+class StorageExtra : MeterSource(ID, Kind.EXTRA, R.string.glance_system_storage_title, R.string.glance_system_storage_description) {
 
     override val battery: Boolean get() = false
 
@@ -186,7 +188,9 @@ class StorageExtra : MeterSource("storage", Kind.EXTRA, R.string.glance_system_s
         )
     }
 
-    private companion object {
+    /** The id and threshold the "Low storage" condition reads too. */
+    internal companion object {
+        const val ID = "storage"
         const val BELOW = "below"
         const val DEFAULT_BELOW = 10
         const val SHOW = "show"

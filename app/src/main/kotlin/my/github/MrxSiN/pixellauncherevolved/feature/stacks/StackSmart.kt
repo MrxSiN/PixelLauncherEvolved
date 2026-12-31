@@ -2,7 +2,6 @@ package my.github.MrxSiN.pixellauncherevolved.feature.stacks
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
 
@@ -10,9 +9,7 @@ import java.util.Calendar
 
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceConditions
-import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.GlanceWorker
 import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
-import my.github.MrxSiN.pixellauncherevolved.glance.LifeWire
 
 /**
  * Decides when stacks turn by themselves: as home comes back, and at once when a condition a
@@ -21,12 +18,12 @@ import my.github.MrxSiN.pixellauncherevolved.glance.LifeWire
  *
  * Only what stored rules name is watched, and only while Smart rotate is on; the watched set is
  * worked out again when the stacks, places or switches change. Places are asked of the module's app
- * on a worker as home comes back, at most every [PLACES_EVERY_MS]. Main thread.
+ * on a worker as home comes back ([PlaceAsker]). Main thread.
  */
 internal class StackSmart(
-    private val context: Context,
+    context: Context,
     private val preferences: SharedPreferences,
-    private val modulePackage: String,
+    modulePackage: String,
     private val main: Handler,
     private val host: StackHost,
     private val swipe: StackSwipe,
@@ -38,24 +35,26 @@ internal class StackSmart(
     /** Whether the launcher is resumed, as its own callbacks said last. */
     var resumed = false
 
-    private val conditions = GlanceConditions(context, main) { schedule() }
+    private val conditions = GlanceConditions(context, main, modulePackage, logger) { schedule() }
+    private val asker = PlaceAsker(context, modulePackage, main, logger, { WidgetStacks.inside }) {
+        WidgetStacks.inside = it
+        schedule()
+    }
     private val clock = ConditionClock()
 
     /** The values the stored rules name, while Smart rotate is on. */
     private var used: Set<String> = emptySet()
 
-    private var places: List<StackPlace> = emptyList()
-    private var placesAskedAt = 0L
-    private var worker: Handler? = null
-
     /** What decides which waiting widgets stay parked, as last applied. */
     private var parked: Any? = null
+
+    private val modesChanged: () -> Unit = { main.post { schedule() } }
 
     private val pass = Runnable { runSafely { if (resumed) evaluate(false) else observe() } }
     private var retry: Runnable? = null
 
     fun start() {
-        ModeOverrides.onActiveChanged = { main.post { schedule() } }
+        ModeOverrides.onActiveChanged.addIfAbsent(modesChanged)
     }
 
     /** The stacks, places or switches changed. */
@@ -70,25 +69,14 @@ internal class StackSmart(
             used = values
             conditions.update(values.filter(StackRules::isWatched))
         }
-        val wanted = StackPlaces.parse(preferences.getString(StackPlaces.KEY, null)).filter { StackRules.PLACE + it.id in values }
-        if (wanted != places) {
-            places = wanted
-            if (wanted.isEmpty()) {
-                if (worker != null) GlanceWorker.release(this)
-                worker = null
-                WidgetStacks.inside = emptySet()
-            } else {
-                if (worker == null) worker = GlanceWorker.acquire()
-                askPlaces(force = true)
-            }
-        }
+        asker.watch(StackPlaces.parse(preferences.getString(StackPlaces.KEY, null)).filter { StackRules.PLACE + it.id in values })
         keepParked(graph)
         schedule()
     }
 
     /** Home is back: ask where the phone is, then turn what should turn. */
     fun homeBack() = runSafely {
-        askPlaces(force = false)
+        asker.ask(force = false)
         evaluate(true)
     }
 
@@ -169,39 +157,12 @@ internal class StackSmart(
         main.postDelayed(next, StackMotion.ROTATE_FADE_MS + SETTLE_MS)
     }
 
-    private fun askPlaces(force: Boolean) {
-        val handler = worker ?: return
-        val now = SystemClock.elapsedRealtime()
-        if (!force && now - placesAskedAt < PLACES_EVERY_MS) return
-        placesAskedAt = now
-        val asked = places
-        val before = WidgetStacks.inside
-        val extras = Bundle().apply {
-            putDoubleArray(LifeWire.LATITUDES, DoubleArray(asked.size) { asked[it].latitude })
-            putDoubleArray(LifeWire.LONGITUDES, DoubleArray(asked.size) { asked[it].longitude })
-            putIntArray(LifeWire.RADII, IntArray(asked.size) { StackPlaces.askRadius(asked[it], asked[it].id in before) })
-        }
-        handler.post {
-            val answer = runCatching {
-                context.contentResolver.call(LifeWire.authority(modulePackage), LifeWire.METHOD_INSIDE, null, extras)
-            }.onFailure { logger.warn("Widget stacks: the places could not be checked", it) }.getOrNull() ?: return@post
-            val inside = LifeWire.ok(answer)?.getBooleanArray(LifeWire.INSIDE)
-            // Failed (no position just now) keeps the last answer; a refusal means no place holds.
-            if (inside == null && answer.getBoolean(LifeWire.GRANTED)) return@post
-            main.post {
-                WidgetStacks.inside = asked.filterIndexed { index, _ -> inside?.getOrNull(index) == true }.mapTo(HashSet()) { it.id }
-                schedule()
-            }
-        }
-    }
-
     private inline fun runSafely(work: () -> Unit) {
         runCatching(work).onFailure { logger.warn("Widget stacks: Smart rotate could not run", it) }
     }
 
     private companion object {
         const val SETTLE_MS = 300L
-        const val PLACES_EVERY_MS = 5 * 60 * 1000L
 
         /** A widget chosen this recently is not taken back to the first one. */
         const val RECENT_MS = 60 * 1000L

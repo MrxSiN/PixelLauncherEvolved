@@ -35,6 +35,13 @@
   draws the day as a hill whose hours fill as you pick them, with the sun standing at now and a custom
   time along the ridge, and the phone's states as circles that turn into their own shapes. What you chose is
   written out in words. Choices made before keep working.
+- **At a Glance: many more conditions for When to show**, in titled groups: unplugged, fully charged,
+  wireless charging, below 50%, phone hot, Bluetooth audio, on a call, silent, vibrate, torch on, dark
+  theme, low storage, sign-in needed, roaming, an alarm within 12 hours, an event now or within an hour,
+  directions, a timer, a download, a notification waiting, weekdays, weekends, your saved places, and your
+  Modes (with **Use Mode-specific home screens** on). The last four of the "happening" group need
+  notification dots, and events need the calendar access the Calendar card asks for. Widget stacks can use
+  the phone states too. A shared preset leaves out Modes and places.
 - **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
   now come forward for a time you set, music, headphones, charging, low battery and the other phone
   states, a Mode, or a place. Its new page shows each stack as a deck of cards; tap what is

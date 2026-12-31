@@ -47,6 +47,53 @@ class GlanceRuleTest {
     }
 
     @Test
+    fun allNeedsOneOfTheDaysModesAndPlacesToo() {
+        val rule = GlanceRule.parse("all,morning,weekdays,weekends,mode:a,mode:b,place:home,charging")
+        val charging = bits(GlanceWhen.CHARGING)
+        assertTrue(rule.holds(nine, charging, 3, setOf("b"), setOf("home")))
+        assertTrue(rule.holds(nine, charging, 0, setOf("a"), setOf("home")))
+        assertFalse(rule.holds(noon, charging, 3, setOf("a"), setOf("home")))
+        assertFalse(rule.holds(nine, 0, 3, setOf("a"), setOf("home")))
+        assertFalse(rule.holds(nine, charging, 3, emptySet(), setOf("home")))
+        assertFalse(rule.holds(nine, charging, 3, setOf("a"), setOf("work")))
+        assertFalse(GlanceRule.parse("all,weekdays,charging").holds(nine, charging, 0))
+    }
+
+    @Test
+    fun anyTakesASingleDayModeOrPlace() {
+        val rule = GlanceRule.parse("weekends,mode:a,place:home,charging")
+        assertTrue(rule.holds(noon, 0, 6))
+        assertTrue(rule.holds(noon, 0, 3, setOf("a")))
+        assertTrue(rule.holds(noon, 0, 3, placesIn = setOf("home")))
+        assertTrue(rule.holds(noon, bits(GlanceWhen.CHARGING), 3))
+        assertFalse(rule.holds(noon, 0, 3, setOf("other"), setOf("other")))
+    }
+
+    @Test
+    fun aGoneModeOrPlaceDoesNotReadAsAlways() {
+        for (value in listOf("mode:gone", "place:gone")) {
+            val rule = GlanceRule.parse(value)
+            assertFalse(rule.holds(nine, 0, 3))
+            assertFalse(rule.needsClock)
+            assertEquals(value, rule.format())
+        }
+    }
+
+    @Test
+    fun theDayGroupCountsTowardsAll() {
+        assertTrue(GlanceRule.parse("all,morning,weekdays").canMatchAll)
+        assertTrue(GlanceRule.parse("weekdays").needsClock)
+        assertFalse(GlanceRule.parse("weekdays,weekends").canMatchAll)
+        assertFalse(GlanceRule.parse("mode:a,mode:b").canMatchAll)
+        assertTrue(GlanceRule.parse("mode:a,place:b").canMatchAll)
+        // "all" means nothing to one group, so it is not stored.
+        assertEquals("weekdays,weekends", GlanceRule.parse("all,weekdays,weekends").format())
+        val text = "all,morning,weekdays,wifi,mode:a,place:b"
+        assertEquals(text, GlanceRule.parse("all,place:b,wifi,mode:a,weekdays,morning").format())
+        assertEquals(text, GlanceRule.parse(text).format())
+    }
+
+    @Test
     fun customTimesAndAllSurviveStoring() {
         val custom = GlanceWhen.custom(nine, noon, 0b0111110)
         val text = GlanceRule(listOf(GlanceWhen.WIFI, custom, GlanceWhen.MORNING), all = true).format()

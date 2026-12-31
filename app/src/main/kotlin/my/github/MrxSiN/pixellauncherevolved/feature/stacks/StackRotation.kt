@@ -10,8 +10,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
  * which is no condition: that member is never brought forward for new content.
  */
 internal object StackRules {
-    const val MODE = "mode:"
-    const val PLACE = "place:"
+    const val MODE = GlanceWhen.MODE_PREFIX
+    const val PLACE = GlanceWhen.PLACE_PREFIX
     const val QUIET = "quiet"
 
     /** A pick made for new content, never stored in a rule. */

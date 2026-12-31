@@ -139,7 +139,7 @@ internal class SmartRotateScreen(private val ui: GlanceUi, private val settings:
 
     /** The real state of the phone, the chips' starting point. */
     private fun rightNow() {
-        val moment = GlanceConditions(context, main) {}.moment()
+        val moment = GlanceConditions(context, main, ui.modulePackage, ui.logger) {}.moment()
         happening.clear()
         GlanceWhen.stateValues.filterTo(happening) { moment.has(it) }
         for (id in ModeOverrides.activeModes) happening += StackRules.MODE + id

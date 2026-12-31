@@ -153,6 +153,16 @@ class PresetTest {
     }
 
     @Test
+    fun `a preset leaves out this phone's Modes and places from When to show`() {
+        val current = different.copy(
+            glance = different.glance.copy(whens = mapOf("note" to "all,mode:z,place:home,music,charging", "date" to "place:home")),
+        )
+        val carried = Preset.of(current, "Travel", "", setOf(BackupSection.GLANCE), shareable).values.glance.whens
+
+        assertEquals(mapOf("note" to "all,music,charging"), carried)
+    }
+
+    @Test
     fun `a preset survives its code, inside a chat message and across line breaks`() {
         val made = preset(*BackupSection.entries.toTypedArray())
         val code = PresetCode.encode(SettingsBackupFormat.writePreset(made))
