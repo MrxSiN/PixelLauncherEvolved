@@ -2308,7 +2308,7 @@
    "threads": 1,
    "root": false,
    "binder": [],
-   "preferences": false
+   "preferences": true
   },
   "feature/settings/GlanceStudioControls.kt": {
    "host_classes": [],
@@ -2320,6 +2320,15 @@
     "getSystemService"
    ],
    "preferences": false
+  },
+  "feature/settings/GlanceWhenPicker.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [],
+   "preferences": true
   },
   "feature/settings/HomeScreenRows.kt": {
    "host_classes": [],
@@ -2383,6 +2392,17 @@
    "threads": 0,
    "root": false,
    "binder": [],
+   "preferences": false
+  },
+  "feature/stacks/PlaceAsker.kt": {
+   "host_classes": [],
+   "host_members": [],
+   "hooks": 0,
+   "threads": 0,
+   "root": false,
+   "binder": [
+    "contentResolver.call"
+   ],
    "preferences": false
   },
   "feature/stacks/SmartRotateScreen.kt": {
@@ -2485,9 +2505,7 @@
    "hooks": 0,
    "threads": 0,
    "root": false,
-   "binder": [
-    "contentResolver.call"
-   ],
+   "binder": [],
    "preferences": true
   },
   "feature/stacks/StackSwipe.kt": {
