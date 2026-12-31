@@ -197,6 +197,8 @@ internal class GlanceButtonGroup(context: Context, labels: List<CharSequence>, c
 
     init {
         orientation = HORIZONTAL
+        // A label of two lines makes every button as tall, side by side rather than on one baseline.
+        isBaselineAligned = false
         val full = context.dpOf(24f).toFloat()
         buttons.forEachIndexed { index, button ->
             val surface = Surface(context, 0, full)
@@ -207,13 +209,13 @@ internal class GlanceButtonGroup(context: Context, labels: List<CharSequence>, c
                 ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
                 background = surface.drawable
                 minHeight = context.dpOf(48f)
-                setPadding(context.dpOf(16f), 0, context.dpOf(16f), 0)
+                setPadding(context.dpOf(8f), context.dpOf(4f), context.dpOf(8f), context.dpOf(4f))
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { choose(index) }
                 GlanceMotion.pressable(this, 0.96f)
             }
-            addView(button, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { if (index > 0) marginStart = context.dpOf(2f) })
+            addView(button, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { if (index > 0) marginStart = context.dpOf(2f) })
         }
         draw(animate = false)
     }

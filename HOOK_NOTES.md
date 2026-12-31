@@ -3826,3 +3826,29 @@ Launcher 907 on `CP4A.261205.008.B2`, Pixel 8 Pro.
 - MEASURED: opening the picker and three picks while recording the screen, 1349 frames, 7 janky (0.52 %), 95th
   percentile 15 ms.
 - NOT RUN: animations off, TalkBack, right-to-left layouts, the Pixel 11 Pro, going back to an older version.
+
+### At a Glance scenes and plugins (tested on Pixel 8 Pro, `CP4A.261205.008.B2`, December 31, 2026)
+
+No new hook. A scene card is the remote views of `glance_scene_card.xml` with two empty frames; `GlanceScenes`
+adds a `SceneView` to each. The launcher's pager is a `ViewPager2`: a page built while swiping is added by its
+recycler without any layout of the At a Glance view or its window, so neither a layout listener on the view nor
+`OnGlobalLayoutListener` sees it. `GlanceScenes.watch` therefore also sets an `OnHierarchyChangeListener` on the
+view inside that scrolls sideways (found by `canScrollHorizontally`, as its class is renamed); a page bound again
+in place does bring a window layout. A `SceneView` draws frames for 2.2 s after it appears or changes, then none.
+
+Plugins: `GlanceInbox` registers two exported receivers in the launcher (one filter for the bare action, one with
+the `glance` scheme) only while a card that shows plugins is on. Trust is the key, or `getSentFromPackage()` of an
+allowed app. Contract: `docs/GLANCE_PLUGINS.md`.
+
+Module app: `LifeProvider` methods `home`, `steps`, `rate`, `air`. Plain http is allowed by the network
+configuration only because a Home Assistant address cannot be known in advance; `home` refuses it outside private
+networks, and follows no redirects with the token. Health Connect needs `HealthRationaleActivity` in the manifest
+before it grants anything, and its permissions asked apart from all others.
+
+EXECUTED: all 13 designs; broadcasts by extras and by address, a wrong key refused; taps on Water, Focus timer and
+To-do; readings from a stand-in Home Assistant server over `adb reverse`; real steps and a real USD/EUR month; Deliveries
+from two posted notifications; the permission screens; Demo; 130% text. MEASURED: 8 swipes across cards, 1152
+frames, 2 janky (0.17%), 95th percentile 7 ms.
+NOT RUN: a real Home Assistant, Tasker or MacroDroid; an app allowed by identity; a coin rate; Air quality with real
+data (this phone's AdGuard filtering fails the certificate check for its host); dark text on a light wallpaper;
+right-to-left; TalkBack; animations off; Pixel 11 Pro.

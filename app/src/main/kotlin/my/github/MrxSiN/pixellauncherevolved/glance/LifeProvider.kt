@@ -12,28 +12,46 @@ import android.content.pm.PackageManager
 import android.database.Cursor
 import android.location.Location
 import android.location.LocationManager
+import android.health.connect.AggregateRecordsRequest
+import android.health.connect.AggregateRecordsResponse
+import android.health.connect.HealthConnectException
+import android.health.connect.HealthConnectManager
+import android.health.connect.HealthPermissions
+import android.health.connect.TimeInstantRangeFilter
+import android.health.connect.datatypes.AggregationType
+import android.health.connect.datatypes.DistanceRecord
+import android.health.connect.datatypes.ExerciseSessionRecord
+import android.health.connect.datatypes.StepsRecord
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.OutcomeReceiver
 import android.os.SystemClock
 import android.provider.ContactsContract
 import android.util.Log
 
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 import my.github.MrxSiN.pixellauncherevolved.core.AndroidLogger
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneLogic
 import my.github.MrxSiN.pixellauncherevolved.focus.FocusProvider
 
 /**
  * Answers the launcher's life sources that need something only this app holds: the network
- * (weather and places, from Open-Meteo, which needs no key), the Contacts permission (birthdays), the
+ * (weather, air and places from Open-Meteo, rates from Frankfurter and Coinbase, none of which need a
+ * key, and the person's own Home Assistant), Health Connect (steps), the Contacts permission (birthdays), the
  * Nearby devices permission (Bluetooth battery) and Location allowed all the time (which of a person's
  * saved places the phone is in, for widget stacks). Exported, so only the launcher is answered.
  * Runs on the Binder thread the launcher's call arrives on, which the launcher makes off its main
@@ -54,6 +72,10 @@ class LifeProvider : ContentProvider() {
                 LifeWire.METHOD_BLUETOOTH -> if (granted(context, Manifest.permission.BLUETOOTH_CONNECT)) bluetooth(context) else LifeWire.denied()
                 LifeWire.METHOD_HERE -> if (locationAllowed(context)) here(context) else LifeWire.denied()
                 LifeWire.METHOD_INSIDE -> if (locationAllowed(context)) inside(context, extras) else LifeWire.denied()
+                LifeWire.METHOD_HOME -> home(arg, extras)
+                LifeWire.METHOD_STEPS -> if (granted(context, HealthPermissions.READ_STEPS)) steps(context) else LifeWire.denied()
+                LifeWire.METHOD_RATE -> rate(arg)
+                LifeWire.METHOD_AIR -> air(arg)
                 else -> null
             }
         }.getOrElse {
@@ -156,16 +178,126 @@ class LifeProvider : ContentProvider() {
         }
     }
 
-    private fun get(url: String): JSONObject {
+    /** What each entity reads now, from the person's own Home Assistant, with the token they made there. */
+    private fun home(url: String?, extras: Bundle?): Bundle {
+        val base = SceneLogic.homeUrl(url) ?: return LifeWire.failed("no address")
+        val token = extras?.getString(LifeWire.TOKEN)?.takeIf { it.isNotEmpty() && it.none { c -> c.isWhitespace() || c.isISOControl() } } ?: return LifeWire.failed("no token")
+        val host = URL(base).host
+        // Without TLS anyone on the way can read the token, so it goes unencrypted only inside a private network.
+        if (base.startsWith("http://") && !InetAddress.getAllByName(host).all(::isPrivate)) return LifeWire.failed("not a private address; use https")
+        val names = ArrayList<String>()
+        val states = ArrayList<String>()
+        val kinds = ArrayList<String>()
+        for (entity in extras.getStringArray(LifeWire.KEYS).orEmpty().flatMap { SceneLogic.entities(it) }) {
+            val json = JSONObject(fetch("$base/api/states/$entity", token, HOME_TIMEOUT_MS) ?: continue)
+            val attributes = json.optJSONObject("attributes")
+            val unit = attributes?.optString("unit_of_measurement").orEmpty()
+            val state = json.optString("state")
+            names += attributes?.optString("friendly_name")?.ifEmpty { null } ?: entity
+            states += if (unit == "%") state + unit else "$state $unit".trim()
+            kinds += attributes?.optString("device_class").orEmpty()
+        }
+        return Bundle().apply {
+            putBoolean(LifeWire.GRANTED, true)
+            putStringArray(LifeWire.NAMES, names.toTypedArray())
+            putStringArray(LifeWire.STATES, states.toTypedArray())
+            putStringArray(LifeWire.KINDS, kinds.toTypedArray())
+        }
+    }
+
+    /** At home, on this device, or over a VPN's own range: 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7. */
+    private fun isPrivate(address: InetAddress): Boolean {
+        val bytes = address.address
+        return address.isSiteLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+            (bytes.size == 4 && bytes[0].toInt() and 0xFF == 100 && bytes[1].toInt() and 0xC0 == 64) ||
+            (bytes.size == 16 && bytes[0].toInt() and 0xFE == 0xFC)
+    }
+
+    /** Today so far, added up by Health Connect across the apps that write to it, each step once. */
+    private fun steps(context: Context): Bundle {
+        val manager = context.getSystemService(HealthConnectManager::class.java) ?: return LifeWire.failed("no Health Connect")
+        val range = TimeInstantRangeFilter.Builder()
+            .setStartTime(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant())
+            .setEndTime(Instant.now()).build()
+        return Bundle().apply {
+            putBoolean(LifeWire.GRANTED, true)
+            putLong(LifeWire.STEPS, total(manager, range, StepsRecord.STEPS_COUNT_TOTAL) ?: 0L)
+            if (granted(context, HealthPermissions.READ_DISTANCE)) putDouble(LifeWire.METRES, total(manager, range, DistanceRecord.DISTANCE_TOTAL)?.inMeters ?: 0.0)
+            if (granted(context, HealthPermissions.READ_EXERCISE)) putLong(LifeWire.EXERCISE, total(manager, range, ExerciseSessionRecord.EXERCISE_DURATION_TOTAL) ?: 0L)
+        }
+    }
+
+    private fun <T : Any> total(manager: HealthConnectManager, range: TimeInstantRangeFilter, type: AggregationType<T>): T? {
+        val latch = CountDownLatch(1)
+        var answer: T? = null
+        var failure: HealthConnectException? = null
+        manager.aggregate(
+            AggregateRecordsRequest.Builder<T>(range).addAggregationType(type).build(), Executor { it.run() },
+            object : OutcomeReceiver<AggregateRecordsResponse<T>, HealthConnectException> {
+                override fun onResult(result: AggregateRecordsResponse<T>) {
+                    answer = result.get(type)
+                    latch.countDown()
+                }
+                override fun onError(error: HealthConnectException) {
+                    failure = error
+                    latch.countDown()
+                }
+            },
+        )
+        if (!latch.await(LOCATE_MS, TimeUnit.MILLISECONDS)) error("Health Connect did not answer")
+        failure?.let { throw it }
+        return answer
+    }
+
+    /** A month of [pair]: the European Central Bank's daily rates, or Coinbase's daily closes for what the bank does not list. */
+    private fun rate(pair: String?): Bundle {
+        val (from, to) = SceneLogic.pair(pair) ?: return LifeWire.failed("no pair")
+        val since = LocalDate.now().minusDays(RATE_DAYS)
+        val bank = fetch("https://api.frankfurter.dev/v1/$since..?base=$from&symbols=$to")?.let { JSONObject(it).optJSONObject("rates") }
+        val values = if (bank != null && bank.length() > 0) {
+            bank.keys().asSequence().sorted().map { bank.getJSONObject(it).getDouble(to) }.toList()
+        } else {
+            // Newest first, each day as time, low, high, open, close, volume.
+            val days = JSONArray(fetch("https://api.exchange.coinbase.com/products/$from-$to/candles?granularity=86400") ?: return LifeWire.failed("unknown pair"))
+            (0 until minOf(days.length(), RATE_DAYS.toInt())).map { days.getJSONArray(it).getDouble(4) }.reversed()
+        }
+        return Bundle().apply {
+            putBoolean(LifeWire.GRANTED, true)
+            putDoubleArray(LifeWire.VALUES, values.toDoubleArray())
+        }
+    }
+
+    private fun air(name: String?): Bundle {
+        val found = place(name)
+        LifeWire.ok(found) ?: return found
+        val current = get(
+            "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${found.getDouble(LifeWire.LATITUDE)}&longitude=${found.getDouble(LifeWire.LONGITUDE)}&current=us_aqi,pm2_5,uv_index",
+        ).getJSONObject("current")
+        return found.apply {
+            putInt(LifeWire.INDEX, current.getInt("us_aqi"))
+            putDouble(LifeWire.DUST, current.optDouble("pm2_5", 0.0))
+            putDouble(LifeWire.UV, current.optDouble("uv_index", 0.0))
+        }
+    }
+
+    private fun get(url: String): JSONObject = JSONObject(fetch(url) ?: error("Not found"))
+
+    /** The answer at [url], or null when there is none there (404). [token] goes only to the address asked, never on to one it redirects to. */
+    private fun fetch(url: String, token: String? = null, timeout: Int = TIMEOUT_MS): String? {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
+            connection.connectTimeout = timeout
+            connection.readTimeout = timeout
+            if (token != null) {
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Authorization", "Bearer $token")
+            }
             // A generic name: nothing about the phone or its owner goes with the request.
             connection.setRequestProperty("User-Agent", USER_AGENT)
             val code = connection.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_FOUND) return null
             if (code != HttpURLConnection.HTTP_OK) error("HTTP $code")
-            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
         }
@@ -246,6 +378,8 @@ class LifeProvider : ContentProvider() {
 
     private companion object {
         const val TIMEOUT_MS = 10_000
+        const val HOME_TIMEOUT_MS = 4_000
+        const val RATE_DAYS = 30L
         const val LOCATE_MS = 10_000L
         const val FRESH_NANOS = 5 * 60 * 1_000_000_000L
         const val PROXY_WAIT_MS = 2_000L

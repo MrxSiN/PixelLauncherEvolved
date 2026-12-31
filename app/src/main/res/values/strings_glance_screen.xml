@@ -43,8 +43,7 @@
     <string name="glance_preview_try">Demo</string>
     <string name="glance_preview_badge_live">Live</string>
     <string name="glance_preview_badge_try">Demo</string>
-    <string name="glance_try_time">Time of day</string>
-    <string name="glance_try_state">Phone</string>
+    <string name="glance_try_drag">Drag the sun, or tap the time</string>
     <string name="glance_try_now">Now</string>
 
     <string name="glance_sheet_on">On</string>
@@ -85,7 +84,6 @@
     <string name="glance_days_every">Every day</string>
     <string name="glance_days_weekdays">Weekdays</string>
     <string name="glance_days_weekends">Weekends</string>
-    <string name="glance_try_pick">Pick a time…</string>
     <string name="glance_reset">Reset At a Glance</string>
     <string name="glance_reset_title">Reset At a Glance?</string>
     <string name="glance_reset_message">Every card and extra turns off, and every choice goes back to its default. Where it shows stays as it is.</string>

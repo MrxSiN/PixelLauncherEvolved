@@ -1,5 +1,6 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance.content
 
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneCards
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.AlarmExtra
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.TorchCard
 
@@ -15,7 +16,7 @@ object GlanceSources {
 
     val all: List<GlanceSource> by lazy {
         listOf<GlanceSource>(TorchCard(), AlarmExtra()) +
-            GlanceSourcesCards.all + GlanceSourcesExtras.all + GlanceSourcesMore.all + GlanceSourcesSystem.all + GlanceSourcesLife.all
+            GlanceSourcesCards.all + GlanceSourcesExtras.all + GlanceSourcesMore.all + GlanceSourcesSystem.all + GlanceSourcesLife.all + SceneCards.all
     }
 
     /** The stored switch for [source]; absent reads off. */

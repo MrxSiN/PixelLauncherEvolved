@@ -32,6 +32,28 @@ object LifeWire {
      */
     const val METHOD_INSIDE: String = "inside"
 
+    /** arg: a Home Assistant address; extras [TOKEN] and [KEYS] (entity ids). Answers [NAMES], [STATES] (with their unit) and [KINDS] (device classes). */
+    const val METHOD_HOME: String = "home"
+
+    /** Answers today's [STEPS], [METRES] and [EXERCISE] (ms) from Health Connect. */
+    const val METHOD_STEPS: String = "steps"
+
+    /** arg: "USD/MYR". Answers [VALUES], a month of daily rates, oldest first. */
+    const val METHOD_RATE: String = "rate"
+
+    /** arg: a place name. Answers [INDEX] (US air quality index), [DUST] (PM2.5) and [UV]. */
+    const val METHOD_AIR: String = "air"
+
+    const val TOKEN = "token"
+    const val STATES = "states"
+    const val KINDS = "kinds"
+    const val STEPS = "steps"
+    const val METRES = "metres"
+    const val EXERCISE = "exercise"
+    const val VALUES = "values"
+    const val INDEX = "index"
+    const val DUST = "dust"
+    const val UV = "uv"
     const val LATITUDES = "latitudes"
     const val LONGITUDES = "longitudes"
     const val RADII = "radii"

@@ -18,6 +18,13 @@
     <!-- At a Glance birthdays and headphone battery, read here for the launcher (LifeProvider); asked only when those sources are on. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- The At a Glance Smart home card's own Home Assistant server, at an address on the home network. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- The At a Glance Steps card: read from Health Connect here, while the launcher is in front, and only shown. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <!--
         Widget stacks' saved places: this app says which of them the phone is in (LifeProvider), while
         the launcher is in front of it, so it needs Location all the time. Asked only when a person adds
@@ -35,6 +42,7 @@
     -->
     <application
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security"
         android:description="@string/module_description"
         android:hasCode="true"
         android:icon="@mipmap/ic_launcher"
@@ -88,6 +96,19 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- What Health Connect shows for "why does this app want this". Only Android may open it. -->
+        <activity
+            android:name=".glance.HealthRationaleActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity>
 
         <!-- Answers only the launcher: weather, places, birthdays and headphone battery for At a Glance. -->
         <provider

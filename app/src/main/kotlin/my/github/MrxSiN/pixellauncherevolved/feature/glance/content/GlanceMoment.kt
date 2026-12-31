@@ -33,5 +33,9 @@ data class GlanceMoment(
             GlanceWhen.NIGHT -> 23 * 60
             else -> null
         }
+
+        /** The part of the day [minute] is in. */
+        fun periodAt(minute: Int): String? =
+            listOf(GlanceWhen.MORNING, GlanceWhen.AFTERNOON, GlanceWhen.EVENING, GlanceWhen.NIGHT).firstOrNull { GlanceWhen.holds(it, minute, 0, -1) }
     }
 }

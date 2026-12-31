@@ -28,9 +28,10 @@ class GlanceOption(
     /**
      * [APPS] is a set of package names, comma-separated; [WIDGET] is an installed app widget, stored
      * "component|id"; [DATE] is a day, stored `yyyy-MM-dd`. A [TEXT] option shows [defaultRes], when
-     * set, as the hint in its empty field.
+     * set, as the hint in its empty field. [LINES] is text of several lines; [SECRET] is a password or
+     * token, never shown again and in no backup ([GlanceOptions.SECRETS]).
      */
-    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET, DATE }
+    enum class Type { CHOICE, TEXT, CALENDAR, APPS, WIDGET, DATE, LINES, SECRET }
 
     class Choice(val value: String, @param:StringRes val labelRes: Int)
 }
@@ -45,6 +46,13 @@ internal object GlanceOptions {
     const val HIDE_AFTER = "hide_after"
     const val CALENDARS = "calendars"
     const val NAME = "name"
+    const val TOKEN = "token"
+
+    /** Names of [GlanceOption.Type.SECRET] options: left out of backups and presets, and left alone by a restore. */
+    val SECRETS = setOf(TOKEN)
+
+    /** `glance_state_<source id>`: what a card counts for itself (glasses drunk, a timer's end); never backed up. */
+    const val STATE_PREFIX = "glance_state_"
 
     fun key(sourceId: String, name: String): String = "$KEY_PREFIX${sourceId}_$name"
 

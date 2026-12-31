@@ -89,6 +89,8 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             addView(calendarNote, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
             section(this, GlanceSource.Kind.CARD, R.string.glance_section_cards)
             section(this, GlanceSource.Kind.EXTRA, R.string.glance_section_extras)
+            addView(heading(R.string.glance_section_plugins, null))
+            addView(pluginsCard())
             addView(heading(R.string.glance_section_where, null))
             addView(placementCard())
             addView(resetButton(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -103,6 +105,12 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             .backLabel(ui.string(R.string.app_labels_back))
             .content(column)
             .show()
+        // Back from the permission screens: the note leaves, and the cards read again at once.
+        column.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+            if (!focused || calendarNote.visibility != View.VISIBLE) return@addOnWindowFocusChangeListener
+            updateCalendarNote(animate = true)
+            if (calendarNote.visibility != View.VISIBLE) GlanceSources.all.filter { isOn(it) && it.moduleAccess.isNotEmpty() }.forEach { it.onOptionsChanged() }
+        }
         enter()
         pinPreview()
     }
@@ -152,6 +160,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                 .message(ui.string(R.string.glance_reset_message))
                 .confirm(ui.string(R.string.glance_reset_confirm)) {
                     GlancePrefs(preferences).replace(my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceChoices())
+                    GlancePrefs(preferences).forgetPrivate()
                     performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM)
                     rebuild(GlanceSource.Kind.CARD)
                     rebuild(GlanceSource.Kind.EXTRA)
@@ -318,6 +327,41 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
         return tile
     }
 
+    /** The way into plugins: what they are, on a card in the tertiary colour. */
+    private fun pluginsCard(): View {
+        val ink = ExpressiveRole.ON_TERTIARY_CONTAINER.of(context)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = Surface(context, ExpressiveRole.TERTIARY_CONTAINER.of(context), dp(28f).toFloat()).drawable
+            setPadding(dp(16f), dp(18f), dp(20f), dp(18f))
+            isClickable = true
+            isFocusable = true
+            addView(android.widget.FrameLayout(context).apply {
+                background = CookieDrawable(12, ink).apply { amount = 1f }
+                addView(ImageView(context).apply {
+                    setImageDrawable(ui.drawable(R.drawable.ic_scene_plugin)?.mutate())
+                    imageTintList = ColorStateList.valueOf(ExpressiveRole.TERTIARY_CONTAINER.of(context))
+                }, android.widget.FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.CENTER))
+            }, LinearLayout.LayoutParams(dp(52f), dp(52f)).apply { marginEnd = dp(16f) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply {
+                    text = ui.string(R.string.glance_plugins_title)
+                    ExpressiveType.TITLE_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
+                    setTextColor(ink)
+                })
+                addView(TextView(context).apply {
+                    text = ui.string(R.string.glance_plugins_summary)
+                    ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE)
+                    setTextColor(ink)
+                })
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            setOnClickListener { GlancePluginsSheet(ui, isOn = { id -> preferences.getBoolean(GlanceSources.KEY_PREFIX + id, false) }).show() }
+            GlanceMotion.pressable(this, 0.97f)
+        }
+    }
+
     /** "Every home screen": the placement switch, as a card with a short line under its name. */
     private fun placementCard(): View {
         val entry = FeatureCatalog.GLANCE_ALL_SCREENS
@@ -398,11 +442,8 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
     }
 
     /** The module-app permissions that sources switched on need and the module's app does not hold. */
-    private fun missingAccess(): Set<String> = GlanceSources.all.mapNotNullTo(LinkedHashSet()) { source ->
-        source.moduleAccess?.takeIf {
-            isOn(source) && context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED
-        }
-    }
+    private fun missingAccess(): Set<String> = GlanceSources.all.filter(::isOn).flatMapTo(LinkedHashSet()) { it.moduleAccess }
+        .filterTo(LinkedHashSet()) { context.packageManager.checkPermission(it, ui.modulePackage) != PackageManager.PERMISSION_GRANTED }
 
     // ---- Add -------------------------------------------------------------------------------
 
@@ -471,6 +512,19 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
             "app_time" -> R.drawable.ic_glance_hourglass
             "note" -> R.drawable.ic_glance_note
             "headphone_battery" -> R.drawable.ic_glance_headphones
+            "smart_home" -> R.drawable.ic_scene_home
+            "steps" -> R.drawable.ic_scene_steps
+            "travel" -> R.drawable.ic_when_airplane
+            "delivery" -> R.drawable.ic_scene_parcel
+            "todo" -> R.drawable.ic_scene_todo
+            "devices" -> R.drawable.ic_scene_devices
+            "rates" -> R.drawable.ic_scene_rates
+            "automation" -> R.drawable.ic_scene_bolt
+            "air" -> R.drawable.ic_scene_air
+            "moon" -> R.drawable.ic_when_night
+            "time_left" -> R.drawable.ic_glance_hourglass
+            "water" -> R.drawable.ic_scene_water
+            "focus" -> R.drawable.ic_scene_focus
             else -> if (id.startsWith("wellbeing")) R.drawable.ic_glance_more_wellbeing else R.drawable.ic_glance_card_date
         }
     }

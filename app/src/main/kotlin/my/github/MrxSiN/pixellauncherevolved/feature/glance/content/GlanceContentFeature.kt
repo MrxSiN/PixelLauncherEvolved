@@ -15,6 +15,7 @@ import java.util.WeakHashMap
 import my.github.MrxSiN.pixellauncherevolved.core.Logger
 import my.github.MrxSiN.pixellauncherevolved.core.Reflect
 import my.github.MrxSiN.pixellauncherevolved.diagnostics.CompatibilityFeature
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScenes
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
@@ -137,6 +138,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 if (!seen) main.post {
                     owner.addOnLayoutChangeListener(measurer)
                     MusicVisualizer.watch(owner)
+                    GlanceScenes.watch(owner)
                 }
             }
             if (owner == null || given == null) return@intercept chain.proceed()

@@ -1,6 +1,7 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.settings
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -11,7 +12,9 @@ import android.graphics.drawable.Drawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -20,6 +23,7 @@ import android.widget.TextView
 import java.util.Calendar
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -28,6 +32,7 @@ import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.core.ExpressiveMotion
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceRule
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.Cookie
 
 /**
  * "When to show" in a source's sheet: what is chosen as a small pile of shapes and a sentence. A tap
@@ -135,7 +140,7 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
     private val sentence = TextView(context)
     private val day = DayWave(ui) { toggle(it) }
     private val custom = CustomTimeRow(ui, onEdit = ::editCustom, onClear = { replaceCustom(null) })
-    private val tiles = LinkedHashMap<String, WhenTile>()
+    private val states = StateGrid(ui) { toggle(it) }
     private val match = GlanceButtonGroup(
         context, listOf(ui.string(R.string.glance_when_any), ui.string(R.string.glance_when_all)), if (all) 1 else 0,
     ) { index ->
@@ -159,20 +164,7 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
         }, LayoutParams(LayoutParams.MATCH_PARENT, context.dpOf(56f)))
         addView(day, LayoutParams(LayoutParams.MATCH_PARENT, context.dpOf(132f)).apply { topMargin = context.dpOf(8f) })
         addView(custom, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dpOf(8f) })
-        for (row in STATES.chunked(COLUMNS)) {
-            // A short last row stays centred, its tiles as wide as the others.
-            addView(LinearLayout(context).apply {
-                orientation = HORIZONTAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                weightSum = COLUMNS.toFloat()
-                for (value in row) {
-                    val tile = WhenTile(ui, value)
-                    tile.setOnClickListener { toggle(value) }
-                    tiles[value] = tile
-                    addView(tile, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                }
-            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dpOf(10f) })
-        }
+        addView(states, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(match, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dpOf(12f) })
         draw(animate = false)
     }
@@ -180,7 +172,7 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
     /** Plays the arrival: the day rises, the sun travels to now, and the shapes pop in one after another. */
     fun enter() {
         day.enter()
-        tiles.values.forEachIndexed { index, tile -> tile.enter(ENTER_AFTER_MS + index * ENTER_STEP_MS) }
+        states.enter()
     }
 
     /** Back to always. */
@@ -225,7 +217,7 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
         }
         day.show(chosen, customTime(), animate)
         custom.show(customTime(), animate)
-        for ((value, tile) in tiles) tile.set(value in chosen, animate)
+        states.show(chosen, animate)
         val matters = rule.canMatchAll
         for (i in 0 until match.childCount) match.getChildAt(i).isEnabled = matters
         val alpha = if (matters) 1f else DISABLED_ALPHA
@@ -233,10 +225,44 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
     }
 
     private companion object {
-        const val COLUMNS = 4
         const val SENTENCE_MIN_SP = 12
         const val SENTENCE_MAX_SP = 22
         const val DISABLED_ALPHA = 0.38f
+    }
+}
+
+/** The phone's states ([GlanceWhen.stateValues]) as a grid of [WhenTile]s; [onToggle] hears each tap and [show] draws what is chosen. */
+internal class StateGrid(ui: GlanceUi, onToggle: (String) -> Unit) : LinearLayout(ui.context) {
+
+    private val tiles = LinkedHashMap<String, WhenTile>()
+
+    init {
+        orientation = VERTICAL
+        for (row in STATES.chunked(COLUMNS)) {
+            // A short last row stays centred, its tiles as wide as the others.
+            addView(LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                weightSum = COLUMNS.toFloat()
+                for (value in row) {
+                    val tile = WhenTile(ui, value)
+                    tile.setOnClickListener { onToggle(value) }
+                    tiles[value] = tile
+                    addView(tile, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                }
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dpOf(10f) })
+        }
+    }
+
+    fun show(chosen: Set<String>, animate: Boolean) {
+        for ((value, tile) in tiles) tile.set(value in chosen, animate)
+    }
+
+    /** The shapes pop in one after another. */
+    fun enter() = tiles.values.forEachIndexed { index, tile -> tile.enter(ENTER_AFTER_MS + index * ENTER_STEP_MS) }
+
+    private companion object {
+        const val COLUMNS = 4
         const val ENTER_AFTER_MS = 80L
         const val ENTER_STEP_MS = 30L
 
@@ -284,19 +310,12 @@ private object WhenLook {
 }
 
 /** A shape between a circle ([amount] 0) and a cookie of [lobes] (1), past which a spring may carry it. */
-private class CookieDrawable(private val lobes: Int, color: Int) : Drawable() {
+internal class CookieDrawable(private val lobes: Int, color: Int) : Drawable() {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private var rim: Paint? = null
     private var rimWidth = 0f
     private val path = Path()
-    private val depth = when {
-        lobes <= 4 -> 0.24f
-        lobes <= 7 -> 0.16f
-        lobes <= 9 -> 0.13f
-        else -> 0.10f
-    }
-
     var amount = 0f
         set(value) {
             field = value
@@ -329,17 +348,7 @@ private class CookieDrawable(private val lobes: Int, color: Int) : Drawable() {
     }
 
     private fun outline(radius: Float): Path {
-        path.rewind()
-        val cx = bounds.exactCenterX()
-        val cy = bounds.exactCenterY()
-        for (i in 0 until POINTS) {
-            val angle = (2 * PI * i / POINTS).toFloat()
-            val r = radius * (1f - depth * amount * (1f - cos(lobes * angle)) / 2f)
-            val x = cx + r * sin(angle + turn)
-            val y = cy - r * cos(angle + turn)
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
+        Cookie.path(path, bounds.exactCenterX(), bounds.exactCenterY(), radius, lobes, amount, turn)
         return path
     }
 
@@ -347,11 +356,6 @@ private class CookieDrawable(private val lobes: Int, color: Int) : Drawable() {
     override fun setColorFilter(colorFilter: ColorFilter?) = Unit
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-
-    private companion object {
-        /** Enough for a smooth edge at the sizes used here. */
-        const val POINTS = 120
-    }
 }
 
 /** One state of the phone: an icon on a circle that turns into its own shape and fills when chosen. */
@@ -486,8 +490,9 @@ private class CustomTimeRow(private val ui: GlanceUi, onEdit: () -> Unit, onClea
  * drains when not; the custom time is a line along the ridge; the sun, a moon at night, stands at now.
  *
  * Each part is a view of its own laid over its hours, so touch and TalkBack need nothing special.
+ * With [onScrub] (Demo) the sun can also be dragged along the hill, answering the minute it is at.
  */
-private class DayWave(ui: GlanceUi, private val onToggle: (String) -> Unit) : LinearLayout(ui.context) {
+internal class DayWave(ui: GlanceUi, private val onScrub: ((Int) -> Unit)? = null, private val onToggle: (String) -> Unit) : LinearLayout(ui.context) {
 
     private class Part(val value: String, val from: Float, val to: Float) {
         var chosen = false
@@ -520,7 +525,7 @@ private class DayWave(ui: GlanceUi, private val onToggle: (String) -> Unit) : Li
         // Kept apart from a filled part of the day by a rim in the dialog's colour.
         rim(ExpressiveRole.SURFACE_CONTAINER_HIGH.of(context), context.dpOf(3f).toFloat())
     }
-    private val now = fractionOf(Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) })
+    private var now = fractionOf(Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) })
     private var sunAt = now
 
     /** How far the hill has risen as the picker opens. */
@@ -588,13 +593,62 @@ private class DayWave(ui: GlanceUi, private val onToggle: (String) -> Unit) : Li
         risen = 0f
         sunAt = 0f
         run(GlanceMotion.LONG) { risen = it }
-        ValueAnimator.ofFloat(0f, now).apply {
-            duration = SUN_MS
+        travel(SUN_MS)
+    }
+
+    /** Sends the sun to [minute] of the day. */
+    fun sunTo(minute: Int) {
+        now = fractionOf(minute)
+        travel(GlanceMotion.LONG)
+    }
+
+    private var travelling: ValueAnimator? = null
+
+    private fun travel(length: Long) {
+        travelling?.cancel()
+        travelling = ValueAnimator.ofFloat(sunAt, now).apply {
+            duration = length
             interpolator = GlanceMotion.ENTER
             addUpdateListener { sunAt = it.animatedValue as Float; invalidate() }
             start()
         }
     }
+
+    private var downX = 0f
+    private var dragging = false
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (onScrub == null) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = event.x; dragging = false }
+            MotionEvent.ACTION_MOVE -> if (abs(event.x - downX) > ViewConfiguration.get(context).scaledTouchSlop) {
+                dragging = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+        }
+        return dragging
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // Every part of the day is a view TalkBack can press.
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val scrub = onScrub ?: return super.onTouchEvent(event)
+        if (event.actionMasked != MotionEvent.ACTION_MOVE || !dragging || width == 0) return dragging
+        travelling?.cancel()
+        val along = (event.x / width).coerceIn(0f, LAST)
+        sunAt = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) LAST - along else along
+        now = sunAt
+        // Quarters of an hour, so a drag asks for a new preview at most 96 times across the day.
+        val minute = ((sunAt * DAY / STEP_MINUTES).toInt() * STEP_MINUTES + DAY_START) % DAY
+        if (minute != scrubbed) {
+            scrubbed = minute
+            performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+            scrub(minute)
+        }
+        invalidate()
+        return true
+    }
+
+    private var scrubbed = -1
 
     private fun run(length: Long, onFrame: (Float) -> Unit): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = length
@@ -691,6 +745,8 @@ private class DayWave(ui: GlanceUi, private val onToggle: (String) -> Unit) : Li
         const val GAP_DP = 3f
         const val STEPS = 28
         const val SUN_MS = 1100L
+        const val LAST = 0.9999f
+        const val STEP_MINUTES = 15
         const val SUN_TURNS = 12f
     }
 }

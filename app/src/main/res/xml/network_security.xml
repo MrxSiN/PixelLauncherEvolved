@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A Home Assistant server at home is often plain http, at an address only its owner knows, so it cannot be
+    named here. LifeProvider refuses http outside private networks; every other address it asks is https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

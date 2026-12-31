@@ -64,6 +64,8 @@ internal object GlanceSourceDialog {
             val value = preferences.getString(GlanceOptions.key(source.id, option.name), null)?.takeIf { it.isNotEmpty() } ?: continue
             set += when (option.type) {
                 GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value
+                GlanceOption.Type.LINES -> value.lines().filter { it.isNotBlank() }.joinToString(", ")
+                GlanceOption.Type.SECRET -> continue
                 GlanceOption.Type.CALENDAR -> ui.string(R.string.glance_option_calendars_one)
                 GlanceOption.Type.APPS -> ui.string(R.string.glance_notification_apps_count, NotificationPick.apps(value).size)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(ui.context, value)?.toString()?.substringBefore(" (") ?: continue
@@ -169,7 +171,8 @@ internal object GlanceSourceDialog {
         fun label(option: GlanceOption): CharSequence {
             val value = current(option)
             return when (option.type) {
-                GlanceOption.Type.TEXT, GlanceOption.Type.DATE -> value ?: ui.string(R.string.glance_option_text_empty)
+                GlanceOption.Type.TEXT, GlanceOption.Type.DATE, GlanceOption.Type.LINES -> value ?: ui.string(R.string.glance_option_text_empty)
+                GlanceOption.Type.SECRET -> ui.string(if (value == null) R.string.glance_option_text_empty else R.string.glance_option_secret_set)
                 GlanceOption.Type.CHOICE -> choiceText(ui, option, value) ?: ui.string(option.defaultRes)
                 GlanceOption.Type.WIDGET -> GlanceWidgetOption.label(context, value) ?: ui.string(option.defaultRes)
                 GlanceOption.Type.CALENDAR -> {
@@ -236,7 +239,7 @@ internal object GlanceSourceDialog {
             val option = options[index]
             val changed = { value: String?, text: CharSequence -> store(option, value); values[index].text = text }
             when (option.type) {
-                GlanceOption.Type.TEXT -> editText(ui, context, option, current(option)) { text -> store(option, text); values[index].text = label(option) }
+                GlanceOption.Type.TEXT, GlanceOption.Type.LINES, GlanceOption.Type.SECRET -> editText(ui, context, option, current(option)) { text -> store(option, text); values[index].text = label(option) }
                 GlanceOption.Type.DATE -> {
                     val day = runCatching { java.time.LocalDate.parse(current(option)) }.getOrElse { java.time.LocalDate.now() }
                     android.app.DatePickerDialog(context, { _, year, month, dayOfMonth ->
@@ -525,8 +528,20 @@ internal object GlanceSourceDialog {
         val input = EditText(context).apply {
             setText(current.orEmpty())
             setSelection(text.length)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            setSingleLine()
+            when (option.type) {
+                GlanceOption.Type.LINES -> {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    minLines = 3
+                }
+                GlanceOption.Type.SECRET -> {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                }
+                else -> {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                    setSingleLine()
+                }
+            }
             if (option.defaultRes != 0) hint = ui.string(option.defaultRes)
             ExpressiveType.BODY_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
         }

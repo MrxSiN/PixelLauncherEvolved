@@ -4,6 +4,19 @@
 
 ### Added
 
+- **At a Glance: 13 designed cards** (all off until you switch them on), each with its own moving picture:
+  **Smart home** (your Home Assistant), **Steps** (Health Connect), **Trips** and **Deliveries** (from the
+  notifications of apps you choose), **To-do**, **Devices** (batteries), **Rates** (currencies and coins),
+  **Automation**, **Focus timer**, **Water**, **Air quality**, **Moon** and **Time left**. On To-do, Focus
+  timer and Water a tap on the picture ticks off, starts or adds one. They move for about two seconds as they
+  arrive or change, then rest.
+- **At a Glance plugins**: Tasker, MacroDroid, Home Assistant or any app that can send an intent can fill the
+  first eight of those cards. Only those with your key, or that you allow, are shown; the steps are in
+  At a Glance > Plugins and `docs/GLANCE_PLUGINS.md`.
+- **At a Glance: a new Demo.** Drag the sun over the day to try a time, or tap the time to set it, and turn the
+  phone's states on as shapes. The chips are gone here too.
+- The module app can now ask for steps, distance and exercise (Health Connect) and for the local network,
+  only when a card that needs them is on. The Home Assistant token and the plugin key are in no backup or preset.
 - **At a Glance: When to show takes any number of conditions**, and says whether **any** or **all** of
   them have to hold. With all, one of the chosen times is enough. The chips are gone: a new picker
   draws the day as a hill whose hours fill as you pick them, with the sun standing at now and a custom

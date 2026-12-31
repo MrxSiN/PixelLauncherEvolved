@@ -38,7 +38,8 @@ abstract class RemoteSource(id: String, kind: Kind, title: Int, description: Int
 
     private val ask = Runnable {
         askedAt = SystemClock.elapsedRealtime()
-        publish(runCatching { fetch() }.onFailure { host.logger.warn("At a Glance $id could not be read from this module's app", it) }.getOrNull())
+        val item = runCatching { fetch() }.onFailure { host.logger.warn("At a Glance $id could not be read from this module's app", it) }.getOrNull()
+        publish(item, force = redrawn)
         if (screenOn) runOnWorker(again, every)
     }
     private val again: Runnable = Runnable { if (screenOn) ask.run() }
@@ -54,6 +55,12 @@ abstract class RemoteSource(id: String, kind: Kind, title: Int, description: Int
             }
         }
     }
+
+    /** Whether the last [fetch] answered a card that changed in more than its text. */
+    protected open val redrawn: Boolean get() = false
+
+    /** Asks again in [delay] ms, whether or not the screen is on. */
+    protected fun askIn(delay: Long) = runOnWorker(ask, delay)
 
     /** Worker thread: one call into this module's app, answered as what to show. */
     protected abstract fun fetch(): GlanceItem?
@@ -201,7 +208,7 @@ class SunExtra : RemoteSource("sun", Kind.EXTRA, R.string.glance_life_sun_title,
  */
 class BirthdayCard : RemoteSource("birthdays", Kind.CARD, R.string.glance_life_birthday_title, R.string.glance_life_birthday_description) {
 
-    override val moduleAccess: String = Manifest.permission.READ_CONTACTS
+    override val moduleAccess = listOf(Manifest.permission.READ_CONTACTS)
 
     override val options = listOf(
         GlanceOption(
@@ -272,7 +279,7 @@ class BirthdayCard : RemoteSource("birthdays", Kind.CARD, R.string.glance_life_b
  */
 class HeadphoneBatteryExtra : RemoteSource("headphone_battery", Kind.EXTRA, R.string.glance_life_buds_title, R.string.glance_life_buds_description) {
 
-    override val moduleAccess: String = Manifest.permission.BLUETOOTH_CONNECT
+    override val moduleAccess = listOf(Manifest.permission.BLUETOOTH_CONNECT)
 
     override val every: Long = 5 * 60_000L
 

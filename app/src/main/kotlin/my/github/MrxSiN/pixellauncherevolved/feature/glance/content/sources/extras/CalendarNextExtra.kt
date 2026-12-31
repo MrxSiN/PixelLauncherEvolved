@@ -34,7 +34,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.Cale
  */
 class CalendarNextExtra : GlanceSource("calendar_next", Kind.EXTRA, R.string.glance_extra_calendar_title, R.string.glance_extra_calendar_description) {
 
-    override val moduleAccess: String = android.Manifest.permission.READ_CALENDAR
+    override val moduleAccess = listOf(android.Manifest.permission.READ_CALENDAR)
 
     override val options = listOf(GlanceOptions.calendars)
 

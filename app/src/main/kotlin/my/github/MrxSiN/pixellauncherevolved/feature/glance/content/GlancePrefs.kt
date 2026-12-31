@@ -24,7 +24,7 @@ class GlancePrefs(
             if (key.startsWith(GlanceSources.KEY_PREFIX) && value == true) on += key.removePrefix(GlanceSources.KEY_PREFIX)
             if (key.startsWith(GlanceWhen.KEY_PREFIX) && value is String) whens[key.removePrefix(GlanceWhen.KEY_PREFIX)] = value
             if (key.startsWith(GlanceOptions.KEY_PREFIX) && value is String) {
-                GlanceOptions.split(key, ids())?.let { (id, name) -> options.getOrPut(id) { sortedMapOf() }[name] = value }
+                GlanceOptions.split(key, ids())?.takeIf { it.second !in GlanceOptions.SECRETS }?.let { (id, name) -> options.getOrPut(id) { sortedMapOf() }[name] = value }
             }
         }
         return GlanceChoices(on.sorted().toSet(), whens.toSortedMap(), order(), options)
@@ -34,6 +34,7 @@ class GlancePrefs(
     fun replace(choices: GlanceChoices) {
         val editor = preferences.edit()
         for (key in preferences.all.keys) {
+            if (isSecret(key)) continue
             if (key.startsWith(GlanceSources.KEY_PREFIX) || key.startsWith(GlanceWhen.KEY_PREFIX) ||
                 key.startsWith(GlanceOptions.KEY_PREFIX) || key.startsWith(GlanceOptions.SEEN_PREFIX) || key == ORDER
             ) editor.remove(key)
@@ -42,6 +43,15 @@ class GlancePrefs(
         for ((id, value) in choices.whens) editor.putString(GlanceWhen.KEY_PREFIX + id, value)
         for ((id, named) in choices.options) for ((name, value) in named) editor.putString(GlanceOptions.key(id, name), value)
         if (choices.order.isNotEmpty()) editor.putString(ORDER, choices.order.joinToString(","))
+        editor.apply()
+    }
+
+    private fun isSecret(key: String): Boolean = GlanceOptions.split(key, ids())?.second in GlanceOptions.SECRETS
+
+    /** A reset also forgets what [choices] never carries: tokens, and what cards counted for themselves. */
+    fun forgetPrivate() {
+        val editor = preferences.edit()
+        for (key in preferences.all.keys) if (key.startsWith(GlanceOptions.STATE_PREFIX) || isSecret(key)) editor.remove(key)
         editor.apply()
     }
 
