@@ -93,12 +93,80 @@ class GlanceWhenTest {
     }
 
     @Test
+    fun weekdaysAndWeekendsFollowTheDayAndTurnAtMidnight() {
+        for (day in 0..6) {
+            assertEquals(day in 1..5, GlanceWhen.holds(GlanceWhen.WEEKDAYS, 0, 0, day))
+            assertEquals(day == 0 || day == 6, GlanceWhen.holds(GlanceWhen.WEEKENDS, 0, 0, day))
+        }
+        // An unknown day is any day, as for a custom time.
+        assertTrue(GlanceWhen.holds(GlanceWhen.WEEKDAYS, 0, 0))
+        assertTrue(GlanceWhen.needsClock(GlanceWhen.WEEKENDS))
+        assertEquals(60, GlanceWhen.minutesToNextBoundary(listOf(GlanceWhen.WEEKDAYS), 23 * 60))
+        assertEquals(24 * 60, GlanceWhen.minutesToNextBoundary(listOf(GlanceWhen.WEEKENDS), 0))
+    }
+
+    @Test
+    fun aModeOrPlaceAloneNeverHoldsAndNeedsNoClock() {
+        for (value in listOf("mode:gone", "place:gone")) {
+            assertFalse(holds(value, 9))
+            assertFalse(GlanceWhen.needsClock(value))
+            assertNull(GlanceWhen.minutesToNextBoundary(listOf(value), 0))
+        }
+    }
+
+    @Test
+    fun theBatteryBroadcastSetsItsConditions() {
+        assertEquals(bits(GlanceWhen.UNPLUGGED), GlanceWhen.batteryBits(plugged = 0, full = false, percent = 50, low = false))
+        assertEquals(
+            bits(GlanceWhen.UNPLUGGED, GlanceWhen.HALF_BATTERY, GlanceWhen.LOW_BATTERY),
+            GlanceWhen.batteryBits(plugged = 0, full = false, percent = 10, low = true),
+        )
+        assertEquals(bits(GlanceWhen.CHARGING, GlanceWhen.WIRELESS, GlanceWhen.FULL), GlanceWhen.batteryBits(4, true, 100, false))
+        // An unknown level is not below half.
+        assertEquals(bits(GlanceWhen.CHARGING), GlanceWhen.batteryBits(1, false, -1, false))
+    }
+
+    @Test
+    fun notificationsSayWhatIsHappening() {
+        fun of(ongoing: Boolean, category: String?, progress: Boolean = false, clearable: Boolean = !ongoing, own: Boolean = false) =
+            GlanceWhen.notificationBits(own, clearable, ongoing, category, progress)
+        assertEquals(bits(GlanceWhen.NOTIFICATION), of(false, "msg"))
+        assertEquals(0, of(false, "msg", own = true))
+        assertEquals(bits(GlanceWhen.NAVIGATION), of(true, "navigation", progress = true))
+        assertEquals(bits(GlanceWhen.TIMER), of(true, "stopwatch"))
+        assertEquals(bits(GlanceWhen.TIMER), of(true, "alarm", progress = true))
+        assertEquals(bits(GlanceWhen.PROGRESS), of(true, null, progress = true))
+        assertEquals(0, of(true, "transport", progress = true))
+        assertEquals(0, of(true, "call", progress = true))
+        // A finished download is no longer ongoing.
+        assertEquals(bits(GlanceWhen.NOTIFICATION), of(false, "progress", progress = true))
+    }
+
+    @Test
+    fun anEventCountsFromAnHourBeforeUntilItEnds() {
+        val hour = GlanceWhen.EVENT_LEAD_MS
+        val begins = longArrayOf(10 * hour)
+        val ends = longArrayOf(12 * hour)
+        assertFalse(GlanceWhen.eventHolds(begins, ends, 9 * hour - 1))
+        assertTrue(GlanceWhen.eventHolds(begins, ends, 9 * hour))
+        assertTrue(GlanceWhen.eventHolds(begins, ends, 12 * hour - 1))
+        assertFalse(GlanceWhen.eventHolds(begins, ends, 12 * hour))
+        assertEquals(9 * hour, GlanceWhen.nextEventChange(begins, ends, 0, 24 * hour))
+        assertEquals(12 * hour, GlanceWhen.nextEventChange(begins, ends, 9 * hour, 24 * hour))
+        assertEquals(24 * hour, GlanceWhen.nextEventChange(begins, ends, 12 * hour, 24 * hour))
+    }
+
+    @Test
     fun stateBitsKeepTheirOrder() {
         // Append only: a bit's index is its place in stateValues.
         assertEquals(
-            listOf("music", "headphones", "charging", "wifi", "mobile", "low_battery", "saver", "offline", "vpn", "airplane", "dnd"),
+            listOf("music", "headphones", "charging", "wifi", "mobile", "low_battery", "saver", "offline", "vpn", "airplane", "dnd") +
+                listOf("unplugged", "full", "wireless_charging", "half_battery", "hot", "bluetooth", "call", "silent", "vibrate", "torch", "dark") +
+                listOf("low_storage", "sign_in", "roaming", "alarm", "event", "notification", "navigation", "timer", "progress"),
             GlanceWhen.stateValues,
         )
+        // A state is an Int of these bits.
+        assertTrue(GlanceWhen.stateValues.size <= 32)
         GlanceWhen.stateValues.forEachIndexed { i, value -> assertEquals(1 shl i, GlanceWhen.bit(value)) }
         assertEquals(0, GlanceWhen.bit(GlanceWhen.MORNING))
         assertFalse(GlanceWhen.isState(GlanceWhen.MORNING))

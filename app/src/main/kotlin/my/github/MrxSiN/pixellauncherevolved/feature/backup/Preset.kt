@@ -8,6 +8,8 @@ import java.util.zip.Deflater
 import java.util.zip.Inflater
 
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceChoices
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceRule
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceWhen
 
 /** Whether an At a Glance option, by source id and name, is a plain choice that may travel in a preset. */
 typealias Shareable = (sourceId: String, option: String) -> Boolean
@@ -59,7 +61,7 @@ data class Preset(
                 sections,
                 chosen.copy(
                     drawerOrganization = chosen.drawerOrganization.copy(modes = emptyMap()),
-                    glance = GlanceChoices(chosen.glance.on, chosen.glance.whens, chosen.glance.order, chosen.glance.options.only(shareable)),
+                    glance = GlanceChoices(chosen.glance.on, chosen.glance.whens.portable(), chosen.glance.order, chosen.glance.options.only(shareable)),
                 ),
             )
         }
@@ -70,6 +72,14 @@ data class Preset(
             return if (cleaned.codePointCount(0, cleaned.length) <= max) cleaned
             else cleaned.substring(0, cleaned.offsetByCodePoints(0, max)).trimEnd()
         }
+
+        /** "When to show" without Modes and places, which are this phone's own, as a widget stack's rule is. */
+        private fun Map<String, String>.portable(): Map<String, String> = mapNotNull { (id, stored) ->
+            val rule = GlanceRule.parse(stored)
+            val kept = if (rule.modes.isEmpty() && rule.places.isEmpty()) stored
+            else GlanceRule(rule.values.filterNot(GlanceWhen::isScoped), rule.all).format()
+            kept?.let { id to it }
+        }.toMap()
 
         private fun Map<String, Map<String, String>>.only(keep: Shareable): Map<String, Map<String, String>> =
             mapValues { (id, named) -> named.filterKeys { keep(id, it) } }.filterValues { it.isNotEmpty() }

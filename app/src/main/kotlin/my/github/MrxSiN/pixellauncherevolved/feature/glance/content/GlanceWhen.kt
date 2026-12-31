@@ -1,11 +1,14 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.glance.content
 
+import android.app.Notification
+
 /**
  * When a source's content shows ("When to show"), rewritten from Smartspacer's Requirements that
  * need no permission the launcher lacks: a time of day (`TimeDateRequirement`, as fixed periods),
  * music playing (`MusicPlayingRequirement`), the kind of network (`WiFiRequirement` without a network
  * name, which needs location), and, beyond Smartspacer, charging, headphones, low battery, Battery
- * Saver, no internet, VPN, airplane mode and Do Not Disturb.
+ * Saver, no internet, VPN, airplane mode, Do Not Disturb and what the cards themselves show on
+ * (a call, a timer, a download, the torch and so on), weekdays or weekends, a Mode and a saved place.
  *
  * Stored per source as `glance_when_<id>`: absent is always, otherwise some of [values] ([GlanceRule]). Pure, so it
  * is tested without a launcher; [GlanceConditions] supplies the state it reads.
@@ -24,6 +27,32 @@ internal object GlanceWhen {
     const val VPN = "vpn"
     const val AIRPLANE = "airplane"
     const val DND = "dnd"
+    const val UNPLUGGED = "unplugged"
+    const val FULL = "full"
+    const val WIRELESS = "wireless_charging"
+    const val HALF_BATTERY = "half_battery"
+    const val HOT = "hot"
+    const val BLUETOOTH = "bluetooth"
+    const val CALL = "call"
+    const val SILENT = "silent"
+    const val VIBRATE = "vibrate"
+    const val TORCH = "torch"
+    const val DARK = "dark"
+    const val LOW_STORAGE = "low_storage"
+    const val SIGN_IN = "sign_in"
+    const val ROAMING = "roaming"
+    const val ALARM = "alarm"
+    const val EVENT = "event"
+    const val NOTIFICATION = "notification"
+    const val NAVIGATION = "navigation"
+    const val TIMER = "timer"
+    const val PROGRESS = "progress"
+    const val WEEKDAYS = "weekdays"
+    const val WEEKENDS = "weekends"
+
+    /** `mode:<id>`, a Mode that is on, and `place:<id>`, a place saved for Smart rotate that the phone is in. */
+    const val MODE_PREFIX = "mode:"
+    const val PLACE_PREFIX = "place:"
     const val MORNING = "morning"
     const val AFTERNOON = "afternoon"
     const val EVENING = "evening"
@@ -89,10 +118,17 @@ internal object GlanceWhen {
      * Values that are not a time of day, so need no clock; a custom time needs one. Each one's index
      * is its [bit] in a state, so only append: the order is not stored, but tests pin it.
      */
-    val stateValues = listOf(MUSIC, HEADPHONES, CHARGING, WIFI, MOBILE, LOW_BATTERY, SAVER, OFFLINE, VPN, AIRPLANE, DND)
+    val stateValues = listOf(
+        MUSIC, HEADPHONES, CHARGING, WIFI, MOBILE, LOW_BATTERY, SAVER, OFFLINE, VPN, AIRPLANE, DND,
+        UNPLUGGED, FULL, WIRELESS, HALF_BATTERY, HOT, BLUETOOTH, CALL, SILENT, VIBRATE, TORCH, DARK,
+        LOW_STORAGE, SIGN_IN, ROAMING, ALARM, EVENT, NOTIFICATION, NAVIGATION, TIMER, PROGRESS,
+    )
 
-    /** Every stored value, in the order settings offers them after "Always". */
-    val values = stateValues + listOf(MORNING, AFTERNOON, EVENING, NIGHT)
+    /** Which days of the week count; they need the clock, as the times do. */
+    val dayValues = listOf(WEEKDAYS, WEEKENDS)
+
+    /** Every fixed stored value; custom times, Modes and places are besides these. */
+    val values = stateValues + listOf(MORNING, AFTERNOON, EVENING, NIGHT) + dayValues
 
     private val bits: Map<String, Int> = stateValues.withIndex().associate { (i, value) -> value to (1 shl i) }
 
@@ -100,6 +136,12 @@ internal object GlanceWhen {
     fun bit(value: String): Int = bits[value] ?: 0
 
     fun isState(value: String): Boolean = value in bits
+
+    /** A Mode or a place: it names something on this phone, and holds only while that is there and current. */
+    fun isScoped(value: String): Boolean = value.startsWith(MODE_PREFIX) || value.startsWith(PLACE_PREFIX)
+
+    /** Whether asking about [value] reads the time or the day; an unknown value counts, as it may be a newer time. */
+    fun needsClock(value: String): Boolean = !isState(value) && !isScoped(value)
 
     /** Start and end minute of the day for each period; night wraps past midnight. */
     private val periods = mapOf(
@@ -114,6 +156,10 @@ internal object GlanceWhen {
     /** Whether [value] holds now. An unknown value reads as always, so a newer setting never hides content. */
     fun holds(value: String?, minuteOfDay: Int, state: Int, dayOfWeek: Int = -1): Boolean {
         if (value == null) return true
+        // Modes and places are answered by [GlanceRule] from what is on; alone here they never hold, so a gone one is not "always".
+        if (isScoped(value)) return false
+        if (value == WEEKDAYS) return dayOfWeek < 0 || dayOfWeek in 1..5
+        if (value == WEEKENDS) return dayOfWeek < 0 || dayOfWeek == 0 || dayOfWeek == 6
         val bit = bits[value]
         if (bit != null) return state and bit != 0
         val custom = parseCustom(value)
@@ -129,6 +175,7 @@ internal object GlanceWhen {
             val edges = when {
                 // Midnight too when only some days count: the day changing can flip it.
                 custom >= 0 -> if (customDays(custom) == EVERY_DAY) intArrayOf(customStart(custom), customEnd(custom)) else intArrayOf(customStart(custom), customEnd(custom), 0)
+                value in dayValues -> intArrayOf(0)
                 else -> periods[value]?.let { intArrayOf(it.first, it.last + 1) } ?: continue
             }
             for (edge in edges) {
@@ -142,4 +189,51 @@ internal object GlanceWhen {
     }
 
     private const val DAY = 24 * 60
+
+    // ---- The rules behind the conditions [GlanceConditions] works out; pure, so tested without a phone. ----
+
+    /** [plugged] is the broadcast's `EXTRA_PLUGGED`, [percent] -1 when unknown. */
+    fun batteryBits(plugged: Int, full: Boolean, percent: Int, low: Boolean): Int =
+        bitIf(plugged != 0, CHARGING) or
+            bitIf(plugged == 0, UNPLUGGED) or
+            bitIf(plugged == PLUGGED_WIRELESS, WIRELESS) or
+            bitIf(full, FULL) or
+            bitIf(percent in 0..49, HALF_BATTERY) or
+            bitIf(low, LOW_BATTERY)
+
+    /** What one notification says is happening; [own] is the launcher's, [progress] a progress bar. */
+    fun notificationBits(own: Boolean, clearable: Boolean, ongoing: Boolean, category: String?, progress: Boolean): Int {
+        var found = bitIf(clearable && !own, NOTIFICATION)
+        if (!ongoing) return found
+        found = found or when (category) {
+            Notification.CATEGORY_NAVIGATION -> bit(NAVIGATION)
+            Notification.CATEGORY_STOPWATCH, Notification.CATEGORY_ALARM -> bit(TIMER)
+            // Calls and players have bars of their own; neither is a download.
+            Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT -> 0
+            else -> bitIf(progress, PROGRESS)
+        }
+        return found
+    }
+
+    /** Whether an event is on now or starts within [EVENT_LEAD_MS]. */
+    fun eventHolds(begins: LongArray, ends: LongArray, now: Long): Boolean =
+        begins.indices.any { now >= begins[it] - EVENT_LEAD_MS && now < ends[it] }
+
+    /** The first moment after [now] at which [eventHolds] can change, or [otherwise] when there is none before it. */
+    fun nextEventChange(begins: LongArray, ends: LongArray, now: Long, otherwise: Long): Long {
+        var next = otherwise
+        for (i in begins.indices) {
+            val from = begins[i] - EVENT_LEAD_MS
+            if (from in (now + 1) until next) next = from
+            if (ends[i] in (now + 1) until next) next = ends[i]
+        }
+        return next
+    }
+
+    const val EVENT_LEAD_MS = 60 * 60 * 1000L
+
+    /** `BatteryManager.BATTERY_PLUGGED_WIRELESS`. */
+    private const val PLUGGED_WIRELESS = 4
+
+    fun bitIf(holds: Boolean, value: String): Int = if (holds) bit(value) else 0
 }

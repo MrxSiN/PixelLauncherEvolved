@@ -19,6 +19,8 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.Glance
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneDraw
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.life.MusicVisualizer
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
+import my.github.MrxSiN.pixellauncherevolved.feature.stacks.StackPlaces
+import my.github.MrxSiN.pixellauncherevolved.focus.ModeOverrides
 import my.github.MrxSiN.pixellauncherevolved.hook.FeatureContext
 import my.github.MrxSiN.pixellauncherevolved.hook.LauncherFeature
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
@@ -131,7 +133,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         preferences = LauncherSettings.preferences(context.appContext)
         host = Host(context.appContext, context.moduleResources, context.xposed.moduleApplicationInfo.packageName, main, context.logger)
         scenes = SceneDraw(host, ::refreshLater)
-        conditions = GlanceConditions(context.appContext, main, ::refresh)
+        conditions = GlanceConditions(context.appContext, main, host.modulePackage, context.logger, ::refresh)
 
         context.xposed.hook(updated).intercept { chain ->
             val owner = chain.thisObject as? View
@@ -141,6 +143,8 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
                 if (!seen) main.post {
                     owner.addOnLayoutChangeListener(measurer)
                     MusicVisualizer.watch(owner)
+                    // Home is back: a place the phone has since reached or left is asked about.
+                    owner.viewTreeObserver.addOnWindowFocusChangeListener { focused -> if (focused) conditions.homeBack() }
                     GlanceScenes.watch(owner)
                 }
             }
@@ -171,7 +175,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences, key: String?) {
         if (key == null) return
-        if (key.startsWith(GlanceSources.KEY_PREFIX) || key.startsWith(GlanceWhen.KEY_PREFIX) || key == GlancePrefs.ORDER) {
+        if (key.startsWith(GlanceSources.KEY_PREFIX) || key.startsWith(GlanceWhen.KEY_PREFIX) || key == GlancePrefs.ORDER || key == StackPlaces.KEY) {
             main.post { sync() }
         } else if (key.startsWith(GlanceOptions.KEY_PREFIX)) {
             main.post {
@@ -310,7 +314,7 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         val before = beforeStock
         var lead = 0
         for (source in active) {
-            if (!moment.holds(whens[source.id])) continue
+            if (!moment.holds(whens[source.id], ModeOverrides.activeModes, conditions.inside)) continue
             runCatching {
                 val item = source.preview(moment) ?: return@runCatching
                 val id = source.targetId
