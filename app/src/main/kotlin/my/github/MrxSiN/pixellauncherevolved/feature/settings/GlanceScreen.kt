@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
-import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.View
@@ -86,6 +85,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
                 marginStart = -dp(16f)
                 marginEnd = -dp(16f)
             })
+            addView(preview.controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             calendarNote = buildCalendarNote()
             addView(calendarNote, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
             section(this, GlanceSource.Kind.CARD, R.string.glance_section_cards)
@@ -455,7 +455,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
         val waiting = GlanceSources.all.filter { isOn(it) && it.moduleAccess.any(missing::contains) }.map { ui.string(it.titleRes) }
         if (shown) calendarNoteText.text = ui.string(R.string.glance_calendar_note_for, android.icu.text.ListFormatter.getInstance().format(waiting))
         if ((calendarNote.visibility == View.VISIBLE) == shown) return
-        if (animate) TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
+        if (animate) TransitionManager.beginDelayedTransition(column, GlanceMotion.reflow())
         calendarNote.visibility = if (shown) View.VISIBLE else View.GONE
     }
 
@@ -493,7 +493,7 @@ internal class GlanceScreen(private val ui: GlanceUi, private val settings: Sett
     private fun rebuild(kind: GlanceSource.Kind) {
         val heading = counters[kind]?.parent?.parent as? View ?: return
         val at = column.indexOfChild(heading) + 1
-        TransitionManager.beginDelayedTransition(column, AutoTransition().setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE))
+        TransitionManager.beginDelayedTransition(column, GlanceMotion.reflow())
         column.removeViewAt(at)
         column.addView(grid(kind), at)
         count(kind)

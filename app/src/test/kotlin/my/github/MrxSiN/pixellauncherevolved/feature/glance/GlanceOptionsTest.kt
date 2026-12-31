@@ -102,6 +102,13 @@ class GlanceOptionsTest {
     }
 
     @Test
+    fun everySourceIsListedUnderItsOwnId() {
+        for (entry in GlanceSources.entries) assertEquals(entry.source.id, entry.id)
+        assertEquals(GlanceSources.entries.size, GlanceSources.entries.map { it.id }.toSet().size)
+        for (entry in GlanceSources.entries) assertEquals(GlanceSources.key(entry.source), entry.key)
+    }
+
+    @Test
     fun aSwitchKeepsItsDefaultUntilStored() {
         val shown = GlanceOptions.toggle("shown", 0)
         val hidden = GlanceOptions.toggle("hidden", 0, on = false)

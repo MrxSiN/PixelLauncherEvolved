@@ -53,7 +53,7 @@ internal class TweakSession(val scope: RowScope) {
 
     /** Only plain choices, switches and formats of a source this module has travel in a preset. */
     val shareable: Shareable = { sourceId, name ->
-        sourceId == GlancePrefs.STOCK || GlanceSources.all.firstOrNull { it.id == sourceId }
+        sourceId == GlancePrefs.STOCK || GlanceSources.entries.firstOrNull { it.id == sourceId }?.source
             ?.let { source -> GlanceOptions.of(source).any { it.name == name && it.type in SHAREABLE } } == true
     }
 

@@ -30,7 +30,7 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
     private val backdrop = GlancePages.Backdrop(context)
     private val holder = FrameLayout(context)
     private val badge = TextView(context)
-    private val fill = GradientDrawable().apply { cornerRadius = context.dpOf(12f).toFloat() }
+    private val fill = GradientDrawable().apply { cornerRadius = context.dpOf(12f).toFloat(); setColor(BADGE) }
     private var shown: GlanceItem? = null
     private var drifting: ValueAnimator? = null
 
@@ -76,7 +76,7 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
 
     override fun onDetachedFromWindow() {
         GlancePreview.unlisten(follow)
-        for (delay in ANSWERS) removeCallbacks(follow)
+        removeCallbacks(follow)
         drifting?.cancel()
         super.onDetachedFromWindow()
     }
@@ -85,6 +85,7 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
     fun touched(option: GlanceOption? = null) {
         editing = option?.name
         touchedAt = SystemClock.uptimeMillis()
+        removeCallbacks(follow)
         update(animate = true)
         for (delay in ANSWERS) postDelayed(follow, delay)
     }
@@ -93,7 +94,6 @@ internal class GlanceStage(private val ui: GlanceUi, private val source: GlanceS
         val on = isOn()
         val look = GlancePreview.of(source, editing)
         badge.text = ui.string(if (!on) R.string.studio_badge_off else if (look?.real == true) R.string.studio_badge_live else R.string.studio_badge_example)
-        fill.setColor(BADGE)
         holder.animate().alpha(if (on) 1f else OFF_ALPHA).setDuration(GlanceMotion.MEDIUM).start()
         val item = look?.item
         if (item == shown && holder.childCount > 0) return

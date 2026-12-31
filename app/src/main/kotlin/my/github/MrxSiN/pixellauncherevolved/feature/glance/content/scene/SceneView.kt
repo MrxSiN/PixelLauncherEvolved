@@ -57,6 +57,8 @@ internal class SceneView(context: Context, private val key: String, private val 
     private val dark = GlanceScenes.get(key)?.scene?.dark == true
     private val main = context.getColor(if (dark) android.R.color.system_accent1_600 else android.R.color.system_accent1_200)
     private val onMain = context.getColor(if (dark) android.R.color.system_accent1_0 else android.R.color.system_accent1_800)
+    /** The third colour against [main] rather than the wallpaper. */
+    private val hand = context.getColor(if (dark) android.R.color.system_accent3_200 else android.R.color.system_accent3_600)
     private val third = context.getColor(if (dark) android.R.color.system_accent3_600 else android.R.color.system_accent3_200)
     private val ink = if (dark) 0xE6000000.toInt() else 0xFFFFFFFF.toInt()
 
@@ -72,6 +74,10 @@ internal class SceneView(context: Context, private val key: String, private val 
     /** When the current movement began; far in the past at rest. */
     private var movedAt = if (ValueAnimator.areAnimatorsEnabled()) SystemClock.uptimeMillis() else 0L
     private var shown = false
+
+    /** The scene last drawn; what is worked out once for it ([fresh]) is only drawn again after that. */
+    private var drawnOf: GlanceScene? = null
+    private var fresh = false
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -103,6 +109,12 @@ internal class SceneView(context: Context, private val key: String, private val 
         val left = 1f - min(1f, elapsed / ROLL_MS.toFloat())
         val roll = (1f - left * left * left) * TURNS
 
+        fresh = drawnOf !== scene
+        if (fresh) {
+            drawnOf = scene
+            sizes.clear()
+            labels.clear()
+        }
         val saved = canvas.save()
         if (strip) {
             // Strips run with the reading direction; those with words lay themselves out instead.
@@ -139,7 +151,22 @@ internal class SceneView(context: Context, private val key: String, private val 
             }
         }
         canvas.restoreToCount(saved)
-        if (elapsed < ROLL_MS) postInvalidateOnAnimation()
+        if (elapsed < lasts(scene)) postInvalidateOnAnimation()
+    }
+
+    /** How long [scene] moves in this view: only what rolls goes on after the springs have settled. */
+    private fun lasts(scene: GlanceScene): Long {
+        val rolls = if (strip) when (scene.strip) {
+            Strip.ROAD, Strip.WAVE -> true
+            Strip.PILLS -> scene.pills.any { it.level > 0f }
+            Strip.SEGMENTS -> return SPRING.duration + scene.steps * SEGMENT_STEP_MS
+            else -> false
+        } else when (scene.art) {
+            Art.RING, Art.LIQUID -> scene.progress > 0f
+            Art.THERMO, Art.CAKE, Art.VINYL -> true
+            else -> false
+        }
+        return if (rolls) ROLL_MS else SPRING.duration
     }
 
     // ---- Art ---------------------------------------------------------------------------------
@@ -260,8 +287,7 @@ internal class SceneView(context: Context, private val key: String, private val 
         stroke.color = onMain
         stroke.strokeWidth = size * 0.15f
         canvas.drawLine(cx, cy, cx + size * 0.34f * sin(hour), cy - size * 0.34f * cos(hour), stroke)
-        // The third colour against the cookie rather than the wallpaper.
-        stroke.color = context.getColor(if (dark) android.R.color.system_accent3_200 else android.R.color.system_accent3_600)
+        stroke.color = hand
         stroke.strokeWidth = size * 0.1f
         canvas.drawLine(cx, cy, cx + size * 0.54f * sin(minute), cy - size * 0.54f * cos(minute), stroke)
         fill.color = onMain
@@ -286,10 +312,16 @@ internal class SceneView(context: Context, private val key: String, private val 
         stroke.color = third
         stroke.strokeWidth = size * 0.11f
         for (side in RINGS) canvas.drawLine(cx + half * side, cy - half * 1.02f, cx + half * side, cy - half * 0.68f, stroke)
-        val (month, day) = scene.glyph.orEmpty().split(' ', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        if (fresh) {
+            month = scene.glyph.orEmpty().substringBefore(' ')
+            day = scene.glyph.orEmpty().substringAfter(' ', "")
+        }
         write(canvas, month, cx, (box.top + band) / 2f + half * 0.06f, half * 0.4f, half * 1.4f, onMain)
         write(canvas, day, cx, (band + box.bottom) / 2f, half * 1.12f, half * 1.6f, onInk())
     }
+
+    private var month = ""
+    private var day = ""
 
     /** What reads on [ink]. */
     private fun onInk() = if (dark) 0xFFFFFFFF.toInt() else 0xFF202020.toInt()
@@ -299,7 +331,8 @@ internal class SceneView(context: Context, private val key: String, private val 
         val half = size * 0.92f
         val round = size * 0.3f
         val gap = size * 0.035f
-        for (lower in booleanArrayOf(false, true)) {
+        for (part in 0..1) {
+            val lower = part == 1
             val saved = canvas.save()
             canvas.clipRect(cx - half, if (lower) cy + gap else cy - half, cx + half, if (lower) cy + half else cy - gap)
             if (lower) canvas.scale(1f, enter.coerceIn(0.05f, 1.1f), cx, cy)
@@ -453,12 +486,21 @@ internal class SceneView(context: Context, private val key: String, private val 
         canvas.drawLine(cx - half, cy + tall, cx + half, cy + tall, stroke)
     }
 
+    /** Each word's text size, measured once: a word is written at one place in a picture. */
+    private val sizes = HashMap<String, Float>()
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        drawnOf = null
+    }
+
     /** [words] in the middle of (cx, cy), [high] tall and no wider than [wide]. */
     private fun write(canvas: Canvas, words: String, cx: Float, cy: Float, high: Float, wide: Float, color: Int) {
         text.color = color
-        text.textSize = high
-        val measured = text.measureText(words)
-        if (measured > wide) text.textSize *= wide / measured
+        text.textSize = sizes[words] ?: run {
+            text.textSize = high
+            val measured = text.measureText(words)
+            (if (measured > wide) high * wide / measured else high).also { sizes[words] = it }
+        }
         canvas.drawText(words, cx, cy - (text.ascent() + text.descent()) / 2f, text)
     }
 
@@ -522,7 +564,7 @@ internal class SceneView(context: Context, private val key: String, private val 
         var at = from
         while (at < x) {
             path.lineTo(at, mid + lift * sin((at - from) / (7f * density) + roll))
-            at += density
+            at += 2f * density
         }
         canvas.drawPath(path, stroke)
         for (i in 0 until scene.steps) {
@@ -555,10 +597,12 @@ internal class SceneView(context: Context, private val key: String, private val 
     private fun flight(canvas: Canvas, scene: GlanceScene, level: Float) {
         val dot = 4f * density
         val base = height - dot - 1f
-        path.rewind()
-        path.moveTo(dot, base)
-        path.quadTo(width / 2f, -height * 0.45f, width - dot, base)
-        measure.setPath(path, false)
+        if (fresh) {
+            path.rewind()
+            path.moveTo(dot, base)
+            path.quadTo(width / 2f, -height * 0.45f, width - dot, base)
+            measure.setPath(path, false)
+        }
         val reach = measure.length * level.coerceIn(0f, 1f)
         stroke.strokeWidth = 2.5f * density
         stroke.color = rest
@@ -623,18 +667,23 @@ internal class SceneView(context: Context, private val key: String, private val 
             text.color = ink
             val picture = pill.icon?.let { pictures.getOrPut(it) { runCatching { it.loadDrawable(context)?.mutate() }.getOrNull() } }
             val side = if (picture == null) 0f else height * 0.62f
-            val label = TextUtils.ellipsize(pill.label, text, each - 14f * density - side, TextUtils.TruncateAt.END)
-            val from = left + (each - side - text.measureText(label, 0, label.length)) / 2f
+            if (labels.size == i) labels += TextUtils.ellipsize(pill.label, text, each - 14f * density - side, TextUtils.TruncateAt.END).toString()
+            val label = labels[i]
+            val wide = sizes[label] ?: text.measureText(label).also { sizes[label] = it }
+            val from = left + (each - side - wide) / 2f
             if (picture != null) {
                 val half = height * 0.29f
                 picture.setTint(ink)
                 picture.setBounds((from - 2 * density).toInt(), (height / 2f - half).toInt(), (from - 2 * density + 2 * half).toInt(), (height / 2f + half).toInt())
                 picture.draw(canvas)
             }
-            canvas.drawText(label, 0, label.length, from + side + text.measureText(label, 0, label.length) / 2f, height / 2f - (text.ascent() + text.descent()) / 2f, text)
+            canvas.drawText(label, from + side + wide / 2f, height / 2f - (text.ascent() + text.descent()) / 2f, text)
             canvas.restoreToCount(saved)
         }
     }
+
+    /** The labels as they fit; [sizes] holds their widths. */
+    private val labels = ArrayList<String>()
 
     private val pictures = HashMap<android.graphics.drawable.Icon, Drawable?>()
 
@@ -650,25 +699,10 @@ internal class SceneView(context: Context, private val key: String, private val 
 
     /** A line drawn from its first value to its last, glowing underneath, with a dot at now. */
     private fun spark(canvas: Canvas, scene: GlanceScene, enter: Float) {
-        val values = scene.values
-        if (values.size < 2) return
-        val low = values.min()
-        val span = (values.max() - low).takeIf { it > 0f } ?: 1f
+        if (scene.values.size < 2) return
         val pad = 4f * density
-        fun x(i: Int) = pad + (width - 2 * pad) * i / (values.size - 1)
-        fun y(i: Int) = height - pad - (height - 2 * pad) * (values[i] - low) / span
-        path.rewind()
-        path.moveTo(x(0), y(0))
-        for (i in 1 until values.size) {
-            val middle = (x(i - 1) + x(i)) / 2f
-            path.cubicTo(middle, y(i - 1), middle, y(i), x(i), y(i))
-        }
-        measure.setPath(path, false)
+        if (fresh) line(scene.values, pad)
         measure.getPosTan(measure.length * enter, at, along)
-        other.set(path)
-        other.lineTo(x(values.size - 1), height.toFloat())
-        other.lineTo(x(0), height.toFloat())
-        other.close()
         if (gradientHeight != height) {
             gradientHeight = height
             gradient = LinearGradient(0f, 0f, 0f, height.toFloat(), main and 0xFFFFFF or (0x80 shl 24), main and 0xFFFFFF, Shader.TileMode.CLAMP)
@@ -687,6 +721,25 @@ internal class SceneView(context: Context, private val key: String, private val 
         canvas.drawCircle(at[0].coerceAtMost(width - pad), at[1], pad, fill)
     }
 
+    /** The sparkline into [path], the ground under it into [other], and [measure] over the line. */
+    private fun line(values: List<Float>, pad: Float) {
+        val low = values.min()
+        val span = (values.max() - low).takeIf { it > 0f } ?: 1f
+        fun x(i: Int) = pad + (width - 2 * pad) * i / (values.size - 1)
+        fun y(i: Int) = height - pad - (height - 2 * pad) * (values[i] - low) / span
+        path.rewind()
+        path.moveTo(x(0), y(0))
+        for (i in 1 until values.size) {
+            val middle = (x(i - 1) + x(i)) / 2f
+            path.cubicTo(middle, y(i - 1), middle, y(i), x(i), y(i))
+        }
+        measure.setPath(path, false)
+        other.set(path)
+        other.lineTo(x(values.size - 1), height.toFloat())
+        other.lineTo(x(0), height.toFloat())
+        other.close()
+    }
+
     /** Material 3 Expressive's wavy progress bar. */
     private fun wave(canvas: Canvas, level: Float, roll: Float) {
         val mid = height / 2f
@@ -701,7 +754,7 @@ internal class SceneView(context: Context, private val key: String, private val 
         var at = cap
         while (at < end) {
             path.lineTo(at, mid + height * 0.2f * sin((at - cap) / (6f * density) + roll))
-            at += density
+            at += 2f * density
         }
         canvas.drawPath(path, stroke)
     }

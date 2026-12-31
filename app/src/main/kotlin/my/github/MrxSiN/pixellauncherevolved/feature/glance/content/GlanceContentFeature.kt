@@ -131,7 +131,6 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
         preferences = LauncherSettings.preferences(context.appContext)
         host = Host(context.appContext, context.moduleResources, context.xposed.moduleApplicationInfo.packageName, main, context.logger)
         scenes = SceneDraw(host, ::refreshLater)
-        scenes.watch()
         conditions = GlanceConditions(context.appContext, main, ::refresh)
 
         context.xposed.hook(updated).intercept { chain ->
@@ -176,9 +175,11 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
             main.post { sync() }
         } else if (key.startsWith(GlanceOptions.KEY_PREFIX)) {
             main.post {
-                sync()
-                // Key ids may hold underscores, so every running source is told; each re-reads only its own.
+                // Hide after and the choice about the launcher's own pages are this feature's; the rest are the sources'.
+                if (key.endsWith(GlanceOptions.HIDE_AFTER) || key == GlanceOptions.key(GlancePrefs.STOCK, GlancePrefs.STOCK_HIDE)) sync() else refresh()
+                // One id may begin another ("date", "date_short"): then both are told. The others have nothing to read again.
                 for (source in running.values) {
+                    if (!key.startsWith(source.id + "_", GlanceOptions.KEY_PREFIX.length)) continue
                     runCatching { source.onOptionsChanged() }.onFailure { host.logger.warn("At a Glance source ${source.id} failed on an option", it) }
                 }
             }
@@ -187,15 +188,16 @@ class GlanceContentFeature : LauncherFeature, SharedPreferences.OnSharedPreferen
 
     /** Starts the sources switched on and stops the ones switched off, then refreshes. */
     private fun sync() {
-        for (source in GlanceSources.all) {
-            val on = preferences.getBoolean(GlanceSources.key(source), false)
-            val isRunning = source.id in running
-            if (on && !isRunning) {
+        for (entry in GlanceSources.entries) {
+            val on = preferences.getBoolean(entry.key, false)
+            if (on == entry.id in running) continue
+            val source = entry.source
+            if (on) {
                 source.host = host
                 runCatching { source.start() }
                     .onSuccess { running[source.id] = source }
                     .onFailure { host.logger.warn("At a Glance source ${source.id} could not start", it) }
-            } else if (!on && isRunning) {
+            } else {
                 running.remove(source.id)
                 targets.forget(source.targetId)
                 scenes.forget(source.id)

@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.format.DateFormat
-import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -77,9 +76,11 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
 
     /** The time Demo tries, in minutes of the day; -1 is now. */
     private var picked = -1
-    private lateinit var group: View
     private var pinned = false
     private var pulsing: ValueAnimator? = null
+
+    /** Live and Demo, and Demo's controls: a row of the page of their own, right after this view. */
+    val controls = LinearLayout(context).apply { orientation = VERTICAL }
 
     private val update = Runnable { read(animate = true) }
 
@@ -103,13 +104,13 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         })
         addView(panel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        group = GlanceButtonGroup(context, listOf(ui.string(R.string.glance_preview_live), ui.string(R.string.glance_preview_try)), 0) { index ->
+        val group = GlanceButtonGroup(context, listOf(ui.string(R.string.glance_preview_live), ui.string(R.string.glance_preview_try)), 0) { index ->
             setTrying(index == 1)
         }
-        addView(group, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
+        controls.addView(group, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16f) })
 
         buildTryPanel()
-        addView(tryPanel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        controls.addView(tryPanel, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         read(animate = false)
     }
 
@@ -132,8 +133,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
 
     /**
      * While the screen scrolls past, the panel stays in view at the top ([GlanceScreen] moves this
-     * view); the controls under it step aside so the tiles scrolling beneath stay usable, and the
-     * panel lifts with a shadow.
+     * view) and lifts with a shadow; [controls] scroll away beneath it as every other row does.
      */
     fun setPinned(pinned: Boolean) {
         if (pinned == this.pinned) return
@@ -147,15 +147,6 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         }
         band.fade(pinned)
         panel.animate().translationZ(if (pinned) dp(3f).toFloat() else 0f).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE).start()
-        for (view in arrayOf(group, tryPanel)) {
-            if (view === tryPanel && moment == null) continue
-            if (pinned) {
-                view.animate().alpha(0f).setDuration(GlanceMotion.SHORT).withEndAction { if (this.pinned) view.visibility = INVISIBLE }.start()
-            } else {
-                view.visibility = VISIBLE
-                view.animate().alpha(1f).setDuration(GlanceMotion.MEDIUM).start()
-            }
-        }
     }
 
     // ---- Live and Try ------------------------------------------------------------------------
@@ -252,7 +243,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         // The whole screen's column, so the rows under the Demo controls slide with them instead of jumping.
         var root = parent as? ViewGroup
         while (root != null && root.parent !is android.widget.ScrollView) root = root.parent as? ViewGroup
-        (root ?: parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, AutoTransition().excludeChildren(pager, true).setDuration(GlanceMotion.MEDIUM).setInterpolator(GlanceMotion.MOVE)) }
+        (root ?: parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, GlanceMotion.reflow().excludeChildren(pager, true)) }
         // Switching always plays the pages' change, even when both show the same list.
         signature = ""
         shape = ""
@@ -370,7 +361,7 @@ internal class GlancePreviewView(private val ui: GlanceUi) : LinearLayout(ui.con
         fun fade(on: Boolean) {
             fading?.cancel()
             fading = ValueAnimator.ofFloat(level, if (on) 1f else 0f).apply {
-                duration = GlanceMotion.MEDIUM
+                duration = GlanceMotion.SHORT
                 interpolator = GlanceMotion.MOVE
                 addUpdateListener {
                     level = it.animatedValue as Float

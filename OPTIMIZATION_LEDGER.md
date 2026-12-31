@@ -1068,3 +1068,32 @@ entries 1–6 together as one candidate, not one change at a time.
   and with other settings and pages, so its lower jank is not an improvement; it shows only that frames
   were on time there.
 - **Not measured:** allocations per scroll callback, memory of the pictures, battery.
+
+## 59. At a Glance cards: made when asked for, drawn until settled - ACCEPTED (measured)
+
+- **Found:** all 47 sources, with their option lists, were built on the main thread at the first `sync()` even when
+  off; every card's picture redrew for 2.2 s although most are at rest once their spring settles; an option change told
+  every running source; the wallpaper colour listener, with its thread, started without any scene card.
+- **Change:** `GlanceSources.entries` holds ids and makes a source on first use; `SceneView.lasts` ends each picture
+  by what it has that moves; text sizes, pill labels and still paths are worked out once per scene; `Cookie` reads
+  sines from a table; an option change reaches only sources its key can name; colours are watched from the first card drawn.
+- **Measured (temporary timers, release builds, Pixel 8 Pro, CP4A.261205.008.B2, 12 sources on, one cold start each):**
+  | first `sync()`, main thread CPU | runs | median |
+  |---|---|---|
+  | before (c82856f) | 14.0 / 20.2 / 17.2 / 17.6 ms | 17.4 ms |
+  | after | 11.7 / 12.8 / 12.6 / 13.7 ms | 12.7 ms |
+  Building the sources fell from 8.9-11.3 ms to 1.2-1.5 ms; before and after ran in blocks, before first. The rest is the
+  switched-on sources starting (`date` 2.6 ms, mostly its first ICU formatter). Hook installation is unchanged (about 4-5 ms).
+- **Drawing after a card comes on screen (one arrival; frames / main thread CPU in `onDraw`):**
+  | picture | before | after |
+  |---|---|---|
+  | clock | 265 / 46.8 ms | 128 / 16.9 ms |
+  | date, art | 265 / 65.6 ms | 128 / 24.2 ms |
+  | date, week strip | 265 / 72.8 ms | 127 / 22.2 ms |
+  | greeting | 265 / 61.2 ms | 127 / 23.7 ms |
+  | to-do | 265 / 48.4 ms | 127 / 21.6 ms |
+  | water, art | 265 / 49.4 ms | 127 / 23.7 ms |
+  | devices (rolling ring) | 265 / 63.0 ms | 266 / 65.6 ms: no gain |
+- **After only:** 9 swipes across cards 0 late of 1240 (p95 6 ms); Demo scrolled down and up 0 late of 231 (p95 8 ms).
+- **Size:** release APK 2,050,311 bytes before and after (DEX +2.6 KB, inside the alignment).
+- **Not measured:** allocations, battery, memory before the change, Pixel 11 Pro.

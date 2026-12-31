@@ -3834,7 +3834,8 @@ adds a `SceneView` to each. The launcher's pager is a `ViewPager2`: a page built
 recycler without any layout of the At a Glance view or its window, so neither a layout listener on the view nor
 `OnGlobalLayoutListener` sees it. `GlanceScenes.watch` therefore also sets an `OnHierarchyChangeListener` on the
 view inside that scrolls sideways (found by `canScrollHorizontally`, as its class is renamed); a page bound again
-in place does bring a window layout. A `SceneView` draws frames for 2.2 s after it appears or changes, then none.
+in place does bring a window layout. A `SceneView` draws until its springs settle after it
+appears or changes (2.2 s if it holds a rolling wave), then none.
 
 Plugins: `GlanceInbox` registers two exported receivers in the launcher (one filter for the bare action, one with
 the `glance` scheme) only while a card that shows plugins is on. Trust is the key, or `getSentFromPackage()` of an
@@ -3883,3 +3884,9 @@ leaving the list; the page transition recorded. MEASURED: 4 opens and closes, 16
 frames, 12 janky (0.74%), 95th percentile 8 ms.
 NOT RUN: a low screen (the preview scrolls there); light theme; right-to-left; TalkBack; animations off; Pixel 11 Pro.
 Known: turning the phone on its side closes a module page back to the home screen, as before.
+
+Second pass (same day, same phone): `GlancePreviewView.controls` holds Live/Demo and Demo's controls as a row of the
+page, so only the panel is pinned. Rows that come and go move and fade together (`GlanceMotion.reflow`). Devices follows
+`ACTION_BATTERY_CHANGED`. EXECUTED: Demo scrolled down and up, both switches, sun and state tiles, Add, When to show and
+Plugins opened; the page of each card with its picture; a time format reaching the home screen at once; a faked battery
+level on Devices; a stack swipe staying put. NOT RUN: Pixel 11 Pro; real data for the cards listed above.

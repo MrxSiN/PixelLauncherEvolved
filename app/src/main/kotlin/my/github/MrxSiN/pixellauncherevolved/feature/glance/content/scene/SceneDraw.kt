@@ -8,6 +8,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceHost
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceItem
@@ -30,8 +31,11 @@ internal class SceneDraw(private val host: GlanceHost, private val changed: () -
 
     private val colors = WallpaperManager.OnColorsChangedListener { colors, which -> if (which and WallpaperManager.FLAG_SYSTEM != 0) read(colors) }
 
-    /** Once; the wallpaper's colours come over Binder, so they are read off the main thread. */
-    fun watch() {
+    private val watching = AtomicBoolean()
+
+    /** With the first card drawn; the wallpaper's colours come over Binder, so they are read off the main thread. */
+    private fun watch() {
+        if (!watching.compareAndSet(false, true)) return
         val manager = host.context.getSystemService(WallpaperManager::class.java) ?: return
         manager.addOnColorsChangedListener(colors, host.main)
         Thread({
@@ -54,6 +58,7 @@ internal class SceneDraw(private val host: GlanceHost, private val changed: () -
 
     fun draw(source: GlanceSource, item: GlanceItem, key: String = source.id): GlanceItem {
         val scene = item.scene ?: return item
+        watch()
         val ink = dark
         val font = host.context.resources.configuration.fontScale.coerceAtMost(MAX_FONT_SCALE)
         val size = host.cardSize

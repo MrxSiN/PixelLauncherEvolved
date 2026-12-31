@@ -2,7 +2,10 @@ package my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene
 
 import android.Manifest
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.health.connect.HealthPermissions
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
@@ -19,22 +22,14 @@ import java.util.Locale
 import my.github.MrxSiN.pixellauncherevolved.R
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOption
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceOptions
-import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.GlanceSource
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Art
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Pill
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.GlanceScene.Strip
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.SceneLogic.Device
+import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.extras.GlanceExtraLogic
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationFeed
 import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.sources.more.NotificationPick
 import my.github.MrxSiN.pixellauncherevolved.glance.LifeWire
-
-/** Group F: the designed cards, those plugins can send to among them. Every one is off until switched on. */
-internal object SceneCards {
-    val all: List<GlanceSource> = listOf(
-        SmartHomeCard(), StepsCard(), TravelCard(), DeliveryCard(), TodoCard(), DevicesCard(), RatesCard(), AutomationCard(),
-        FocusCard(), WaterCard(), AirCard(), MoonCard(), TimeLeftCard(),
-    )
-}
 
 /** Home Assistant's readings: the first as the title, the rest as glasses under it. Asked of the person's own server by this module's app. */
 internal class SmartHomeCard : SceneSource(
@@ -305,12 +300,33 @@ internal class DevicesCard : SceneSource(
 
     override val every = 5 * 60_000L
 
+    /** This phone's percent, followed as it changes; the others are only asked for now and then. */
+    @Volatile private var phone = -1
+
+    private val battery = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = GlanceExtraLogic.percent(intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1))
+            if (now == phone) return
+            phone = now
+            askIn(0L)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        host.context.registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED)?.let { battery.onReceive(host.context, it) }
+    }
+
+    override fun onStop() {
+        runCatching { host.context.unregisterReceiver(battery) }
+        super.onStop()
+    }
+
     /** A plugin's readings join the phone's own instead of replacing them. */
     override fun pushed(): SceneCard? = null
 
     override fun read(): SceneCard? {
         val found = ArrayList<Found>()
-        val phone = host.context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
         if (phone in 0..100 && on(PHONE)) found += Found(host.string(R.string.scene_devices_phone), phone, Device.PHONE)
         call(LifeWire.METHOD_BLUETOOTH)?.let { answer ->
             val names = answer.getStringArray(LifeWire.NAMES).orEmpty()

@@ -7,6 +7,8 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.transition.AutoTransition
+import android.transition.TransitionSet
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -38,6 +40,9 @@ internal object GlanceMotion {
     const val SHORT = 200L
     const val MEDIUM = 350L
     const val LONG = 500L
+
+    /** Rows coming, going and closing up all at once: one after the other would leave a hole where rows went. */
+    fun reflow(): TransitionSet = AutoTransition().setOrdering(TransitionSet.ORDERING_TOGETHER).setDuration(MEDIUM).setInterpolator(MOVE)
 
     /** Shrinks [view] a little while it is held and springs it back on release. */
     @SuppressLint("ClickableViewAccessibility")

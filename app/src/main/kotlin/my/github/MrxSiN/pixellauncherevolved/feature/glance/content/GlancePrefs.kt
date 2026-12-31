@@ -13,7 +13,7 @@ import android.content.SharedPreferences
 class GlancePrefs(
     private val preferences: SharedPreferences,
     /** Source ids, to tell an option key's id from its name; ids may hold underscores. */
-    private val ids: () -> Collection<String> = { GlanceSources.all.map { it.id } + STOCK },
+    private val ids: () -> Collection<String> = { IDS },
 ) {
 
     fun choices(): GlanceChoices {
@@ -63,6 +63,8 @@ class GlancePrefs(
     }
 
     companion object {
+        private val IDS by lazy { GlanceSources.entries.map { it.id } + STOCK }
+
         const val ORDER = "glance_order"
 
         /** In [ORDER]: where the launcher's own At a Glance pages go among the cards. Never a source id. */

@@ -128,6 +128,8 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Changed
 
+- **At a Glance starts faster and draws less.** Only the cards you switched on are made when the launcher starts,
+  and a card's picture stops drawing as soon as it has settled.
 - The At a Glance page's access note now covers every source that reads through this module's app
   (calendar, contacts, Bluetooth) and asks only for what is missing.
 - **The At a Glance page shows only what is on.** **Add** beside Cards and Extras (it replaces
@@ -136,6 +138,10 @@ labels and the reason adaptive charging holds. Screen time already has its card 
 
 ### Fixed
 
+- **At a Glance settings: Demo's controls no longer leave a large empty space.** They faded out where they stood
+  when you scrolled; now they slide under the preview as every other row does. Switching between Live and Demo,
+  and turning cards on or off there, closes the gap while the rows fade instead of afterwards.
+- **At a Glance: Devices follows this phone's battery as it changes**; it could be five minutes behind.
 - **Free storage's options no longer close Settings.** Opening them crashed on a text with a percent sign.
 - **Widget stacks: a swiped stack could snap back to the widget it had.** After the home screen was
   built again (dark mode turning on or off, for one), a widget not yet shown could not be placed on the page.
