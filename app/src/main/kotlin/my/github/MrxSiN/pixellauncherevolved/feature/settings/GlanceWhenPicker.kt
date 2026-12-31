@@ -1,7 +1,11 @@
 package my.github.MrxSiN.pixellauncherevolved.feature.settings
 
 import android.animation.ValueAnimator
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -9,12 +13,16 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.Bundle
+import android.provider.Settings as SystemSettings
 import android.text.TextUtils
+import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -39,6 +47,7 @@ import my.github.MrxSiN.pixellauncherevolved.feature.glance.content.scene.Cookie
 import my.github.MrxSiN.pixellauncherevolved.feature.stacks.StackPlaces
 import my.github.MrxSiN.pixellauncherevolved.focus.ProviderFocusSource
 import my.github.MrxSiN.pixellauncherevolved.focus.SharedPreferencesFocusStore
+import my.github.MrxSiN.pixellauncherevolved.glance.CalendarAccessActivity
 import my.github.MrxSiN.pixellauncherevolved.settings.LauncherSettings
 
 /**
@@ -149,7 +158,7 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
     private val day = DayWave(ui) { toggle(it) }
     private val custom = CustomTimeRow(ui, onEdit = ::editCustom, onClear = { replaceCustom(null) })
     private val week = DayPair(ui) { toggle(it) }
-    private val states = StateGrid(ui, captions = true) { toggle(it) }
+    private val states = StateGrid(ui, needs = true) { toggle(it) }
     private val match = GlanceButtonGroup(
         context, listOf(ui.string(R.string.glance_when_any), ui.string(R.string.glance_when_all)), if (all) 1 else 0,
     ) { index ->
@@ -278,22 +287,22 @@ internal class GlanceWhenPicker(private val ui: GlanceUi, initial: GlanceRule, p
 
 /**
  * The phone's states ([GlanceWhen.stateValues]) as grids of [WhenTile]s in titled sections; [onToggle]
- * hears each tap and [show] draws what is chosen. [captions] adds what some of them need.
+ * hears each tap and [show] draws what is chosen. [needs] adds what some of them still wait for ([WhenNeeds]).
  */
-internal class StateGrid(private val ui: GlanceUi, captions: Boolean = false, private val onToggle: (String) -> Unit) : LinearLayout(ui.context) {
+internal class StateGrid(private val ui: GlanceUi, needs: Boolean = false, private val onToggle: (String) -> Unit) : LinearLayout(ui.context) {
 
     private val tiles = LinkedHashMap<String, WhenTile>()
 
     init {
         orientation = VERTICAL
         for ((title, values) in STATES) {
-            val note = if (captions && title == R.string.glance_when_group_happening) R.string.glance_when_happening_note else 0
-            section(title, values.map { it to ui.string(GlanceSourceDialog.shortLabel(it)) }, note)
+            val footer = if (needs && title == R.string.glance_when_group_happening) WhenNeeds(ui) else null
+            section(title, values.map { it to ui.string(GlanceSourceDialog.shortLabel(it)) }, footer)
         }
     }
 
     /** A titled grid of [values] and their names, put [at]; nothing when there are none. */
-    fun section(title: Int, values: List<Pair<String, CharSequence>>, note: Int = 0, at: Int = childCount) {
+    fun section(title: Int, values: List<Pair<String, CharSequence>>, footer: View? = null, at: Int = childCount) {
         if (values.isEmpty()) return
         addView(LinearLayout(context).apply {
             orientation = VERTICAL
@@ -317,11 +326,7 @@ internal class StateGrid(private val ui: GlanceUi, captions: Boolean = false, pr
                     }
                 }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dpOf(10f) })
             }
-            if (note != 0) addView(TextView(context).apply {
-                text = ui.string(note)
-                ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
-                setPadding(context.dpOf(8f), context.dpOf(10f), context.dpOf(8f), 0)
-            })
+            if (footer != null) addView(footer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }, at, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
@@ -356,6 +361,84 @@ internal class StateGrid(private val ui: GlanceUi, captions: Boolean = false, pr
                 GlanceWhen.TIMER, GlanceWhen.PROGRESS, GlanceWhen.NOTIFICATION,
             ),
         )
+    }
+}
+
+/**
+ * What the activity conditions still wait for, each as a row that opens where to allow it. A row is there
+ * only while its access is missing, and leaves once the person is back from allowing it.
+ */
+private class WhenNeeds(private val ui: GlanceUi) : LinearLayout(ui.context) {
+
+    private val dots = row(R.drawable.ic_glance_notification, R.string.glance_when_dots_title, R.string.glance_when_dots_summary) {
+        // Settings' own page for it, at its switch, as the launcher's Notification dots row opens it.
+        Intent(NOTIFICATION_SETTINGS).putExtra(SHOW_KEY, BADGING).putExtra(SHOW_ARGUMENTS, Bundle().apply { putString(SHOW_KEY, BADGING) })
+    }
+    private val calendar = row(R.drawable.ic_glance_card_calendar, R.string.glance_when_calendar_title, R.string.glance_when_calendar_summary) {
+        Intent().setComponent(ComponentName(ui.modulePackage, CalendarAccessActivity::class.java.name))
+            .putExtra(CalendarAccessActivity.EXTRA_PERMISSIONS, arrayOf(Manifest.permission.READ_CALENDAR))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    init {
+        orientation = VERTICAL
+        for (row in listOf(dots, calendar)) {
+            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = context.dpOf(12f) })
+        }
+        check()
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) check()
+    }
+
+    private fun check() {
+        val dotsOn = runCatching { SystemSettings.Secure.getInt(context.contentResolver, BADGING, 1) == 1 }.getOrDefault(true)
+        val calendarOn = context.packageManager.checkPermission(Manifest.permission.READ_CALENDAR, ui.modulePackage) == PackageManager.PERMISSION_GRANTED
+        show(dots, !dotsOn)
+        show(calendar, !calendarOn)
+    }
+
+    private fun show(row: View, shown: Boolean) {
+        if ((row.visibility == View.VISIBLE) == shown) return
+        if (isLaidOut) TransitionManager.beginDelayedTransition(rootView as ViewGroup, GlanceMotion.reflow())
+        row.visibility = if (shown) View.VISIBLE else View.GONE
+    }
+
+    private fun row(icon: Int, title: Int, summary: Int, open: () -> Intent) = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = Surface(context, ExpressiveRole.SURFACE_BRIGHT.of(context), context.dpOf(24f).toFloat()).drawable
+        setPadding(context.dpOf(16f), context.dpOf(12f), context.dpOf(16f), context.dpOf(12f))
+        isClickable = true
+        isFocusable = true
+        addView(ImageView(context).apply {
+            setImageDrawable(ui.drawable(icon)?.mutate())
+            imageTintList = ColorStateList.valueOf(ExpressiveRole.PRIMARY.of(context))
+        }, LayoutParams(context.dpOf(24f), context.dpOf(24f)).apply { marginEnd = context.dpOf(16f) })
+        addView(LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(TextView(context).apply {
+                text = ui.string(title)
+                ExpressiveType.LABEL_LARGE.applyTo(this, ExpressiveRole.ON_SURFACE)
+            })
+            addView(TextView(context).apply {
+                text = ui.string(summary)
+                ExpressiveType.BODY_MEDIUM.applyTo(this, ExpressiveRole.ON_SURFACE_VARIANT)
+            })
+        }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        setOnClickListener {
+            runCatching { context.startActivity(open()) }.onFailure { ui.logger.warn("Could not open the settings a condition needs: $it") }
+        }
+        GlanceMotion.pressable(this, 0.97f)
+    }
+
+    private companion object {
+        const val BADGING = "notification_badging"
+        const val NOTIFICATION_SETTINGS = "android.settings.NOTIFICATION_SETTINGS"
+        const val SHOW_KEY = ":settings:fragment_args_key"
+        const val SHOW_ARGUMENTS = ":settings:show_fragment_args"
     }
 }
 

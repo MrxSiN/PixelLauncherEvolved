@@ -66,14 +66,14 @@
     <string name="glance_short_full">Fully charged</string>
     <string name="glance_short_wireless_charging">Wireless charging</string>
     <string name="glance_short_half_battery" formatted="false">Below 50%</string>
-    <string name="glance_short_hot">Phone hot</string>
+    <string name="glance_short_hot">Temperature</string>
     <string name="glance_short_bluetooth">Bluetooth audio</string>
     <string name="glance_short_call">Ongoing call</string>
     <string name="glance_short_silent">Silent</string>
     <string name="glance_short_vibrate">Vibrate</string>
     <string name="glance_short_torch">Torch on</string>
     <string name="glance_short_dark">Dark theme</string>
-    <string name="glance_short_low_storage">Low storage</string>
+    <string name="glance_short_low_storage">Storage</string>
     <string name="glance_short_sign_in">Sign-in needed</string>
     <string name="glance_short_roaming">Roaming</string>
     <string name="glance_short_alarm">Upcoming alarm</string>
@@ -110,7 +110,10 @@
     <string name="glance_when_group_happening">Activity</string>
     <string name="glance_when_group_modes">Modes</string>
     <string name="glance_when_group_places">Places</string>
-    <string name="glance_when_happening_note">Navigation, Active timer, Active download, and Notifications require notification dots, which you can turn on in Home settings. Upcoming event requires calendar access, which you can allow from the Calendar card.</string>
+    <string name="glance_when_dots_title">Turn on notification dots</string>
+    <string name="glance_when_dots_summary">Needed for navigation, timers, downloads, and notifications</string>
+    <string name="glance_when_calendar_title">Allow calendar access</string>
+    <string name="glance_when_calendar_summary">Needed for upcoming events</string>
     <string name="glance_when_at">At %1$s</string>
     <string name="glance_when_mode">%1$s mode</string>
     <string name="glance_when_place_gone">A removed place</string>

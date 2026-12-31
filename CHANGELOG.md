@@ -40,7 +40,7 @@
   theme, low storage, sign-in needed, roaming, an alarm within 12 hours, an event now or within an hour,
   directions, a timer, a download, a notification waiting, weekdays, weekends, your saved places, and your
   Modes, each with its own icon (with **Use Mode-specific home screens** on). The last four of the **Activity** group need
-  notification dots, and events need the calendar access the Calendar card asks for. A shared preset leaves out Modes and places.
+  notification dots, and events need calendar access; the picker offers to turn on whichever is missing. A shared preset leaves out Modes and places.
 - **Widget stacks: Smart rotate follows what is happening.** Besides the part of the day, a widget can
   now come forward for a time you set, music, headphones, charging, low battery and the other phone
   states, a Mode, or a place. Its new page shows each stack as a deck of cards; tap what is
